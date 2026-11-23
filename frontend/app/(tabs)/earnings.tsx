@@ -12,6 +12,7 @@ import {
   ScrollView,
   Animated,
   StatusBar,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -39,9 +40,30 @@ const THEME = {
 };
 
 const OPERATORS = [
-  { key: 'mtn', label: 'MTN Mobile Money', short: 'MTN', color: '#F59E0B' },
-  { key: 'moov', label: 'Moov Money', short: 'Moov', color: '#0284C7' },
-  { key: 'celtiis', label: 'Celtiis Cash', short: 'Celtiis', color: '#7C3AED' },
+  {
+    key: 'mtn',
+    label: 'MTN Mobile Money',
+    subtitle: 'MoMo Bénin (+229)',
+    short: 'MTN',
+    color: '#F59E0B',
+    logo: require('../../assets/images/operators/mtn.png'),
+  },
+  {
+    key: 'moov',
+    label: 'Moov Money',
+    subtitle: 'Moov Bénin (+229)',
+    short: 'Moov',
+    color: '#0284C7',
+    logo: require('../../assets/images/operators/moov.png'),
+  },
+  {
+    key: 'celtiis',
+    label: 'Celtiis Cash',
+    subtitle: 'Celtiis Bénin (+229)',
+    short: 'Celtiis',
+    color: '#7C3AED',
+    logo: require('../../assets/images/operators/celtiis.png'),
+  },
 ] as const;
 
 type OperatorKey = typeof OPERATORS[number]['key'];
@@ -327,6 +349,7 @@ function WithdrawModal({
           <ScrollView
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             contentContainerStyle={styles.modalScrollContent}
           >
             {step === 'form' && (
@@ -371,7 +394,7 @@ function WithdrawModal({
 
                   {amtNum > 0 && amtNum <= availableBalance && (
                     <Text style={styles.remainingHint}>
-                      Solde restant après retrait : <Text style={{ fontWeight: '700' }}>{formatAmount(remaining)}</Text>
+                      Solde restant après retrait : <Text style={{ fontWeight: '700', color: THEME.primary }}>{formatAmount(remaining)}</Text>
                     </Text>
                   )}
                 </View>
@@ -386,22 +409,27 @@ function WithdrawModal({
                           key={op.key}
                           style={[
                             styles.operatorItem,
-                            isSelected && { borderColor: op.color, backgroundColor: op.color + '12' },
+                            isSelected && styles.operatorItemSelected,
                           ]}
                           onPress={() => setOperator(op.key)}
                           activeOpacity={0.8}
                         >
-                          <View style={[styles.operatorInitialCircle, { backgroundColor: op.color + '25' }]}>
-                            <Text style={[styles.operatorInitialText, { color: op.color }]}>{op.short.charAt(0)}</Text>
+                          <View style={styles.operatorLogoContainer}>
+                            <Image
+                              source={op.logo}
+                              style={styles.operatorLogoImage}
+                              resizeMode="contain"
+                            />
                           </View>
-                          <Text style={[styles.operatorTitle, isSelected && { color: op.color, fontWeight: '700' }]}>
-                            {op.label}
-                          </Text>
-                          <Ionicons
-                            name={isSelected ? 'radio-button-on' : 'radio-button-off'}
-                            size={18}
-                            color={isSelected ? op.color : THEME.textMuted}
-                          />
+                          <View style={styles.operatorTextContainer}>
+                            <Text style={[styles.operatorTitle, isSelected && styles.operatorTitleSelected]}>
+                              {op.label}
+                            </Text>
+                            <Text style={styles.operatorSubtitle}>{op.subtitle}</Text>
+                          </View>
+                          <View style={[styles.radioCircle, isSelected && styles.radioCircleSelected]}>
+                            {isSelected && <View style={styles.radioDot} />}
+                          </View>
                         </TouchableOpacity>
                       );
                     })}
@@ -432,19 +460,6 @@ function WithdrawModal({
                     <Text style={styles.modalErrorText}>{error}</Text>
                   </View>
                 ) : null}
-
-                <TouchableOpacity
-                  style={[
-                    styles.primaryActionBtn,
-                    (!amount || amtNum <= 0 || amtNum > availableBalance) && styles.primaryActionBtnDisabled,
-                  ]}
-                  onPress={handleContinue}
-                  disabled={!amount || amtNum <= 0 || amtNum > availableBalance}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.primaryActionBtnText}>Continuer</Text>
-                  <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-                </TouchableOpacity>
               </>
             )}
 
@@ -463,15 +478,18 @@ function WithdrawModal({
                   <View style={styles.confirmDivider} />
                   <View style={styles.confirmRow}>
                     <Text style={styles.confirmRowLabel}>Opérateur</Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <View style={[styles.opMiniDot, { backgroundColor: selectedOp.color }]} />
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Image
+                        source={selectedOp.logo}
+                        style={{ width: 22, height: 22, resizeMode: 'contain' }}
+                      />
                       <Text style={styles.confirmRowValue}>{selectedOp.label}</Text>
                     </View>
                   </View>
                   <View style={styles.confirmDivider} />
                   <View style={styles.confirmRow}>
                     <Text style={styles.confirmRowLabel}>Nouveau solde restant</Text>
-                    <Text style={styles.confirmRowValue}>{formatAmount(remaining)}</Text>
+                    <Text style={[styles.confirmRowValue, { color: THEME.primary, fontWeight: '700' }]}>{formatAmount(remaining)}</Text>
                   </View>
                 </View>
 
@@ -481,25 +499,6 @@ function WithdrawModal({
                     Les fonds sont transférés de manière sécurisée vers votre portefeuille Mobile Money.
                   </Text>
                 </View>
-
-                <TouchableOpacity
-                  style={styles.primaryActionBtn}
-                  onPress={handleConfirm}
-                  disabled={isSubmitting}
-                  activeOpacity={0.85}
-                >
-                  <Ionicons name="lock-closed" size={16} color="#FFFFFF" />
-                  <Text style={styles.primaryActionBtnText}>Confirmer le transfert</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.secondaryActionBtn}
-                  onPress={() => setStep('form')}
-                  disabled={isSubmitting}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.secondaryActionBtnText}>Modifier</Text>
-                </TouchableOpacity>
               </>
             )}
 
@@ -539,7 +538,52 @@ function WithdrawModal({
                     <PayoutBadge status={payoutResult.status || 'pending'} />
                   </View>
                 </View>
+              </Animated.View>
+            )}
+          </ScrollView>
 
+          {/* BARRE D'ACTION FIXÉE EN BAS - JAMAIS MASQUÉE PAR LE CLAVIER */}
+          {step !== 'loading' && (
+            <View style={styles.modalBottomBar}>
+              {step === 'form' && (
+                <TouchableOpacity
+                  style={[
+                    styles.primaryActionBtn,
+                    (!amount || amtNum <= 0 || amtNum > availableBalance) && styles.primaryActionBtnDisabled,
+                  ]}
+                  onPress={handleContinue}
+                  disabled={!amount || amtNum <= 0 || amtNum > availableBalance}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.primaryActionBtnText}>Continuer</Text>
+                  <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+                </TouchableOpacity>
+              )}
+
+              {step === 'confirm' && (
+                <>
+                  <TouchableOpacity
+                    style={styles.primaryActionBtn}
+                    onPress={handleConfirm}
+                    disabled={isSubmitting}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons name="lock-closed" size={18} color="#FFFFFF" />
+                    <Text style={styles.primaryActionBtnText}>Confirmer le transfert</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.secondaryActionBtn}
+                    onPress={() => setStep('form')}
+                    disabled={isSubmitting}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.secondaryActionBtnText}>Modifier les informations</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+
+              {step === 'success' && (
                 <TouchableOpacity
                   style={styles.primaryActionBtn}
                   onPress={() => {
@@ -550,9 +594,9 @@ function WithdrawModal({
                 >
                   <Text style={styles.primaryActionBtnText}>Terminer</Text>
                 </TouchableOpacity>
-              </Animated.View>
-            )}
-          </ScrollView>
+              )}
+            </View>
+          )}
         </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>
@@ -1426,7 +1470,20 @@ const styles = StyleSheet.create({
   },
   modalScrollContent: {
     padding: 20,
-    paddingBottom: 150,
+    paddingBottom: 24,
+  },
+  modalBottomBar: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: Platform.OS === 'ios' ? 14 : 20,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 8,
   },
   modalAvailableBox: {
     backgroundColor: THEME.primaryLight,
@@ -1509,35 +1566,83 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   operatorList: {
-    gap: 8,
+    gap: 10,
   },
   operatorItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
     borderColor: THEME.border,
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 4,
+    elevation: 1,
   },
-  operatorInitialCircle: {
+  operatorItemSelected: {
+    borderColor: THEME.primary,
+    backgroundColor: '#F8FAFC',
+    shadowColor: THEME.primary,
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+  },
+  operatorLogoContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  operatorLogoImage: {
     width: 32,
     height: 32,
+  },
+  operatorTextContainer: {
+    flex: 1,
+  },
+  operatorTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: THEME.text,
+  },
+  operatorTitleSelected: {
+    color: THEME.primary,
+  },
+  operatorSubtitle: {
+    fontSize: 11.5,
+    color: THEME.textSecondary,
+    marginTop: 2,
+  },
+  radioCircle: {
+    width: 20,
+    height: 20,
     borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#CBD5E1',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  operatorInitialText: {
-    fontSize: 14,
-    fontWeight: '800',
+  radioCircleSelected: {
+    borderColor: THEME.primary,
   },
-  operatorTitle: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
-    color: THEME.text,
+  radioDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: THEME.primary,
   },
   phoneInputRow: {
     flexDirection: 'row',
