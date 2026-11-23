@@ -13,7 +13,9 @@ import {
   Animated,
   StatusBar,
   Image,
+  Keyboard,
 } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -227,6 +229,7 @@ function WithdrawModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [payoutResult, setPayoutResult] = useState<any>(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
+  const modalScrollRef = useRef<any>(null);
 
   const handleClose = () => {
     if (isSubmitting) return;
@@ -346,11 +349,16 @@ function WithdrawModal({
             </View>
           )}
 
-          <ScrollView
+          <KeyboardAwareScrollView
+            ref={modalScrollRef}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
-            contentContainerStyle={styles.modalScrollContent}
+            enableOnAndroid={true}
+            enableAutomaticScroll={true}
+            extraScrollHeight={Platform.OS === 'ios' ? 40 : 140}
+            extraHeight={140}
+            contentContainerStyle={[styles.modalScrollContent, { paddingBottom: 60 }]}
           >
             {step === 'form' && (
               <>
@@ -445,6 +453,13 @@ function WithdrawModal({
                       value={phoneNumber}
                       onChangeText={setPhoneNumber}
                       keyboardType="phone-pad"
+                      returnKeyType="done"
+                      onSubmitEditing={Keyboard.dismiss}
+                      onFocus={() => {
+                        setTimeout(() => {
+                          modalScrollRef.current?.scrollToEnd?.(true);
+                        }, 180);
+                      }}
                       placeholder="Ex: 97 00 00 00"
                       placeholderTextColor={THEME.textMuted}
                     />
@@ -540,7 +555,7 @@ function WithdrawModal({
                 </View>
               </Animated.View>
             )}
-          </ScrollView>
+          </KeyboardAwareScrollView>
 
           {/* BARRE D'ACTION FIXÉE EN BAS - JAMAIS MASQUÉE PAR LE CLAVIER */}
           {step !== 'loading' && (
