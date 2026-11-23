@@ -724,7 +724,7 @@ export default function EarningsScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={THEME.darkBg} />
+      <StatusBar barStyle="light-content" />
 
       <ScrollView
         ref={scrollRef}
