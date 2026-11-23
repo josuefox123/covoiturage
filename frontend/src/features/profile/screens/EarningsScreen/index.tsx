@@ -702,7 +702,7 @@ export default function EarningsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={THEME.primary} />
         }
       >
-        {/* ── Carte Principale : Solde disponible ── */}
+        {/* ── Carte Principale : Solde retirable immédiatement ── */}
         <LinearGradient
           colors={[THEME.primary, THEME.primaryDark]}
           start={{ x: 0, y: 0 }}
@@ -711,13 +711,20 @@ export default function EarningsScreen() {
         >
           <View style={styles.heroHeaderRow}>
             <View style={styles.heroLabelBox}>
-              <Ionicons name="wallet-outline" size={16} color="rgba(255, 255, 255, 0.85)" />
-              <Text style={styles.heroLabel}>SOLDE DISPONIBLE</Text>
+              <Ionicons name="wallet-outline" size={16} color="rgba(255, 255, 255, 0.9)" />
+              <Text style={styles.heroLabel}>SOLDE RETIRABLE MAINTENANT</Text>
+            </View>
+            <View style={styles.heroBadgeAvailable}>
+              <Text style={styles.heroBadgeText}>Disponible</Text>
             </View>
           </View>
 
           <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
             {formatAmount(available)}
+          </Text>
+
+          <Text style={styles.heroSubtext}>
+            Montant que vous pouvez transférer immédiatement sur votre compte Mobile Money.
           </Text>
 
           <TouchableOpacity
@@ -745,40 +752,49 @@ export default function EarningsScreen() {
           </TouchableOpacity>
         </LinearGradient>
 
-        {/* ── Statistiques clés (3 indicateurs) ── */}
+        {/* ── Répartition & Suivi des gains ── */}
         {summary && (
-          <View style={styles.statsRow}>
-            {/* 1. En traitement */}
-            <View style={[styles.statCard, { backgroundColor: THEME.accentLight, borderColor: THEME.accentBorder }]}>
-              <View style={styles.statIconBox}>
-                <Ionicons name="time-outline" size={16} color={THEME.accent} />
-              </View>
-              <Text style={[styles.statValue, { color: '#B45309' }]} numberOfLines={1} adjustsFontSizeToFit>
-                {formatAmount(summary.in_processing)}
-              </Text>
-              <Text style={styles.statLabel}>En traitement</Text>
+          <View style={styles.breakdownSection}>
+            <View style={styles.breakdownHeader}>
+              <Text style={styles.breakdownTitle}>SUIVI DE VOS REVENUS</Text>
             </View>
 
-            {/* 2. Déjà versé */}
-            <View style={[styles.statCard, { backgroundColor: THEME.successLight, borderColor: THEME.successBorder }]}>
-              <View style={styles.statIconBox}>
-                <Ionicons name="checkmark-done-outline" size={16} color={THEME.success} />
+            <View style={styles.statsRow}>
+              {/* 1. En traitement */}
+              <View style={[styles.statCard, { backgroundColor: THEME.accentLight, borderColor: THEME.accentBorder }]}>
+                <View style={styles.statIconBox}>
+                  <Ionicons name="time-outline" size={16} color={THEME.accent} />
+                </View>
+                <Text style={[styles.statValue, { color: '#B45309' }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {formatAmount(summary.in_processing)}
+                </Text>
+                <Text style={styles.statLabel}>En traitement</Text>
+                <Text style={styles.statSublabel}>Retraits en cours</Text>
               </View>
-              <Text style={[styles.statValue, { color: '#047857' }]} numberOfLines={1} adjustsFontSizeToFit>
-                {formatAmount(summary.already_paid)}
-              </Text>
-              <Text style={styles.statLabel}>Déjà versé</Text>
-            </View>
 
-            {/* 3. Total gagné */}
-            <View style={[styles.statCard, { backgroundColor: THEME.primaryLight, borderColor: THEME.primaryBorder }]}>
-              <View style={styles.statIconBox}>
-                <Ionicons name="trending-up-outline" size={16} color={THEME.primary} />
+              {/* 2. Déjà reçu */}
+              <View style={[styles.statCard, { backgroundColor: THEME.successLight, borderColor: THEME.successBorder }]}>
+                <View style={styles.statIconBox}>
+                  <Ionicons name="checkmark-done-outline" size={16} color={THEME.success} />
+                </View>
+                <Text style={[styles.statValue, { color: '#047857' }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {formatAmount(summary.already_paid)}
+                </Text>
+                <Text style={styles.statLabel}>Déjà reçu</Text>
+                <Text style={styles.statSublabel}>Sur Mobile Money</Text>
               </View>
-              <Text style={[styles.statValue, { color: '#1D4ED8' }]} numberOfLines={1} adjustsFontSizeToFit>
-                {formatAmount(summary.driver_amount)}
-              </Text>
-              <Text style={styles.statLabel}>Total gagné</Text>
+
+              {/* 3. Total cumulé */}
+              <View style={[styles.statCard, { backgroundColor: THEME.primaryLight, borderColor: THEME.primaryBorder }]}>
+                <View style={styles.statIconBox}>
+                  <Ionicons name="stats-chart-outline" size={16} color={THEME.primary} />
+                </View>
+                <Text style={[styles.statValue, { color: '#1D4ED8' }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {formatAmount(summary.driver_amount)}
+                </Text>
+                <Text style={styles.statLabel}>Total cumulé</Text>
+                <Text style={styles.statSublabel}>Tous gains confondus</Text>
+              </View>
             </View>
           </View>
         )}
@@ -912,7 +928,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   heroLabelBox: {
     flexDirection: 'row',
@@ -920,17 +936,37 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heroLabel: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: 'rgba(255, 255, 255, 0.9)',
+    fontSize: 11,
+    fontWeight: '800',
+    color: 'rgba(255, 255, 255, 0.92)',
     letterSpacing: 0.6,
+  },
+  heroBadgeAvailable: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 8,
+  },
+  heroBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   heroAmount: {
     fontSize: 34,
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: -0.6,
-    marginBottom: 18,
+    marginBottom: 4,
+  },
+  heroSubtext: {
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontWeight: '500',
+    lineHeight: 16,
+    marginBottom: 16,
   },
   heroActionBtn: {
     flexDirection: 'row',
@@ -957,23 +993,35 @@ const styles = StyleSheet.create({
     color: THEME.primary,
   },
 
-  // Ligne de Statistiques
+  // Répartition & Suivi des gains
+  breakdownSection: {
+    marginHorizontal: 16,
+    marginBottom: 14,
+  },
+  breakdownHeader: {
+    marginBottom: 8,
+  },
+  breakdownTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: THEME.textMuted,
+    letterSpacing: 0.5,
+  },
   statsRow: {
     flexDirection: 'row',
-    marginHorizontal: 16,
     gap: 8,
-    marginBottom: 14,
   },
   statCard: {
     flex: 1,
     borderRadius: 14,
-    padding: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
     borderWidth: 1,
     alignItems: 'center',
-    gap: 2,
+    gap: 1,
   },
   statIconBox: {
-    marginBottom: 3,
+    marginBottom: 2,
   },
   statValue: {
     fontSize: 12,
@@ -981,10 +1029,18 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   statLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: THEME.textSecondary,
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: THEME.text,
     textAlign: 'center',
+    marginTop: 2,
+  },
+  statSublabel: {
+    fontSize: 8.5,
+    fontWeight: '500',
+    color: THEME.textMuted,
+    textAlign: 'center',
+    marginTop: 1,
   },
 
   // Section Historique
