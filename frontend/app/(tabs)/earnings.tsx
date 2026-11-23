@@ -20,10 +20,6 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 
 const THEME = {
-  darkBg: '#0B1329',
-  darkSurface: '#131F3F',
-  darkCard: 'rgba(255, 255, 255, 0.08)',
-  darkBorder: 'rgba(255, 255, 255, 0.12)',
   primary: '#2563EB',
   primaryDark: '#1D4ED8',
   primaryLight: '#EFF6FF',
@@ -34,13 +30,12 @@ const THEME = {
   successLight: '#ECFDF5',
   danger: '#EF4444',
   dangerLight: '#FEF2F2',
-  surface: '#FFFFFF',
   background: '#F8FAFC',
+  surface: '#FFFFFF',
   border: '#E2E8F0',
   text: '#0F172A',
   textSecondary: '#64748B',
   textMuted: '#94A3B8',
-  textWhite: '#FFFFFF',
 };
 
 const OPERATORS = [
@@ -637,6 +632,21 @@ export default function EarningsScreen() {
 
   const available = summary?.available_balance || 0;
 
+  const todayFormatted = useMemo(() => {
+    const now = new Date();
+    return now.toLocaleDateString('fr-FR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+  }, []);
+
+  const firstName = useMemo(() => {
+    if (!user?.full_name) return 'Conducteur';
+    return user.full_name.trim().split(' ')[0];
+  }, [user?.full_name]);
+
   const filteredHistory = useMemo(() => {
     if (activeFilter === 'available') {
       return history.filter(
@@ -652,150 +662,148 @@ export default function EarningsScreen() {
   }, [history, activeFilter]);
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+    <SafeAreaView style={styles.safeContainer} edges={['top']}>
+      <StatusBar barStyle="dark-content" />
+
+      {/* Header compact moderne */}
+      <View style={styles.screenHeader}>
+        <TouchableOpacity
+          onPress={handleBack}
+          style={styles.headerBackBtn}
+          activeOpacity={0.7}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Ionicons name="arrow-back" size={20} color={THEME.text} />
+        </TouchableOpacity>
+
+        <Text style={styles.screenHeaderTitle}>Mes revenus</Text>
+
+        <TouchableOpacity
+          onPress={() => loadEarnings(true)}
+          style={styles.headerBackBtn}
+          activeOpacity={0.7}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Ionicons name="refresh" size={18} color={THEME.text} />
+        </TouchableOpacity>
+      </View>
 
       <ScrollView
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.mainScrollContent}
+        contentContainerStyle={styles.scrollContent}
       >
-        <LinearGradient
-          colors={[THEME.darkBg, '#0E1A38', '#1E3A8A']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0.8, y: 1 }}
-          style={styles.topSection}
-        >
-          <SafeAreaView edges={['top']} style={styles.topSafeArea}>
-            <View style={styles.topHeader}>
-              <TouchableOpacity
-                onPress={handleBack}
-                style={styles.headerCircleBtn}
-                activeOpacity={0.7}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
-              </TouchableOpacity>
+        {/* CARTE 3D RÉALISTE FLOTTANTE (Inspirée de la maquette) */}
+        <View style={styles.card3DWrapper}>
+          <LinearGradient
+            colors={['#1D4ED8', '#2563EB', '#38BDF8']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.card3D}
+          >
+            {/* Lueur supérieure réaliste */}
+            <View style={styles.cardSpecularHighlight} />
+            <View style={styles.cardAuraGlow1} />
+            <View style={styles.cardAuraGlow2} />
 
-              <View style={styles.headerCenter}>
-                <Text style={styles.headerTitle}>Portefeuille Zemy</Text>
-                <Text style={styles.headerSubtitle}>Conducteur vérifié</Text>
+            {/* Rangée supérieure de la carte */}
+            <View style={styles.cardTopRow}>
+              <View>
+                <Text style={styles.cardGreeting}>Bonjour {firstName} !</Text>
+                <Text style={styles.cardDate}>{todayFormatted}</Text>
               </View>
 
-              <TouchableOpacity
-                onPress={() => loadEarnings(true)}
-                style={styles.headerCircleBtn}
-                activeOpacity={0.7}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <Ionicons name="refresh" size={18} color="#FFFFFF" />
-              </TouchableOpacity>
+              <View style={styles.cardCurrencyBadge}>
+                <View style={styles.cardCurrencyActivePill}>
+                  <Text style={styles.cardCurrencyActiveText}>FCFA</Text>
+                </View>
+                <Text style={styles.cardCurrencyInactiveText}>Zemy</Text>
+              </View>
             </View>
 
-            <View style={styles.balanceHeaderBlock}>
-              <Text style={styles.balanceHeaderLabel}>Solde disponible</Text>
-              <Text style={styles.balanceHeaderAmount} numberOfLines={1} adjustsFontSizeToFit>
+            {/* Solde central en relief */}
+            <View style={styles.cardBalanceBlock}>
+              <Text style={styles.cardBalanceLabel}>Solde disponible</Text>
+              <Text style={styles.cardBalanceAmount} numberOfLines={1} adjustsFontSizeToFit>
                 {loading ? '---' : formatAmount(available)}
               </Text>
             </View>
 
-            <View style={styles.virtualCard}>
-              <View style={styles.cardDecorCircle1} />
-              <View style={styles.cardDecorCircle2} />
-
-              <View style={styles.cardTopRow}>
-                <View style={styles.cardLogoBox}>
-                  <Ionicons name="flash" size={14} color="#F59E0B" />
-                  <Text style={styles.cardLogoText}>ZEMY PAY</Text>
-                </View>
-                <Ionicons
-                  name="wifi-outline"
-                  size={20}
-                  color="rgba(255, 255, 255, 0.7)"
-                  style={{ transform: [{ rotate: '90deg' }] }}
-                />
-              </View>
-
-              <View style={styles.cardNumberRow}>
-                <Text style={styles.cardNumberDots}>••••  ••••  ••••</Text>
-                <Text style={styles.cardNumberLast}>{user?.phone ? user.phone.slice(-4) : '8934'}</Text>
-              </View>
-
-              <View style={styles.cardBottomRow}>
-                <View>
-                  <Text style={styles.cardHolderLabel}>TITULAIRE</Text>
-                  <Text style={styles.cardHolderName} numberOfLines={1}>
-                    {user?.full_name || 'Conducteur Zemy'}
-                  </Text>
-                </View>
-                <View style={styles.cardStatusBadge}>
-                  <View style={styles.cardStatusDot} />
-                  <Text style={styles.cardStatusText}>Actif</Text>
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.actionRow}>
+            {/* Boutons d'action glassmorphism intégrés à la carte */}
+            <View style={styles.cardActionsRow}>
               <TouchableOpacity
-                style={[
-                  styles.actionButton,
-                  available <= 0 && styles.actionButtonDisabled,
-                ]}
+                style={[styles.glassActionBtn, available <= 0 && styles.glassActionBtnDisabled]}
                 onPress={() => available > 0 && setShowWithdraw(true)}
                 disabled={available <= 0}
                 activeOpacity={0.85}
               >
-                <View style={styles.actionIconCirclePrimary}>
-                  <Ionicons name="arrow-up" size={18} color="#FFFFFF" />
+                <View style={styles.glassIconWrap}>
+                  <Ionicons name="arrow-up" size={15} color="#FFFFFF" />
                 </View>
-                <Text style={styles.actionBtnLabel}>Retirer</Text>
-                <Text style={styles.actionBtnSub}>Mobile Money</Text>
+                <Text style={styles.glassActionBtnText}>Retirer mes gains</Text>
               </TouchableOpacity>
 
-              <View style={styles.actionStatCard}>
-                <View style={[styles.actionIconCircle, { backgroundColor: 'rgba(245, 158, 11, 0.18)' }]}>
-                  <Ionicons name="time" size={16} color="#F59E0B" />
+              <TouchableOpacity
+                style={styles.glassActionBtnSecondary}
+                onPress={() => loadEarnings(true)}
+                activeOpacity={0.8}
+              >
+                <View style={styles.glassIconWrapSecondary}>
+                  <Ionicons name="sync-outline" size={15} color="#FFFFFF" />
                 </View>
-                <Text style={[styles.actionStatAmount, { color: '#F59E0B' }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {formatAmount(summary.in_processing)}
-                </Text>
-                <Text style={styles.actionBtnSub}>En cours</Text>
-              </View>
-
-              <View style={styles.actionStatCard}>
-                <View style={[styles.actionIconCircle, { backgroundColor: 'rgba(16, 185, 129, 0.18)' }]}>
-                  <Ionicons name="checkmark-done" size={16} color="#10B981" />
-                </View>
-                <Text style={[styles.actionStatAmount, { color: '#10B981' }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {formatAmount(summary.already_paid)}
-                </Text>
-                <Text style={styles.actionBtnSub}>Déjà reçu</Text>
-              </View>
-
-              <View style={styles.actionStatCard}>
-                <View style={[styles.actionIconCircle, { backgroundColor: 'rgba(59, 130, 246, 0.18)' }]}>
-                  <Ionicons name="stats-chart" size={16} color="#60A5FA" />
-                </View>
-                <Text style={[styles.actionStatAmount, { color: '#60A5FA' }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {formatAmount(summary.driver_amount)}
-                </Text>
-                <Text style={styles.actionBtnSub}>Total gains</Text>
-              </View>
+                <Text style={styles.glassActionBtnTextSecondary}>Actualiser</Text>
+              </TouchableOpacity>
             </View>
-          </SafeAreaView>
-        </LinearGradient>
+          </LinearGradient>
+        </View>
 
-        <View style={styles.bottomSheetContainer}>
-          <View style={styles.sheetHandle} />
+        {/* 3 CARTES BLANCHES SQUIRCLE ÉLÉGANTES (Comme Top up / Link bank / Scan QR) */}
+        <View style={styles.squircleCardsRow}>
+          {/* Carte 1 : En attente */}
+          <View style={styles.squircleCard}>
+            <View style={[styles.squircleIconBox, { backgroundColor: '#FEF3C7' }]}>
+              <Ionicons name="time" size={22} color="#F59E0B" />
+            </View>
+            <Text style={[styles.squircleAmount, { color: '#B45309' }]} numberOfLines={1} adjustsFontSizeToFit>
+              {formatAmount(summary.in_processing)}
+            </Text>
+            <Text style={styles.squircleLabel}>En cours</Text>
+          </View>
 
-          <View style={styles.sectionHeaderRow}>
+          {/* Carte 2 : Déjà versé */}
+          <View style={styles.squircleCard}>
+            <View style={[styles.squircleIconBox, { backgroundColor: '#ECFDF5' }]}>
+              <Ionicons name="checkmark-done" size={22} color="#10B981" />
+            </View>
+            <Text style={[styles.squircleAmount, { color: '#047857' }]} numberOfLines={1} adjustsFontSizeToFit>
+              {formatAmount(summary.already_paid)}
+            </Text>
+            <Text style={styles.squircleLabel}>Déjà reçu</Text>
+          </View>
+
+          {/* Carte 3 : Total cumulé */}
+          <View style={styles.squircleCard}>
+            <View style={[styles.squircleIconBox, { backgroundColor: '#EFF6FF' }]}>
+              <Ionicons name="stats-chart" size={22} color="#2563EB" />
+            </View>
+            <Text style={[styles.squircleAmount, { color: '#1D4ED8' }]} numberOfLines={1} adjustsFontSizeToFit>
+              {formatAmount(summary.driver_amount)}
+            </Text>
+            <Text style={styles.squircleLabel}>Total cumulé</Text>
+          </View>
+        </View>
+
+        {/* HISTORIQUE DES TRANSACTIONS */}
+        <View style={styles.historySection}>
+          <View style={styles.historySectionHeader}>
             <View>
-              <Text style={styles.sectionTitle}>Historique des gains</Text>
-              <Text style={styles.sectionSubtitle}>
-                {history.length} trajet{history.length > 1 ? 's' : ''} complété{history.length > 1 ? 's' : ''}
+              <Text style={styles.historySectionTitle}>Historique des trajets</Text>
+              <Text style={styles.historySectionSubtitle}>
+                {history.length} trajet{history.length > 1 ? 's' : ''} effectué{history.length > 1 ? 's' : ''}
               </Text>
             </View>
 
+            {/* Filtres Tous / Dispos / Versés */}
             <View style={styles.pillContainer}>
               {(['all', 'available', 'paid'] as const).map((filterKey) => {
                 const isActive = activeFilter === filterKey;
@@ -836,7 +844,7 @@ export default function EarningsScreen() {
               <Text style={styles.emptySubtitle}>
                 {activeFilter === 'all'
                   ? "Vos gains de covoiturage s'afficheront ici au fur et à mesure de vos trajets terminés."
-                  : "Aucun gain ne correspond au filtre sélectionné pour l'instant."}
+                  : 'Aucun gain ne correspond au filtre sélectionné pour le moment.'}
               </Text>
             </View>
           ) : (
@@ -845,6 +853,7 @@ export default function EarningsScreen() {
         </View>
       </ScrollView>
 
+      {/* Modal de Retrait Mobile Money */}
       <WithdrawModal
         visible={showWithdraw}
         availableBalance={available}
@@ -855,297 +864,289 @@ export default function EarningsScreen() {
         }}
         authFetch={authFetch}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safeContainer: {
     flex: 1,
-    backgroundColor: THEME.darkBg,
+    backgroundColor: THEME.background,
   },
-  mainScrollContent: {
-    flexGrow: 1,
-    paddingBottom: 110,
-  },
-  topSection: {
-    paddingHorizontal: 16,
-    paddingBottom: 24,
-  },
-  topSafeArea: {
-    width: '100%',
-  },
-  topHeader: {
+  screenHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 16,
     paddingVertical: 10,
-    marginBottom: 8,
+    backgroundColor: THEME.background,
   },
-  headerCircleBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+  headerBackBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: THEME.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
+    borderColor: THEME.border,
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  headerCenter: {
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 16,
+  screenHeaderTitle: {
+    fontSize: 17,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: THEME.text,
     letterSpacing: -0.2,
   },
-  headerSubtitle: {
-    fontSize: 11.5,
-    color: 'rgba(255, 255, 255, 0.65)',
-    fontWeight: '500',
-    marginTop: 1,
+  scrollContent: {
+    paddingBottom: 110,
   },
-  balanceHeaderBlock: {
-    alignItems: 'center',
-    marginVertical: 12,
-  },
-  balanceHeaderLabel: {
-    fontSize: 12.5,
-    color: 'rgba(255, 255, 255, 0.7)',
-    fontWeight: '500',
-    marginBottom: 4,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  balanceHeaderAmount: {
-    fontSize: 36,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.8,
-  },
-  virtualCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
-    borderRadius: 20,
-    padding: 18,
-    marginVertical: 10,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
+
+  // ── CARTE 3D RÉALISTE FLOTTANTE ──
+  card3DWrapper: {
+    marginHorizontal: 16,
+    marginTop: 6,
+    marginBottom: 16,
+    borderRadius: 30,
+    // Ombre 3D profonde et réaliste
+    shadowColor: '#1D4ED8',
+    shadowOffset: { width: 0, height: 16 },
     shadowOpacity: 0.35,
-    shadowRadius: 16,
-    elevation: 8,
+    shadowRadius: 22,
+    elevation: 12,
   },
-  cardDecorCircle1: {
-    position: 'absolute',
-    top: -50,
-    right: -50,
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: 'rgba(37, 99, 235, 0.25)',
+  card3D: {
+    borderRadius: 30,
+    padding: 22,
+    overflow: 'hidden',
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.35)',
   },
-  cardDecorCircle2: {
+  cardSpecularHighlight: {
     position: 'absolute',
-    bottom: -40,
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.7)',
+  },
+  cardAuraGlow1: {
+    position: 'absolute',
+    top: -60,
+    right: -40,
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+  },
+  cardAuraGlow2: {
+    position: 'absolute',
+    bottom: -60,
     left: -40,
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: 'rgba(56, 189, 248, 0.25)',
   },
   cardTopRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    alignItems: 'flex-start',
+    marginBottom: 20,
   },
-  cardLogoBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(0, 0, 0, 0.25)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  cardLogoText: {
-    fontSize: 11,
+  cardGreeting: {
+    fontSize: 22,
     fontWeight: '800',
     color: '#FFFFFF',
-    letterSpacing: 0.6,
+    letterSpacing: -0.4,
   },
-  cardNumberRow: {
+  cardDate: {
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.8)',
+    fontWeight: '500',
+    marginTop: 2,
+    textTransform: 'capitalize',
+  },
+  cardCurrencyBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: 18,
-  },
-  cardNumberDots: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.75)',
-    letterSpacing: 2,
-    fontWeight: '600',
-  },
-  cardNumberLast: {
-    fontSize: 14,
-    color: '#FFFFFF',
-    fontWeight: '700',
-    letterSpacing: 1,
-  },
-  cardBottomRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-  },
-  cardHolderLabel: {
-    fontSize: 9.5,
-    color: 'rgba(255, 255, 255, 0.6)',
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    marginBottom: 2,
-  },
-  cardHolderName: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: 0.2,
-    maxWidth: 200,
-  },
-  cardStatusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(16, 185, 129, 0.2)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.4)',
-  },
-  cardStatusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#10B981',
-  },
-  cardStatusText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#A7F3D0',
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 8,
-  },
-  actionButton: {
-    flex: 1.1,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    borderRadius: 16,
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-    alignItems: 'center',
+    backgroundColor: 'rgba(15, 23, 42, 0.35)',
+    borderRadius: 20,
+    padding: 3,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.2)',
   },
-  actionButtonDisabled: {
+  cardCurrencyActivePill: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 14,
+  },
+  cardCurrencyActiveText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#1D4ED8',
+  },
+  cardCurrencyInactiveText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: 'rgba(255, 255, 255, 0.8)',
+    paddingHorizontal: 7,
+  },
+  cardBalanceBlock: {
+    marginBottom: 22,
+  },
+  cardBalanceLabel: {
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  cardBalanceAmount: {
+    fontSize: 38,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: -1,
+  },
+  cardActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  glassActionBtn: {
+    flex: 1.4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.45)',
+    borderRadius: 22,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  glassActionBtnDisabled: {
     opacity: 0.5,
   },
-  actionIconCirclePrimary: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: THEME.primary,
+  glassIconWrap: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 6,
   },
-  actionStatCard: {
-    flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: 16,
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  actionIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  actionBtnLabel: {
-    fontSize: 11.5,
+  glassActionBtnText: {
+    fontSize: 13,
     fontWeight: '800',
     color: '#FFFFFF',
+    letterSpacing: 0.1,
   },
-  actionStatAmount: {
-    fontSize: 11,
+  glassActionBtnSecondary: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(0, 0, 0, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    borderRadius: 22,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+  },
+  glassIconWrapSecondary: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  glassActionBtnTextSecondary: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+
+  // ── 3 CARTES BLANCHES SQUIRCLE ──
+  squircleCardsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginHorizontal: 16,
+    marginBottom: 20,
+  },
+  squircleCard: {
+    flex: 1,
+    backgroundColor: THEME.surface,
+    borderRadius: 22,
+    paddingVertical: 16,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: THEME.border,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  squircleIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  squircleAmount: {
+    fontSize: 12,
     fontWeight: '800',
     textAlign: 'center',
+    marginBottom: 3,
   },
-  actionBtnSub: {
-    fontSize: 9,
-    fontWeight: '500',
-    color: 'rgba(255, 255, 255, 0.6)',
-    marginTop: 2,
+  squircleLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: THEME.textSecondary,
+    textAlign: 'center',
   },
-  bottomSheetContainer: {
-    backgroundColor: THEME.surface,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    paddingTop: 12,
-    paddingHorizontal: 16,
-    minHeight: 450,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 8,
+
+  // ── HISTORIQUE ──
+  historySection: {
+    marginHorizontal: 16,
   },
-  sheetHandle: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#E2E8F0',
-    alignSelf: 'center',
-    marginBottom: 14,
-  },
-  sectionHeaderRow: {
+  historySectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 14,
+    marginBottom: 12,
   },
-  sectionTitle: {
+  historySectionTitle: {
     fontSize: 17,
     fontWeight: '800',
     color: THEME.text,
     letterSpacing: -0.3,
   },
-  sectionSubtitle: {
+  historySectionSubtitle: {
     fontSize: 12,
     color: THEME.textSecondary,
     marginTop: 1,
   },
   pillContainer: {
     flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#E2E8F0',
     borderRadius: 16,
     padding: 3,
     gap: 2,
   },
   pillItem: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 13,
   },
   pillItemActive: {
@@ -1160,14 +1161,21 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
   },
+
+  // Transaction Card
   txCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    backgroundColor: THEME.surface,
+    borderRadius: 18,
     marginBottom: 10,
     borderWidth: 1,
     borderColor: THEME.border,
     paddingHorizontal: 14,
     paddingVertical: 12,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 1,
   },
   txHeader: {
     flexDirection: 'row',
@@ -1177,7 +1185,7 @@ const styles = StyleSheet.create({
   txIconContainer: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: 13,
     backgroundColor: THEME.primaryLight,
     justifyContent: 'center',
     alignItems: 'center',
@@ -1307,6 +1315,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 36,
     paddingHorizontal: 20,
+    backgroundColor: THEME.surface,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: THEME.border,
   },
   emptyCircle: {
     width: 54,
@@ -1344,6 +1356,8 @@ const styles = StyleSheet.create({
     color: THEME.danger,
     flex: 1,
   },
+
+  // Modal styles
   modalSafeArea: {
     flex: 1,
     backgroundColor: '#FFFFFF',
