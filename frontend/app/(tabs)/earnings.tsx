@@ -1,20 +1,4 @@
-/**
- * ==============================================================
- * Fichier :
- * earnings.tsx
- *
- * Description :
- * Portefeuille et gains conducteur Zemy — Interface fintech premium
- * inspirée de l'UI bancaire moderne (carte virtuelle, header sombre
- * élégant, sheet blanc incurvé, gestion parfaite du clavier).
- *
- * Projet :
- * Zemy
- * ==============================================================
- */
-
-import React, { useState, useCallback, useRef, useEffect } from "react";
-import { useFocusEffect, useRouter } from "expo-router";
+import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -28,64 +12,50 @@ import {
   ScrollView,
   Animated,
   StatusBar,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { useAuth } from "../../src/context/AuthContext";
-
-// ---------------------------------------------------------------
-// Palette & Constantes
-// ---------------------------------------------------------------
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { useAuth } from '../../src/context/AuthContext';
 
 const THEME = {
-  // Fond sombre / nuit pour le haut de l'écran
-  darkBg: "#0B1329",
-  darkSurface: "#131F3F",
-  darkCard: "rgba(255, 255, 255, 0.08)",
-  darkBorder: "rgba(255, 255, 255, 0.12)",
-
-  // Couleurs de marque Zemy
-  primary: "#2563EB",
-  primaryDark: "#1D4ED8",
-  primaryLight: "#EFF6FF",
-  primarySoft: "#DBEAFE",
-
-  // Accents statutaires
-  accent: "#F59E0B",
-  accentLight: "#FEF3C7",
-  success: "#10B981",
-  successLight: "#ECFDF5",
-  danger: "#EF4444",
-  dangerLight: "#FEF2F2",
-
-  // Surfaces claires (Sheet inférieur)
-  surface: "#FFFFFF",
-  background: "#F8FAFC",
-  border: "#E2E8F0",
-
-  // Typographie
-  text: "#0F172A",
-  textSecondary: "#64748B",
-  textMuted: "#94A3B8",
-  textWhite: "#FFFFFF",
+  darkBg: '#0B1329',
+  darkSurface: '#131F3F',
+  darkCard: 'rgba(255, 255, 255, 0.08)',
+  darkBorder: 'rgba(255, 255, 255, 0.12)',
+  primary: '#2563EB',
+  primaryDark: '#1D4ED8',
+  primaryLight: '#EFF6FF',
+  primarySoft: '#DBEAFE',
+  accent: '#F59E0B',
+  accentLight: '#FEF3C7',
+  success: '#10B981',
+  successLight: '#ECFDF5',
+  danger: '#EF4444',
+  dangerLight: '#FEF2F2',
+  surface: '#FFFFFF',
+  background: '#F8FAFC',
+  border: '#E2E8F0',
+  text: '#0F172A',
+  textSecondary: '#64748B',
+  textMuted: '#94A3B8',
+  textWhite: '#FFFFFF',
 };
 
 const OPERATORS = [
-  { key: "mtn", label: "MTN Mobile Money", short: "MTN", color: "#F59E0B" },
-  { key: "moov", label: "Moov Money", short: "Moov", color: "#0284C7" },
-  { key: "celtiis", label: "Celtiis Cash", short: "Celtiis", color: "#7C3AED" },
-];
+  { key: 'mtn', label: 'MTN Mobile Money', short: 'MTN', color: '#F59E0B' },
+  { key: 'moov', label: 'Moov Money', short: 'Moov', color: '#0284C7' },
+  { key: 'celtiis', label: 'Celtiis Cash', short: 'Celtiis', color: '#7C3AED' },
+] as const;
 
-// ---------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------
+type OperatorKey = typeof OPERATORS[number]['key'];
 
 interface PayoutItem {
   payout_id: string;
   reference: string | null;
   amount: number;
-  status: "pending" | "processing" | "paid" | "failed" | "cancelled";
+  status: 'pending' | 'processing' | 'paid' | 'failed' | 'cancelled';
   operator: string;
   phone_number: string;
   requested_at: string | null;
@@ -114,67 +84,42 @@ interface Summary {
   available_balance: number;
 }
 
-// ---------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------
-
-function formatAmount(amount?: number | null): string {
-  if (amount === undefined || amount === null || isNaN(amount)) return "0 FCFA";
-  return Math.round(amount).toLocaleString("fr-FR") + " FCFA";
-}
-
-function formatDate(dateStr: string | null | undefined): string {
-  if (!dateStr) return "—";
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
-  } catch {
-    return dateStr;
-  }
-}
-
-function getPayoutStatusConfig(status?: string) {
-  switch (status) {
-    case "paid":
-      return { label: "Versé", color: "#10B981", bg: "#ECFDF5" };
-    case "processing":
-      return { label: "En cours", color: "#2563EB", bg: "#EFF6FF" };
-    case "pending":
-      return { label: "En attente", color: "#F59E0B", bg: "#FEF3C7" };
-    case "failed":
-      return { label: "Échoué", color: "#EF4444", bg: "#FEF2F2" };
-    case "cancelled":
-      return { label: "Annulé", color: "#64748B", bg: "#F1F5F9" };
-    default:
-      return { label: status || "Inconnu", color: "#64748B", bg: "#F1F5F9" };
-  }
-}
-
-// ---------------------------------------------------------------
-// Badge Statut
-// ---------------------------------------------------------------
-
-const PayoutBadge = ({ status }: { status: string }) => {
-  const cfg = getPayoutStatusConfig(status);
-  return (
-    <View style={[styles.badge, { backgroundColor: cfg.bg }]}>
-      <View style={[styles.badgeDot, { backgroundColor: cfg.color }]} />
-      <Text style={[styles.badgeText, { color: cfg.color }]}>{cfg.label}</Text>
-    </View>
-  );
+const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
+  paid: { label: 'Versé', color: '#10B981', bg: '#ECFDF5' },
+  processing: { label: 'En cours', color: '#2563EB', bg: '#EFF6FF' },
+  pending: { label: 'En attente', color: '#F59E0B', bg: '#FEF3C7' },
+  failed: { label: 'Échoué', color: '#EF4444', bg: '#FEF2F2' },
+  cancelled: { label: 'Annulé', color: '#64748B', bg: '#F1F5F9' },
 };
 
-// ---------------------------------------------------------------
-// Carte de trajet d'historique (Transaction Item)
-// ---------------------------------------------------------------
+function formatAmount(amount?: number | null): string {
+  if (amount === undefined || amount === null || isNaN(amount)) return '0 FCFA';
+  return `${Math.round(amount).toLocaleString('fr-FR')} FCFA`;
+}
 
-const RideEarningCard = ({ item }: { item: RideEarning }) => {
+function formatDate(dateStr?: string | null): string {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function PayoutBadge({ status }: { status: string }) {
+  const config = STATUS_CONFIG[status] || { label: status || 'Inconnu', color: '#64748B', bg: '#F1F5F9' };
+  return (
+    <View style={[styles.badge, { backgroundColor: config.bg }]}>
+      <View style={[styles.badgeDot, { backgroundColor: config.color }]} />
+      <Text style={[styles.badgeText, { color: config.color }]}>{config.label}</Text>
+    </View>
+  );
+}
+
+function RideEarningCard({ item }: { item: RideEarning }) {
   const [expanded, setExpanded] = useState(false);
   const hasPayouts = Array.isArray(item.payouts) && item.payouts.length > 0;
 
-  const depCity = (item.departure_location || "Départ").split(",")[0].trim();
-  const arrCity = (item.arrival_location || "Arrivée").split(",")[0].trim();
+  const depCity = (item.departure_location || 'Départ').split(',')[0].trim();
+  const arrCity = (item.arrival_location || 'Arrivée').split(',')[0].trim();
 
   return (
     <View style={styles.txCard}>
@@ -194,7 +139,7 @@ const RideEarningCard = ({ item }: { item: RideEarning }) => {
             <Text style={styles.txCity} numberOfLines={1}>{arrCity}</Text>
           </View>
           <Text style={styles.txMeta}>
-            {formatDate(item.departure_date)} · {item.bookings_count} passager{item.bookings_count > 1 ? "s" : ""}
+            {formatDate(item.departure_date)} · {item.bookings_count} passager{item.bookings_count > 1 ? 's' : ''}
           </Text>
         </View>
 
@@ -203,7 +148,7 @@ const RideEarningCard = ({ item }: { item: RideEarning }) => {
           {hasPayouts ? (
             <View style={styles.expandTag}>
               <Ionicons
-                name={expanded ? "chevron-up" : "chevron-down"}
+                name={expanded ? 'chevron-up' : 'chevron-down'}
                 size={12}
                 color={THEME.textSecondary}
               />
@@ -224,12 +169,12 @@ const RideEarningCard = ({ item }: { item: RideEarning }) => {
       {expanded && hasPayouts && (
         <View style={styles.payoutsContainer}>
           <Text style={styles.payoutsSectionTitle}>Détails des versements Mobile Money</Text>
-          {item.payouts.map((p: PayoutItem) => (
+          {item.payouts.map((p) => (
             <View key={p.payout_id} style={styles.payoutRow}>
               <View style={styles.payoutLeft}>
                 <Ionicons name="phone-portrait-outline" size={13} color={THEME.textMuted} />
                 <Text style={styles.payoutPhone} numberOfLines={1}>
-                  {p.phone_number || "Numéro indisponible"}
+                  {p.phone_number || 'Numéro indisponible'}
                 </Text>
               </View>
               <Text style={styles.payoutAmt}>{formatAmount(p.amount)}</Text>
@@ -240,74 +185,73 @@ const RideEarningCard = ({ item }: { item: RideEarning }) => {
       )}
     </View>
   );
-};
+}
 
-// ---------------------------------------------------------------
-// Modal de Retrait avec gestion fluide du clavier
-// ---------------------------------------------------------------
-
-const WithdrawModal = ({
-  visible,
-  availableBalance,
-  onClose,
-  onSuccess,
-  authFetch,
-}: {
+interface WithdrawModalProps {
   visible: boolean;
   availableBalance: number;
   onClose: () => void;
   onSuccess: () => void;
   authFetch: (endpoint: string, options?: RequestInit) => Promise<any>;
-}) => {
-  const [step, setStep] = useState<"form" | "confirm" | "loading" | "success">("form");
-  const [amount, setAmount] = useState("");
-  const [phoneNumber, setPhoneNumber] = useState("");
-  const [operator, setOperator] = useState<"mtn" | "moov" | "celtiis">("mtn");
-  const [error, setError] = useState("");
+}
+
+function WithdrawModal({
+  visible,
+  availableBalance,
+  onClose,
+  onSuccess,
+  authFetch,
+}: WithdrawModalProps) {
+  const [step, setStep] = useState<'form' | 'confirm' | 'loading' | 'success'>('form');
+  const [amount, setAmount] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [operator, setOperator] = useState<OperatorKey>('mtn');
+  const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [payoutResult, setPayoutResult] = useState<any>(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   const handleClose = () => {
     if (isSubmitting) return;
-    setStep("form");
-    setAmount("");
-    setPhoneNumber("");
-    setOperator("mtn");
-    setError("");
+    setStep('form');
+    setAmount('');
+    setPhoneNumber('');
+    setOperator('mtn');
+    setError('');
     setIsSubmitting(false);
     setPayoutResult(null);
     onClose();
   };
 
   const handleContinue = () => {
-    setError("");
-    const amtNum = parseInt(amount.replace(/\s/g, ""), 10);
+    setError('');
+    const amtNum = parseInt(amount.replace(/\s/g, ''), 10);
     if (!amount || isNaN(amtNum) || amtNum <= 0) {
-      setError("Veuillez entrer un montant valide supérieur à 0.");
+      setError('Veuillez entrer un montant valide supérieur à 0.');
       return;
     }
     if (amtNum > availableBalance) {
       setError(`Le montant dépasse votre solde disponible (${formatAmount(availableBalance)}).`);
       return;
     }
-    const cleanPhone = phoneNumber.trim().replace(/\s/g, "");
+    const cleanPhone = phoneNumber.trim().replace(/\s/g, '');
     if (!cleanPhone || cleanPhone.length < 8) {
-      setError("Veuillez entrer un numéro Mobile Money valide (au moins 8 chiffres).");
+      setError('Veuillez entrer un numéro Mobile Money valide (au moins 8 chiffres).');
       return;
     }
-    setStep("confirm");
+    setStep('confirm');
   };
 
   const handleConfirm = async () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
-    setStep("loading");
-    setError("");
+    setStep('loading');
+    setError('');
+
     try {
-      const amtNum = parseInt(amount.replace(/\s/g, ""), 10);
-      const res = await authFetch("/driver/claim/", {
-        method: "POST",
+      const amtNum = parseInt(amount.replace(/\s/g, ''), 10);
+      const res = await authFetch('/driver/claim/', {
+        method: 'POST',
         body: JSON.stringify({
           amount: amtNum,
           phone_number: phoneNumber.trim(),
@@ -315,22 +259,17 @@ const WithdrawModal = ({
         }),
       });
       setPayoutResult(res);
-      setStep("success");
+      setStep('success');
       Animated.timing(fadeAnim, { toValue: 1, duration: 350, useNativeDriver: true }).start();
     } catch (e: any) {
-      setStep("form");
-      setError(e.message || "Une erreur est survenue lors de la demande.");
+      setStep('form');
+      setError(e.message || 'Une erreur est survenue lors de la demande.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleDone = () => {
-    handleClose();
-    onSuccess();
-  };
-
-  const amtNum = parseInt(amount.replace(/\s/g, ""), 10) || 0;
+  const amtNum = parseInt(amount.replace(/\s/g, ''), 10) || 0;
   const remaining = Math.max(0, availableBalance - amtNum);
   const selectedOp = OPERATORS.find((o) => o.key === operator) || OPERATORS[0];
 
@@ -341,22 +280,21 @@ const WithdrawModal = ({
       transparent={false}
       onRequestClose={handleClose}
     >
-      <SafeAreaView style={styles.modalSafeArea} edges={["top", "bottom"]}>
+      <SafeAreaView style={styles.modalSafeArea} edges={['top', 'bottom']}>
         <KeyboardAvoidingView
           style={styles.modalKAV}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 10 : 0}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 10 : 0}
         >
-          {/* Header de la Modal avec bouton retour propre */}
           <View style={styles.modalHeader}>
-            {step !== "success" && step !== "loading" ? (
+            {step !== 'success' && step !== 'loading' ? (
               <TouchableOpacity
-                onPress={step === "confirm" ? () => setStep("form") : handleClose}
+                onPress={step === 'confirm' ? () => setStep('form') : handleClose}
                 style={styles.modalHeaderBtn}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
                 <Ionicons
-                  name={step === "confirm" ? "arrow-back" : "close"}
+                  name={step === 'confirm' ? 'arrow-back' : 'close'}
                   size={20}
                   color={THEME.text}
                 />
@@ -366,24 +304,23 @@ const WithdrawModal = ({
             )}
 
             <Text style={styles.modalHeaderTitle}>
-              {step === "form" && "Retirer mes gains"}
-              {step === "confirm" && "Confirmation du transfert"}
-              {step === "loading" && "Traitement en cours"}
-              {step === "success" && "Transfert initié"}
+              {step === 'form' && 'Retirer mes gains'}
+              {step === 'confirm' && 'Confirmation du transfert'}
+              {step === 'loading' && 'Traitement en cours'}
+              {step === 'success' && 'Transfert initié'}
             </Text>
 
             <View style={{ width: 40 }} />
           </View>
 
-          {/* Stepper visuel 1 → 2 → 3 */}
-          {(step === "form" || step === "confirm") && (
+          {(step === 'form' || step === 'confirm') && (
             <View style={styles.modalStepper}>
               <View style={[styles.stepBubble, styles.stepBubbleActive]}>
                 <Text style={styles.stepBubbleTextActive}>1</Text>
               </View>
-              <View style={[styles.stepBar, step === "confirm" && styles.stepBarActive]} />
-              <View style={[styles.stepBubble, step === "confirm" && styles.stepBubbleActive]}>
-                <Text style={step === "confirm" ? styles.stepBubbleTextActive : styles.stepBubbleText}>2</Text>
+              <View style={[styles.stepBar, step === 'confirm' && styles.stepBarActive]} />
+              <View style={[styles.stepBubble, step === 'confirm' && styles.stepBubbleActive]}>
+                <Text style={step === 'confirm' ? styles.stepBubbleTextActive : styles.stepBubbleText}>2</Text>
               </View>
               <View style={styles.stepBar} />
               <View style={styles.stepBubble}>
@@ -397,22 +334,20 @@ const WithdrawModal = ({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.modalScrollContent}
           >
-            {/* ── ÉTAPE 1 : FORMULAIRE ── */}
-            {step === "form" && (
+            {step === 'form' && (
               <>
                 <View style={styles.modalAvailableBox}>
                   <Text style={styles.modalAvailableLabel}>Solde disponible à retirer</Text>
                   <Text style={styles.modalAvailableAmount}>{formatAmount(availableBalance)}</Text>
                 </View>
 
-                {/* Saisie Montant */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>Montant du retrait</Text>
                   <View style={styles.amountInputRow}>
                     <TextInput
                       style={styles.amountInput}
                       value={amount}
-                      onChangeText={(val) => setAmount(val.replace(/\D/g, ""))}
+                      onChangeText={(val) => setAmount(val.replace(/\D/g, ''))}
                       keyboardType="number-pad"
                       placeholder="0"
                       placeholderTextColor={THEME.textMuted}
@@ -420,7 +355,6 @@ const WithdrawModal = ({
                     <Text style={styles.amountCurrency}>FCFA</Text>
                   </View>
 
-                  {/* Raccourcis de pourcentage */}
                   <View style={styles.pctRow}>
                     {[0.25, 0.5, 0.75, 1.0].map((pct) => {
                       const val = Math.floor(availableBalance * pct);
@@ -433,7 +367,7 @@ const WithdrawModal = ({
                           activeOpacity={0.7}
                         >
                           <Text style={[styles.pctBtnText, isActive && styles.pctBtnTextActive]}>
-                            {pct === 1.0 ? "MAX" : `${pct * 100}%`}
+                            {pct === 1.0 ? 'MAX' : `${pct * 100}%`}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -442,12 +376,11 @@ const WithdrawModal = ({
 
                   {amtNum > 0 && amtNum <= availableBalance && (
                     <Text style={styles.remainingHint}>
-                      Solde restant après retrait : <Text style={{ fontWeight: "700" }}>{formatAmount(remaining)}</Text>
+                      Solde restant après retrait : <Text style={{ fontWeight: '700' }}>{formatAmount(remaining)}</Text>
                     </Text>
                   )}
                 </View>
 
-                {/* Choix Opérateur */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>Opérateur Mobile Money</Text>
                   <View style={styles.operatorList}>
@@ -458,19 +391,19 @@ const WithdrawModal = ({
                           key={op.key}
                           style={[
                             styles.operatorItem,
-                            isSelected && { borderColor: op.color, backgroundColor: op.color + "12" },
+                            isSelected && { borderColor: op.color, backgroundColor: op.color + '12' },
                           ]}
-                          onPress={() => setOperator(op.key as any)}
+                          onPress={() => setOperator(op.key)}
                           activeOpacity={0.8}
                         >
-                          <View style={[styles.operatorInitialCircle, { backgroundColor: op.color + "25" }]}>
+                          <View style={[styles.operatorInitialCircle, { backgroundColor: op.color + '25' }]}>
                             <Text style={[styles.operatorInitialText, { color: op.color }]}>{op.short.charAt(0)}</Text>
                           </View>
-                          <Text style={[styles.operatorTitle, isSelected && { color: op.color, fontWeight: "700" }]}>
+                          <Text style={[styles.operatorTitle, isSelected && { color: op.color, fontWeight: '700' }]}>
                             {op.label}
                           </Text>
                           <Ionicons
-                            name={isSelected ? "radio-button-on" : "radio-button-off"}
+                            name={isSelected ? 'radio-button-on' : 'radio-button-off'}
                             size={18}
                             color={isSelected ? op.color : THEME.textMuted}
                           />
@@ -480,7 +413,6 @@ const WithdrawModal = ({
                   </View>
                 </View>
 
-                {/* Numéro Mobile Money */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>Numéro bénéficiaire</Text>
                   <View style={styles.phoneInputRow}>
@@ -521,8 +453,7 @@ const WithdrawModal = ({
               </>
             )}
 
-            {/* ── ÉTAPE 2 : CONFIRMATION ── */}
-            {step === "confirm" && (
+            {step === 'confirm' && (
               <>
                 <View style={styles.confirmHeader}>
                   <Text style={styles.confirmHeaderLabel}>Montant à transférer</Text>
@@ -537,7 +468,7 @@ const WithdrawModal = ({
                   <View style={styles.confirmDivider} />
                   <View style={styles.confirmRow}>
                     <Text style={styles.confirmRowLabel}>Opérateur</Text>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       <View style={[styles.opMiniDot, { backgroundColor: selectedOp.color }]} />
                       <Text style={styles.confirmRowValue}>{selectedOp.label}</Text>
                     </View>
@@ -568,7 +499,7 @@ const WithdrawModal = ({
 
                 <TouchableOpacity
                   style={styles.secondaryActionBtn}
-                  onPress={() => setStep("form")}
+                  onPress={() => setStep('form')}
                   disabled={isSubmitting}
                   activeOpacity={0.7}
                 >
@@ -577,8 +508,7 @@ const WithdrawModal = ({
               </>
             )}
 
-            {/* ── ÉTAPE 3 : CHARGEMENT ── */}
-            {step === "loading" && (
+            {step === 'loading' && (
               <View style={styles.loadingBox}>
                 <ActivityIndicator size="large" color={THEME.primary} />
                 <Text style={styles.loadingTitle}>Traitement en cours</Text>
@@ -588,8 +518,7 @@ const WithdrawModal = ({
               </View>
             )}
 
-            {/* ── ÉTAPE 4 : SUCCÈS ── */}
-            {step === "success" && payoutResult && (
+            {step === 'success' && payoutResult && (
               <Animated.View style={{ opacity: fadeAnim }}>
                 <View style={styles.successBox}>
                   <View style={styles.successIconBubble}>
@@ -606,19 +535,22 @@ const WithdrawModal = ({
                   <View style={styles.confirmRow}>
                     <Text style={styles.confirmRowLabel}>Référence</Text>
                     <Text style={[styles.confirmRowValue, { fontSize: 12 }]}>
-                      {payoutResult.payout_reference || payoutResult.payout_id || "—"}
+                      {payoutResult.payout_reference || payoutResult.payout_id || '—'}
                     </Text>
                   </View>
                   <View style={styles.confirmDivider} />
                   <View style={styles.confirmRow}>
                     <Text style={styles.confirmRowLabel}>Statut</Text>
-                    <PayoutBadge status={payoutResult.status || "pending"} />
+                    <PayoutBadge status={payoutResult.status || 'pending'} />
                   </View>
                 </View>
 
                 <TouchableOpacity
                   style={styles.primaryActionBtn}
-                  onPress={handleDone}
+                  onPress={() => {
+                    handleClose();
+                    onSuccess();
+                  }}
                   activeOpacity={0.85}
                 >
                   <Text style={styles.primaryActionBtnText}>Terminer</Text>
@@ -630,11 +562,7 @@ const WithdrawModal = ({
       </SafeAreaView>
     </Modal>
   );
-};
-
-// ---------------------------------------------------------------
-// Écran Principal
-// ---------------------------------------------------------------
+}
 
 export default function EarningsScreen() {
   const router = useRouter();
@@ -652,10 +580,9 @@ export default function EarningsScreen() {
   });
 
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [showWithdraw, setShowWithdraw] = useState(false);
-  const [activeFilter, setActiveFilter] = useState<"all" | "available" | "paid">("all");
+  const [activeFilter, setActiveFilter] = useState<'all' | 'available' | 'paid'>('all');
 
   const isMountedRef = useRef(true);
 
@@ -668,8 +595,8 @@ export default function EarningsScreen() {
 
   const loadEarnings = useCallback(async (isRefresh = false) => {
     try {
-      if (!isRefresh) setError("");
-      const res = await authFetch("/driver/earnings/");
+      if (!isRefresh) setError('');
+      const res = await authFetch('/driver/earnings/');
       if (isMountedRef.current) {
         setHistory(res?.history || []);
         setSummary(
@@ -685,12 +612,11 @@ export default function EarningsScreen() {
       }
     } catch (e: any) {
       if (isMountedRef.current) {
-        setError(e?.message || "Impossible de charger vos gains.");
+        setError(e?.message || 'Impossible de charger vos gains.');
       }
     } finally {
       if (isMountedRef.current) {
         setLoading(false);
-        setRefreshing(false);
       }
     }
   }, [authFetch]);
@@ -705,22 +631,25 @@ export default function EarningsScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace("/(tabs)/home");
+      router.replace('/(tabs)/home');
     }
   };
 
   const available = summary?.available_balance || 0;
 
-  // Filtrage des trajets
-  const filteredHistory = history.filter((item) => {
-    if (activeFilter === "available") {
-      return item.payment_status === "available" || item.payment_status === "escrow";
+  const filteredHistory = useMemo(() => {
+    if (activeFilter === 'available') {
+      return history.filter(
+        (item) => item.payment_status === 'available' || item.payment_status === 'escrow'
+      );
     }
-    if (activeFilter === "paid") {
-      return item.payouts && item.payouts.some((p) => p.status === "paid");
+    if (activeFilter === 'paid') {
+      return history.filter(
+        (item) => item.payouts && item.payouts.some((p) => p.status === 'paid')
+      );
     }
-    return true;
-  });
+    return history;
+  }, [history, activeFilter]);
 
   return (
     <View style={styles.container}>
@@ -731,17 +660,13 @@ export default function EarningsScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.mainScrollContent}
       >
-        {/* ======================================================== */}
-        {/* SECTION SUPÉRIEURE SOMBRE (Inspirée de la maquette)      */}
-        {/* ======================================================== */}
         <LinearGradient
-          colors={[THEME.darkBg, "#0E1A38", "#1E3A8A"]}
+          colors={[THEME.darkBg, '#0E1A38', '#1E3A8A']}
           start={{ x: 0, y: 0 }}
           end={{ x: 0.8, y: 1 }}
           style={styles.topSection}
         >
-          <SafeAreaView edges={["top"]} style={styles.topSafeArea}>
-            {/* Header avec bouton retour et bouton rafraîchir */}
+          <SafeAreaView edges={['top']} style={styles.topSafeArea}>
             <View style={styles.topHeader}>
               <TouchableOpacity
                 onPress={handleBack}
@@ -767,17 +692,14 @@ export default function EarningsScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Total Balance Hero Header */}
             <View style={styles.balanceHeaderBlock}>
               <Text style={styles.balanceHeaderLabel}>Solde disponible</Text>
               <Text style={styles.balanceHeaderAmount} numberOfLines={1} adjustsFontSizeToFit>
-                {loading ? "---" : formatAmount(available)}
+                {loading ? '---' : formatAmount(available)}
               </Text>
             </View>
 
-            {/* ── CARTE BANCAIRE VIRTUELLE CONDUCTEUR (Design comme sur l'image) ── */}
             <View style={styles.virtualCard}>
-              {/* Cercles décoratifs de fond */}
               <View style={styles.cardDecorCircle1} />
               <View style={styles.cardDecorCircle2} />
 
@@ -786,19 +708,24 @@ export default function EarningsScreen() {
                   <Ionicons name="flash" size={14} color="#F59E0B" />
                   <Text style={styles.cardLogoText}>ZEMY PAY</Text>
                 </View>
-                <Ionicons name="wifi-outline" size={20} color="rgba(255, 255, 255, 0.7)" style={{ transform: [{ rotate: "90deg" }] }} />
+                <Ionicons
+                  name="wifi-outline"
+                  size={20}
+                  color="rgba(255, 255, 255, 0.7)"
+                  style={{ transform: [{ rotate: '90deg' }] }}
+                />
               </View>
 
               <View style={styles.cardNumberRow}>
                 <Text style={styles.cardNumberDots}>••••  ••••  ••••</Text>
-                <Text style={styles.cardNumberLast}>{user?.phone ? user.phone.slice(-4) : "8934"}</Text>
+                <Text style={styles.cardNumberLast}>{user?.phone ? user.phone.slice(-4) : '8934'}</Text>
               </View>
 
               <View style={styles.cardBottomRow}>
                 <View>
                   <Text style={styles.cardHolderLabel}>TITULAIRE</Text>
                   <Text style={styles.cardHolderName} numberOfLines={1}>
-                    {user?.full_name || "Conducteur Zemy"}
+                    {user?.full_name || 'Conducteur Zemy'}
                   </Text>
                 </View>
                 <View style={styles.cardStatusBadge}>
@@ -808,9 +735,7 @@ export default function EarningsScreen() {
               </View>
             </View>
 
-            {/* ── 4 BOUTONS D'ACTION ET STATS (Rangée comme l'image : Send/Request/...) ── */}
             <View style={styles.actionRow}>
-              {/* 1. Action Retrait */}
               <TouchableOpacity
                 style={[
                   styles.actionButton,
@@ -827,34 +752,31 @@ export default function EarningsScreen() {
                 <Text style={styles.actionBtnSub}>Mobile Money</Text>
               </TouchableOpacity>
 
-              {/* 2. Statut En attente */}
               <View style={styles.actionStatCard}>
-                <View style={[styles.actionIconCircle, { backgroundColor: "rgba(245, 158, 11, 0.18)" }]}>
+                <View style={[styles.actionIconCircle, { backgroundColor: 'rgba(245, 158, 11, 0.18)' }]}>
                   <Ionicons name="time" size={16} color="#F59E0B" />
                 </View>
-                <Text style={[styles.actionStatAmount, { color: "#F59E0B" }]} numberOfLines={1} adjustsFontSizeToFit>
+                <Text style={[styles.actionStatAmount, { color: '#F59E0B' }]} numberOfLines={1} adjustsFontSizeToFit>
                   {formatAmount(summary.in_processing)}
                 </Text>
                 <Text style={styles.actionBtnSub}>En cours</Text>
               </View>
 
-              {/* 3. Statut Déjà reçu */}
               <View style={styles.actionStatCard}>
-                <View style={[styles.actionIconCircle, { backgroundColor: "rgba(16, 185, 129, 0.18)" }]}>
+                <View style={[styles.actionIconCircle, { backgroundColor: 'rgba(16, 185, 129, 0.18)' }]}>
                   <Ionicons name="checkmark-done" size={16} color="#10B981" />
                 </View>
-                <Text style={[styles.actionStatAmount, { color: "#10B981" }]} numberOfLines={1} adjustsFontSizeToFit>
+                <Text style={[styles.actionStatAmount, { color: '#10B981' }]} numberOfLines={1} adjustsFontSizeToFit>
                   {formatAmount(summary.already_paid)}
                 </Text>
                 <Text style={styles.actionBtnSub}>Déjà reçu</Text>
               </View>
 
-              {/* 4. Statut Total cumulé */}
               <View style={styles.actionStatCard}>
-                <View style={[styles.actionIconCircle, { backgroundColor: "rgba(59, 130, 246, 0.18)" }]}>
+                <View style={[styles.actionIconCircle, { backgroundColor: 'rgba(59, 130, 246, 0.18)' }]}>
                   <Ionicons name="stats-chart" size={16} color="#60A5FA" />
                 </View>
-                <Text style={[styles.actionStatAmount, { color: "#60A5FA" }]} numberOfLines={1} adjustsFontSizeToFit>
+                <Text style={[styles.actionStatAmount, { color: '#60A5FA' }]} numberOfLines={1} adjustsFontSizeToFit>
                   {formatAmount(summary.driver_amount)}
                 </Text>
                 <Text style={styles.actionBtnSub}>Total gains</Text>
@@ -863,25 +785,19 @@ export default function EarningsScreen() {
           </SafeAreaView>
         </LinearGradient>
 
-        {/* ======================================================== */}
-        {/* SHEET INFÉRIEUR BLANC INCURVÉ (Inspiré de l'image)       */}
-        {/* ======================================================== */}
         <View style={styles.bottomSheetContainer}>
-          {/* Poignée tactile élégante */}
           <View style={styles.sheetHandle} />
 
-          {/* En-tête de section avec Titre et Compteur */}
           <View style={styles.sectionHeaderRow}>
             <View>
               <Text style={styles.sectionTitle}>Historique des gains</Text>
               <Text style={styles.sectionSubtitle}>
-                {history.length} trajet{history.length > 1 ? "s" : ""} complété{history.length > 1 ? "s" : ""}
+                {history.length} trajet{history.length > 1 ? 's' : ''} complété{history.length > 1 ? 's' : ''}
               </Text>
             </View>
 
-            {/* Filtres compacts (Tous / Dispos / Versés) */}
             <View style={styles.pillContainer}>
-              {(["all", "available", "paid"] as const).map((filterKey) => {
+              {(['all', 'available', 'paid'] as const).map((filterKey) => {
                 const isActive = activeFilter === filterKey;
                 return (
                   <TouchableOpacity
@@ -891,7 +807,7 @@ export default function EarningsScreen() {
                     activeOpacity={0.7}
                   >
                     <Text style={[styles.pillItemText, isActive && styles.pillItemTextActive]}>
-                      {filterKey === "all" ? "Tous" : filterKey === "available" ? "Dispos" : "Versés"}
+                      {filterKey === 'all' ? 'Tous' : filterKey === 'available' ? 'Dispos' : 'Versés'}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -899,7 +815,6 @@ export default function EarningsScreen() {
             </View>
           </View>
 
-          {/* Message d'erreur s'il y a lieu */}
           {error ? (
             <View style={styles.errorBanner}>
               <Ionicons name="alert-circle" size={16} color={THEME.danger} />
@@ -907,7 +822,6 @@ export default function EarningsScreen() {
             </View>
           ) : null}
 
-          {/* Liste des trajets ou état vide */}
           {loading && history.length === 0 ? (
             <View style={styles.centerLoading}>
               <ActivityIndicator size="large" color={THEME.primary} />
@@ -920,7 +834,7 @@ export default function EarningsScreen() {
               </View>
               <Text style={styles.emptyTitle}>Aucun trajet trouvé</Text>
               <Text style={styles.emptySubtitle}>
-                {activeFilter === "all"
+                {activeFilter === 'all'
                   ? "Vos gains de covoiturage s'afficheront ici au fur et à mesure de vos trajets terminés."
                   : "Aucun gain ne correspond au filtre sélectionné pour l'instant."}
               </Text>
@@ -931,7 +845,6 @@ export default function EarningsScreen() {
         </View>
       </ScrollView>
 
-      {/* ── MODAL DE RETRAIT MOBILE MONEY ── */}
       <WithdrawModal
         visible={showWithdraw}
         availableBalance={available}
@@ -946,10 +859,6 @@ export default function EarningsScreen() {
   );
 }
 
-// ---------------------------------------------------------------
-// Feuilles de Styles
-// ---------------------------------------------------------------
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -959,19 +868,17 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingBottom: 110,
   },
-
-  // ── Top Section (Fintech sombre) ──
   topSection: {
     paddingHorizontal: 16,
     paddingBottom: 24,
   },
   topSafeArea: {
-    width: "100%",
+    width: '100%',
   },
   topHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingVertical: 10,
     marginBottom: 8,
   },
@@ -979,177 +886,171 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.18)",
-    justifyContent: "center",
-    alignItems: "center",
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   headerCenter: {
-    alignItems: "center",
+    alignItems: 'center',
   },
   headerTitle: {
     fontSize: 16,
-    fontWeight: "700",
-    color: "#FFFFFF",
+    fontWeight: '700',
+    color: '#FFFFFF',
     letterSpacing: -0.2,
   },
   headerSubtitle: {
     fontSize: 11.5,
-    color: "rgba(255, 255, 255, 0.65)",
-    fontWeight: "500",
+    color: 'rgba(255, 255, 255, 0.65)',
+    fontWeight: '500',
     marginTop: 1,
   },
-
-  // ── Solde Hero ──
   balanceHeaderBlock: {
-    alignItems: "center",
+    alignItems: 'center',
     marginVertical: 12,
   },
   balanceHeaderLabel: {
     fontSize: 12.5,
-    color: "rgba(255, 255, 255, 0.7)",
-    fontWeight: "500",
+    color: 'rgba(255, 255, 255, 0.7)',
+    fontWeight: '500',
     marginBottom: 4,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     letterSpacing: 0.8,
   },
   balanceHeaderAmount: {
     fontSize: 36,
-    fontWeight: "800",
-    color: "#FFFFFF",
+    fontWeight: '800',
+    color: '#FFFFFF',
     letterSpacing: -0.8,
   },
-
-  // ── Carte Virtuelle Inspirée de l'image ──
   virtualCard: {
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
     borderWidth: 1.2,
-    borderColor: "rgba(255, 255, 255, 0.22)",
+    borderColor: 'rgba(255, 255, 255, 0.22)',
     borderRadius: 20,
     padding: 18,
     marginVertical: 10,
-    overflow: "hidden",
-    shadowColor: "#000",
+    overflow: 'hidden',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.35,
     shadowRadius: 16,
     elevation: 8,
   },
   cardDecorCircle1: {
-    position: "absolute",
+    position: 'absolute',
     top: -50,
     right: -50,
     width: 150,
     height: 150,
     borderRadius: 75,
-    backgroundColor: "rgba(37, 99, 235, 0.25)",
+    backgroundColor: 'rgba(37, 99, 235, 0.25)',
   },
   cardDecorCircle2: {
-    position: "absolute",
+    position: 'absolute',
     bottom: -40,
     left: -40,
     width: 120,
     height: 120,
     borderRadius: 60,
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
   },
   cardTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 16,
   },
   cardLogoBox: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
-    backgroundColor: "rgba(0, 0, 0, 0.25)",
+    backgroundColor: 'rgba(0, 0, 0, 0.25)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
   },
   cardLogoText: {
     fontSize: 11,
-    fontWeight: "800",
-    color: "#FFFFFF",
+    fontWeight: '800',
+    color: '#FFFFFF',
     letterSpacing: 0.6,
   },
   cardNumberRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 10,
     marginBottom: 18,
   },
   cardNumberDots: {
     fontSize: 14,
-    color: "rgba(255, 255, 255, 0.75)",
+    color: 'rgba(255, 255, 255, 0.75)',
     letterSpacing: 2,
-    fontWeight: "600",
+    fontWeight: '600',
   },
   cardNumberLast: {
     fontSize: 14,
-    color: "#FFFFFF",
-    fontWeight: "700",
+    color: '#FFFFFF',
+    fontWeight: '700',
     letterSpacing: 1,
   },
   cardBottomRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
   },
   cardHolderLabel: {
     fontSize: 9.5,
-    color: "rgba(255, 255, 255, 0.6)",
-    fontWeight: "600",
+    color: 'rgba(255, 255, 255, 0.6)',
+    fontWeight: '600',
     letterSpacing: 0.6,
     marginBottom: 2,
   },
   cardHolderName: {
     fontSize: 13.5,
-    fontWeight: "700",
-    color: "#FFFFFF",
+    fontWeight: '700',
+    color: '#FFFFFF',
     letterSpacing: 0.2,
     maxWidth: 200,
   },
   cardStatusBadge: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 5,
-    backgroundColor: "rgba(16, 185, 129, 0.2)",
+    backgroundColor: 'rgba(16, 185, 129, 0.2)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "rgba(16, 185, 129, 0.4)",
+    borderColor: 'rgba(16, 185, 129, 0.4)',
   },
   cardStatusDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#10B981",
+    backgroundColor: '#10B981',
   },
   cardStatusText: {
     fontSize: 10,
-    fontWeight: "700",
-    color: "#A7F3D0",
+    fontWeight: '700',
+    color: '#A7F3D0',
   },
-
-  // ── 4 Boutons d'Action / Stats ──
   actionRow: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 8,
     marginTop: 8,
   },
   actionButton: {
     flex: 1.1,
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     borderRadius: 16,
     paddingVertical: 12,
     paddingHorizontal: 4,
-    alignItems: "center",
+    alignItems: 'center',
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.2)",
+    borderColor: 'rgba(255, 255, 255, 0.2)',
   },
   actionButtonDisabled: {
     opacity: 0.5,
@@ -1159,46 +1060,44 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     backgroundColor: THEME.primary,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: 6,
   },
   actionStatCard: {
     flex: 1,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderRadius: 16,
     paddingVertical: 12,
     paddingHorizontal: 4,
-    alignItems: "center",
+    alignItems: 'center',
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.12)",
+    borderColor: 'rgba(255, 255, 255, 0.12)',
   },
   actionIconCircle: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: 6,
   },
   actionBtnLabel: {
     fontSize: 11.5,
-    fontWeight: "800",
-    color: "#FFFFFF",
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
   actionStatAmount: {
     fontSize: 11,
-    fontWeight: "800",
-    textAlign: "center",
+    fontWeight: '800',
+    textAlign: 'center',
   },
   actionBtnSub: {
     fontSize: 9,
-    fontWeight: "500",
-    color: "rgba(255, 255, 255, 0.6)",
+    fontWeight: '500',
+    color: 'rgba(255, 255, 255, 0.6)',
     marginTop: 2,
   },
-
-  // ── Sheet Inférieur Blanc Incurvé ──
   bottomSheetContainer: {
     backgroundColor: THEME.surface,
     borderTopLeftRadius: 30,
@@ -1206,7 +1105,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingHorizontal: 16,
     minHeight: 450,
-    shadowColor: "#000",
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.1,
     shadowRadius: 12,
@@ -1216,19 +1115,19 @@ const styles = StyleSheet.create({
     width: 38,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#E2E8F0",
-    alignSelf: "center",
+    backgroundColor: '#E2E8F0',
+    alignSelf: 'center',
     marginBottom: 14,
   },
   sectionHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 14,
   },
   sectionTitle: {
     fontSize: 17,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.text,
     letterSpacing: -0.3,
   },
@@ -1237,11 +1136,9 @@ const styles = StyleSheet.create({
     color: THEME.textSecondary,
     marginTop: 1,
   },
-
-  // Filtres
   pillContainer: {
-    flexDirection: "row",
-    backgroundColor: "#F1F5F9",
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
     borderRadius: 16,
     padding: 3,
     gap: 2,
@@ -1256,17 +1153,15 @@ const styles = StyleSheet.create({
   },
   pillItemText: {
     fontSize: 11,
-    fontWeight: "600",
+    fontWeight: '600',
     color: THEME.textSecondary,
   },
   pillItemTextActive: {
-    color: "#FFFFFF",
-    fontWeight: "700",
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
-
-  // Transactions
   txCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     marginBottom: 10,
     borderWidth: 1,
@@ -1275,29 +1170,29 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   txHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   txIconContainer: {
     width: 40,
     height: 40,
     borderRadius: 12,
     backgroundColor: THEME.primaryLight,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
     marginRight: 12,
   },
   txInfo: {
     flex: 1,
   },
   txRouteRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   txCity: {
     fontSize: 13.5,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.text,
     flexShrink: 1,
   },
@@ -1307,11 +1202,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   txRight: {
-    alignItems: "flex-end",
+    alignItems: 'flex-end',
   },
   txAmount: {
     fontSize: 14,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.primary,
     marginBottom: 3,
   },
@@ -1320,25 +1215,24 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   availableTag: {
-    backgroundColor: "#ECFDF5",
+    backgroundColor: '#ECFDF5',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
   availableTagText: {
     fontSize: 9.5,
-    fontWeight: "700",
-    color: "#059669",
+    fontWeight: '700',
+    color: '#059669',
   },
-
   commissionRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginTop: 8,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: '#F1F5F9',
   },
   commissionLabel: {
     fontSize: 11,
@@ -1346,31 +1240,30 @@ const styles = StyleSheet.create({
   },
   commissionValue: {
     fontSize: 11,
-    fontWeight: "600",
+    fontWeight: '600',
     color: THEME.textSecondary,
   },
-
   payoutsContainer: {
     marginTop: 8,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
+    borderTopColor: '#F1F5F9',
     gap: 8,
   },
   payoutsSectionTitle: {
     fontSize: 10,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.textSecondary,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
   },
   payoutRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   payoutLeft: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
     flex: 1,
   },
@@ -1380,14 +1273,13 @@ const styles = StyleSheet.create({
   },
   payoutAmt: {
     fontSize: 12,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.text,
     marginRight: 8,
   },
-
   badge: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 4,
     paddingHorizontal: 7,
     paddingVertical: 2.5,
@@ -1400,21 +1292,19 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 9.5,
-    fontWeight: "700",
+    fontWeight: '700',
   },
-
   centerLoading: {
     paddingVertical: 40,
-    alignItems: "center",
+    alignItems: 'center',
     gap: 10,
   },
   centerLoadingText: {
     fontSize: 13,
     color: THEME.textSecondary,
   },
-
   emptyCard: {
-    alignItems: "center",
+    alignItems: 'center',
     paddingVertical: 36,
     paddingHorizontal: 20,
   },
@@ -1422,28 +1312,27 @@ const styles = StyleSheet.create({
     width: 54,
     height: 54,
     borderRadius: 27,
-    backgroundColor: "#F1F5F9",
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: '#F1F5F9',
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: 12,
   },
   emptyTitle: {
     fontSize: 15,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.text,
     marginBottom: 4,
   },
   emptySubtitle: {
     fontSize: 12.5,
     color: THEME.textMuted,
-    textAlign: "center",
+    textAlign: 'center',
     lineHeight: 18,
     maxWidth: 280,
   },
-
   errorBanner: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     backgroundColor: THEME.dangerLight,
     padding: 10,
@@ -1455,69 +1344,67 @@ const styles = StyleSheet.create({
     color: THEME.danger,
     flex: 1,
   },
-
-  // ── Styles Modal avec gestion Clavier ──
   modalSafeArea: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: '#FFFFFF',
   },
   modalKAV: {
     flex: 1,
   },
   modalHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
+    borderBottomColor: '#F1F5F9',
   },
   modalHeaderBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#F1F5F9",
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: '#F1F5F9',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   modalHeaderTitle: {
     fontSize: 16,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.text,
   },
   modalStepper: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 12,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: '#F8FAFC',
   },
   stepBubble: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: "#E2E8F0",
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: '#E2E8F0',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   stepBubbleActive: {
     backgroundColor: THEME.primary,
   },
   stepBubbleText: {
     fontSize: 11,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.textMuted,
   },
   stepBubbleTextActive: {
     fontSize: 11,
-    fontWeight: "700",
-    color: "#FFFFFF",
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   stepBar: {
     width: 32,
     height: 2,
-    backgroundColor: "#E2E8F0",
+    backgroundColor: '#E2E8F0',
     marginHorizontal: 4,
   },
   stepBarActive: {
@@ -1525,24 +1412,24 @@ const styles = StyleSheet.create({
   },
   modalScrollContent: {
     padding: 20,
-    paddingBottom: 150, // Permet de toujours voir les inputs même avec le clavier ouvert
+    paddingBottom: 150,
   },
   modalAvailableBox: {
     backgroundColor: THEME.primaryLight,
     borderRadius: 14,
     padding: 16,
-    alignItems: "center",
+    alignItems: 'center',
     marginBottom: 20,
   },
   modalAvailableLabel: {
     fontSize: 12,
     color: THEME.primaryDark,
-    fontWeight: "600",
+    fontWeight: '600',
     marginBottom: 4,
   },
   modalAvailableAmount: {
     fontSize: 26,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.primaryDark,
   },
   inputGroup: {
@@ -1550,16 +1437,16 @@ const styles = StyleSheet.create({
   },
   inputLabel: {
     fontSize: 12,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.textSecondary,
     marginBottom: 8,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   amountInputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F8FAFC",
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1.5,
     borderColor: THEME.border,
     borderRadius: 12,
@@ -1569,25 +1456,25 @@ const styles = StyleSheet.create({
   amountInput: {
     flex: 1,
     fontSize: 22,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.text,
   },
   amountCurrency: {
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.textMuted,
   },
   pctRow: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 8,
     marginTop: 8,
   },
   pctBtn: {
     flex: 1,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: '#F1F5F9',
     paddingVertical: 8,
     borderRadius: 8,
-    alignItems: "center",
+    alignItems: 'center',
   },
   pctBtnActive: {
     backgroundColor: THEME.primaryLight,
@@ -1596,7 +1483,7 @@ const styles = StyleSheet.create({
   },
   pctBtnText: {
     fontSize: 11.5,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.textSecondary,
   },
   pctBtnTextActive: {
@@ -1611,10 +1498,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   operatorItem: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: '#F8FAFC',
     borderWidth: 1.5,
     borderColor: THEME.border,
     borderRadius: 12,
@@ -1625,23 +1512,23 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 10,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   operatorInitialText: {
     fontSize: 14,
-    fontWeight: "800",
+    fontWeight: '800',
   },
   operatorTitle: {
     flex: 1,
     fontSize: 13,
-    fontWeight: "600",
+    fontWeight: '600',
     color: THEME.text,
   },
   phoneInputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F8FAFC",
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1.5,
     borderColor: THEME.border,
     borderRadius: 12,
@@ -1651,7 +1538,7 @@ const styles = StyleSheet.create({
   phoneInput: {
     flex: 1,
     fontSize: 15,
-    fontWeight: "600",
+    fontWeight: '600',
     color: THEME.text,
   },
   phoneHint: {
@@ -1660,8 +1547,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   modalErrorBox: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
     backgroundColor: THEME.dangerLight,
     borderRadius: 8,
@@ -1674,9 +1561,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   primaryActionBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
     backgroundColor: THEME.primary,
     borderRadius: 12,
@@ -1684,54 +1571,54 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   primaryActionBtnDisabled: {
-    backgroundColor: "#CBD5E1",
+    backgroundColor: '#CBD5E1',
   },
   primaryActionBtnText: {
-    color: "#FFFFFF",
-    fontWeight: "700",
+    color: '#FFFFFF',
+    fontWeight: '700',
     fontSize: 14.5,
   },
   secondaryActionBtn: {
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 12,
     marginTop: 4,
   },
   secondaryActionBtnText: {
     color: THEME.textSecondary,
-    fontWeight: "600",
+    fontWeight: '600',
     fontSize: 13,
   },
   confirmHeader: {
     backgroundColor: THEME.primary,
     borderRadius: 16,
     padding: 20,
-    alignItems: "center",
+    alignItems: 'center',
     marginBottom: 16,
   },
   confirmHeaderLabel: {
     fontSize: 12,
-    color: "rgba(255, 255, 255, 0.8)",
-    fontWeight: "600",
+    color: 'rgba(255, 255, 255, 0.8)',
+    fontWeight: '600',
     marginBottom: 4,
   },
   confirmHeaderAmount: {
     fontSize: 28,
-    fontWeight: "800",
-    color: "#FFFFFF",
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
   confirmSummaryCard: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: THEME.border,
     borderRadius: 14,
-    overflow: "hidden",
+    overflow: 'hidden',
     marginBottom: 14,
   },
   confirmRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
@@ -1743,11 +1630,11 @@ const styles = StyleSheet.create({
   confirmRowLabel: {
     fontSize: 12,
     color: THEME.textSecondary,
-    fontWeight: "500",
+    fontWeight: '500',
   },
   confirmRowValue: {
     fontSize: 12.5,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.text,
   },
   opMiniDot: {
@@ -1756,8 +1643,8 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   securityNotice: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     backgroundColor: THEME.primaryLight,
     padding: 12,
@@ -1771,24 +1658,24 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   loadingBox: {
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 60,
     gap: 12,
   },
   loadingTitle: {
     fontSize: 16,
-    fontWeight: "700",
+    fontWeight: '700',
     color: THEME.text,
   },
   loadingSub: {
     fontSize: 12.5,
     color: THEME.textMuted,
-    textAlign: "center",
+    textAlign: 'center',
     maxWidth: 260,
   },
   successBox: {
-    alignItems: "center",
+    alignItems: 'center',
     paddingVertical: 10,
     marginBottom: 16,
   },
@@ -1797,26 +1684,26 @@ const styles = StyleSheet.create({
     height: 64,
     borderRadius: 32,
     backgroundColor: THEME.success,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: 12,
   },
   successTitle: {
     fontSize: 18,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.text,
     marginBottom: 4,
   },
   successAmount: {
     fontSize: 24,
-    fontWeight: "800",
+    fontWeight: '800',
     color: THEME.primary,
     marginBottom: 6,
   },
   successDesc: {
     fontSize: 12.5,
     color: THEME.textSecondary,
-    textAlign: "center",
+    textAlign: 'center',
     maxWidth: 280,
     lineHeight: 18,
   },
