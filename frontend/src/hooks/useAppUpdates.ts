@@ -13,8 +13,12 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Updates from 'expo-updates';
+import SpInAppUpdates, {
+  IAUUpdateKind,
+  IAUInstallStatus,
+} from 'sp-react-native-in-app-updates';
 
 export interface AppUpdateState {
   isAvailable: boolean;
@@ -37,17 +41,48 @@ export function useAppUpdates(): AppUpdateState {
   const isChecking = useRef(false);
   const progressInterval = useRef<any>(null);
 
-  // Vérification de la disponibilité d'une mise à jour
+  // Vérification de la disponibilité d'une mise à jour (Native Play Store d'abord, puis OTA EAS Update)
   const checkUpdate = useCallback(async () => {
-    if (__DEV__ || !Updates.isEnabled || isChecking.current || isDownloading) return;
+    if (isChecking.current || isDownloading) return;
     isChecking.current = true;
+
     try {
-      const update = await Updates.checkForUpdateAsync();
-      if (update.isAvailable) {
-        setIsAvailable(true);
+      // 1. PRIORITÉ 1 : Vérification d'une mise à jour native de l'APK (Google Play In-App Updates)
+      if (Platform.OS === 'android' && !__DEV__) {
+        try {
+          const inAppUpdates = new SpInAppUpdates(false);
+          const checkResult = await inAppUpdates.checkNeedsUpdate();
+
+          if (checkResult?.shouldUpdate) {
+            console.log('[PlayStore] Nouvelle version native disponible sur Google Play');
+            inAppUpdates.addStatusUpdateListener((status) => {
+              if (status?.status === IAUInstallStatus.DOWNLOADED) {
+                console.log('[PlayStore] Téléchargement APK terminé, installation...');
+                inAppUpdates.installUpdate();
+              }
+            });
+
+            await inAppUpdates.startUpdate({
+              updateType: IAUUpdateKind.FLEXIBLE,
+            });
+            // Si une mise à jour Play Store est déclenchée, on s'arrête ici
+            return;
+          }
+        } catch (nativeErr) {
+          // Normal si l'APK n'a pas été installé depuis le Play Store ou en mode sideload
+          console.log('[PlayStore] In-App Update non disponible ou ignoré:', nativeErr);
+        }
+      }
+
+      // 2. PRIORITÉ 2 : Vérification des mises à jour Over-The-Air (EAS Update)
+      if (!__DEV__ && Updates.isEnabled) {
+        const update = await Updates.checkForUpdateAsync();
+        if (update.isAvailable) {
+          setIsAvailable(true);
+        }
       }
     } catch (err) {
-      console.log('[Updates] Erreur lors de la vérification:', err);
+      console.log('[Updates] Erreur lors de la vérification globale:', err);
     } finally {
       isChecking.current = false;
     }
