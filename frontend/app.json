@@ -8,7 +8,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "updates": {
-      "url": "https://u.expo.dev/7befcd51-2b86-4b54-a963-80ffb264a743",
+      "url": "https://u.expo.dev/7b02ff30-9a80-4db7-8510-3a0892b462b0",
       "enabled": true,
       "checkAutomatically": "NEVER"
     },
@@ -58,11 +58,15 @@
       "./plugins/withDisableMinify"
     ],
     "extra": {
-      "router": {},
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
       "eas": {
-        "projectId": "7befcd51-2b86-4b54-a963-80ffb264a743"
+        "projectId": "7b02ff30-9a80-4db7-8510-3a0892b462b0"
       }
     },
-    "owner": "jojo13"
+    "owner": "team-zemy"
   }
 }
