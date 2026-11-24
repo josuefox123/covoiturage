@@ -9,6 +9,9 @@ google-services.json
 *firebase-adminsdk*.json
 *serviceAccountKey*.json
 *service-account*.json
+credentials.json
+*keystore*
+*.jks
 *.pem
 *.key
 *.p12
