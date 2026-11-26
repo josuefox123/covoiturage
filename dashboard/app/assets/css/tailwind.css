@@ -1,7 +1,7 @@
 /*
  * Styles de base du dashboard Zemy (chargé automatiquement par @nuxtjs/tailwindcss).
- * Police : Archivo, en largeur normale pour le texte et élargie pour les titres
- * (rappel de la signalisation routière).
+ * Police : Figtree, la même que dans l'application mobile. Titres en 700-800
+ * légèrement resserrés, chiffres alignés dans les tableaux.
  */
 @tailwind base;
 @tailwind components;
@@ -11,11 +11,20 @@
   html {
     font-family: theme('fontFamily.sans');
     -webkit-text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    color: theme('colors.text');
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
   }
 
   main h1 {
-    font-stretch: 112%;
-    letter-spacing: -0.015em;
+    font-weight: 800;
+    letter-spacing: -0.025em;
   }
 
   table,
@@ -39,9 +48,9 @@
 }
 
 @layer utilities {
-  /* Titres « panneau routier » : Archivo élargie */
+  /* Grands chiffres et titres d'accroche */
   .font-display {
-    font-stretch: 118%;
-    letter-spacing: -0.02em;
+    font-weight: 800;
+    letter-spacing: -0.03em;
   }
 }

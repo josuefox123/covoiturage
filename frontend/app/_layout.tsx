@@ -13,6 +13,8 @@
 import React, { useState } from 'react';
 import { LogBox } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
+import { POLICES_ZEMY, PolicesPretesContext } from '../src/theme/typographie/polices';
 
 LogBox.ignoreAllLogs(true);
 if (typeof console !== 'undefined') {
@@ -84,8 +86,12 @@ function NotificationInitializer() {
 export default function RootLayout() {
   const [splashDone, setSplashDone] = useState(false);
   const [queryClient] = useState(() => new QueryClient());
+  // Police Figtree : chargée pendant l'écran de démarrage ; en cas d'échec,
+  // l'application garde simplement la police du téléphone.
+  const [policesChargees, erreurPolices] = useFonts(POLICES_ZEMY);
 
   return (
+    <PolicesPretesContext.Provider value={policesChargees && !erreurPolices}>
     <QueryClientProvider client={queryClient}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <SafeAreaProvider>
@@ -127,5 +133,6 @@ export default function RootLayout() {
         </SafeAreaProvider>
     </GestureHandlerRootView>
     </QueryClientProvider>
+    </PolicesPretesContext.Provider>
   );
 }

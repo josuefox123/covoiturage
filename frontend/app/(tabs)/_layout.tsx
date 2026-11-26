@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import SupportBubble from '../../src/components/SupportBubble';
 import { useAuth } from '../../src/context/AuthContext';
 import { useBadges } from '../../src/context/BadgeContext';
+import { stylePolice, usePolicesPretes } from '../../src/theme/typographie/polices';
 /**
  * Badge rouge flottant affiché sur une icône de tab.
  * - Si count <= 0 → rien
@@ -54,6 +55,7 @@ export default function TabsLayout() {
   const { authFetch, user, isLoading } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const policesPretes = usePolicesPretes();
   const { notifCount, tripCount, messageCount } = useBadges();
 
   useEffect(() => {
@@ -90,7 +92,7 @@ export default function TabsLayout() {
           },
           tabBarLabelStyle: {
             fontSize: 11,
-            fontWeight: '600',
+            ...stylePolice(policesPretes, '600'),
             marginTop: 1,
           },
         }}

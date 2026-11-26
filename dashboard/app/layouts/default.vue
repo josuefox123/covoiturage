@@ -4,82 +4,147 @@ Fichier :
 default.vue
 
 Description :
-Composant / Vue de l'application Dashboard Zemy.
+Cadre du dashboard Zemy : sur grand écran, l'application est posée dans un
+panneau blanc arrondi sur fond bleu lavande ; le menu à gauche, l'en-tête
+et le contenu dans une zone gris-bleu à droite. Sur mobile, le menu
+s'ouvre par-dessus le contenu.
+
+L'en-tête propose « Aller à une page » : on tape « remb » et Entrée ouvre
+les remboursements (touche « / » pour y accéder au clavier).
 
 Projet :
 Zemy
 ==========================================================
 -->
 <template>
-  <div class="flex h-screen bg-background overflow-hidden relative">
-    <!-- Sidebar -->
-    <Sidebar :isOpen="isSidebarOpen" @close="isSidebarOpen = false" />
+  <div class="h-screen bg-canvas lg:p-4 overflow-hidden">
+    <div class="flex h-full bg-card lg:rounded-panel lg:shadow-frame overflow-hidden relative">
+      <!-- Menu -->
+      <Sidebar :isOpen="isSidebarOpen" @close="isSidebarOpen = false" />
 
-    <!-- Overlay sombre pour mobile -->
-    <Transition name="fade">
-      <div
-        v-if="isSidebarOpen"
-        @click="isSidebarOpen = false"
-        class="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"
-      ></div>
-    </Transition>
+      <!-- Voile sombre derrière le menu sur mobile -->
+      <Transition name="fade">
+        <div
+          v-if="isSidebarOpen"
+          @click="isSidebarOpen = false"
+          class="fixed inset-0 z-40 bg-ink/50 backdrop-blur-xs lg:hidden"
+        ></div>
+      </Transition>
 
-    <div class="flex flex-col flex-1 min-w-0 h-full">
-      <!-- Top Header -->
-      <header class="h-16 flex items-center justify-between px-3 sm:px-6 bg-card border-b border-border flex-shrink-0">
-        <div class="flex items-center gap-2 sm:gap-3">
-          <!-- Bouton Menu Hamburger -->
-          <button
-            @click="isSidebarOpen = true"
-            class="lg:hidden p-2 text-textLight hover:text-text hover:bg-background rounded-lg transition-colors"
-            title="Ouvrir le menu"
-          >
-            <Icon name="ph:list" class="w-6 h-6" />
-          </button>
-          <img src="/images/logozemy.png" alt="Zemy" class="h-6 object-contain lg:hidden">
-          <p class="text-sm text-textLight hidden lg:block first-letter:uppercase">{{ currentDate }}</p>
-        </div>
-
-        <div class="flex items-center space-x-1.5 sm:space-x-3">
-          <NuxtLink to="/notifications" class="p-2 text-textLight hover:text-primary hover:bg-primary/10 rounded-xl transition-colors" title="Notifications">
-            <Icon name="ph:bell" class="w-5 h-5" />
-          </NuxtLink>
-          <div class="w-px h-5 bg-border hidden sm:block"></div>
-          
-          <NuxtLink to="/profile" class="flex items-center space-x-2 hover:bg-primary/5 p-1 sm:p-1.5 rounded-xl transition-colors">
-            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-ink flex items-center justify-center text-accent font-bold text-xs sm:text-sm flex-shrink-0">
-              {{ authUser?.full_name?.charAt(0)?.toUpperCase() || 'A' }}
+      <!-- Sur grand écran : hauteur donnée par l'étirement flex (marges comprises), pas par h-full -->
+      <div class="flex flex-col flex-1 min-w-0 h-full lg:h-auto bg-background lg:rounded-panel lg:my-3 lg:mr-3">
+        <!-- En-tête -->
+        <header class="flex items-center justify-between gap-3 px-3 sm:px-6 lg:px-8 pt-3 pb-3 sm:pt-5 sm:pb-4 flex-shrink-0">
+          <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+            <button
+              @click="isSidebarOpen = true"
+              class="lg:hidden p-2 text-textLight hover:text-text bg-card rounded-xl shadow-card transition-colors"
+              title="Ouvrir le menu"
+            >
+              <Icon name="ph:list" class="w-6 h-6" />
+            </button>
+            <img src="/images/logozemy.png" alt="Zemy" class="h-6 object-contain sm:hidden">
+            <div class="hidden sm:block min-w-0">
+              <p class="text-sm text-textMuted first-letter:uppercase truncate">{{ currentDate }}</p>
+              <p class="text-lg font-bold text-text leading-tight truncate">Bonjour {{ firstName }}</p>
             </div>
-            <div class="hidden md:block text-left">
-              <p class="text-xs sm:text-sm font-semibold text-text leading-tight truncate max-w-[120px]">{{ authUser?.full_name || 'Administrateur' }}</p>
-              <p class="text-[10px] text-textMuted truncate max-w-[120px]">{{ authUser?.email || 'Super Admin' }}</p>
+          </div>
+
+          <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Aller à une page -->
+            <div class="relative hidden md:block">
+              <label for="page-search" class="sr-only">Aller à une page</label>
+              <Icon name="ph:magnifying-glass" class="w-4 h-4 text-textMuted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="page-search"
+                ref="searchInput"
+                v-model="query"
+                type="search"
+                autocomplete="off"
+                placeholder="Aller à une page…"
+                class="w-56 xl:w-72 bg-card rounded-xl pl-10 pr-10 py-2.5 text-sm text-text placeholder:text-textMuted shadow-card border border-transparent focus:border-primary/40 focus:outline-none focus:ring-4 focus:ring-primary/10 transition"
+                role="combobox"
+                aria-controls="page-search-results"
+                :aria-expanded="showResults"
+                @focus="searchFocused = true"
+                @blur="onSearchBlur"
+                @keydown.down.prevent="moveSelection(1)"
+                @keydown.up.prevent="moveSelection(-1)"
+                @keydown.enter.prevent="goTo(results[selected])"
+                @keydown.esc="query = ''"
+              >
+              <kbd class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-textMuted bg-background border border-border rounded-md px-1.5" aria-hidden="true">/</kbd>
+              <ul
+                v-if="showResults"
+                id="page-search-results"
+                role="listbox"
+                class="absolute right-0 mt-2 w-full bg-card rounded-xl shadow-frame border border-border py-1.5 z-30"
+              >
+                <li
+                  v-for="(item, i) in results"
+                  :key="item.to"
+                  role="option"
+                  :aria-selected="i === selected"
+                  :class="['flex items-center gap-3 px-3 py-2 mx-1.5 rounded-lg text-sm cursor-pointer', i === selected ? 'bg-primary-light text-primary font-semibold' : 'text-text']"
+                  @mousedown.prevent="goTo(item)"
+                  @mouseenter="selected = i"
+                >
+                  <Icon :name="item.icon" class="w-4 h-4 flex-shrink-0" />
+                  {{ item.label }}
+                </li>
+                <li v-if="!results.length" class="px-4 py-2 text-sm text-textMuted">Aucune page ne correspond à « {{ query }} ».</li>
+              </ul>
             </div>
-          </NuxtLink>
 
-          <button
-            @click="handleLogout"
-            class="p-2 text-textLight hover:text-error hover:bg-error/10 rounded-xl transition-colors"
-            title="Se déconnecter"
-          >
-            <Icon name="ph:sign-out" class="w-5 h-5" />
-          </button>
-        </div>
-      </header>
+            <NuxtLink
+              to="/notifications"
+              class="w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-textLight hover:text-primary bg-card rounded-xl shadow-card transition-colors"
+              title="Notifications"
+            >
+              <Icon name="ph:bell" class="w-5 h-5" />
+            </NuxtLink>
 
-      <!-- Main Content -->
-      <main class="flex-1 overflow-x-hidden overflow-y-auto bg-background p-3 sm:p-6">
-        <slot />
-      </main>
+            <NuxtLink
+              to="/profile"
+              class="flex items-center gap-2.5 bg-card rounded-xl shadow-card p-1.5 sm:pr-3 hover:ring-2 hover:ring-primary/15 transition"
+              title="Mon profil"
+            >
+              <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-[#4F8DFD] flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+                {{ initial }}
+              </div>
+              <div class="hidden md:block text-left">
+                <p class="text-sm font-semibold text-text leading-tight truncate max-w-[130px]">{{ authUser?.full_name || 'Administrateur' }}</p>
+                <p class="text-[11px] text-textMuted truncate max-w-[130px]">{{ authUser?.is_superuser ? 'Super administrateur' : 'Administrateur' }}</p>
+              </div>
+            </NuxtLink>
+
+            <button
+              @click="handleLogout"
+              class="w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-textLight hover:text-error bg-card rounded-xl shadow-card transition-colors"
+              title="Se déconnecter"
+            >
+              <Icon name="ph:sign-out" class="w-5 h-5" />
+            </button>
+          </div>
+        </header>
+
+        <!-- Contenu -->
+        <main class="flex-1 overflow-x-hidden overflow-y-auto px-3 sm:px-6 lg:px-8 pb-6">
+          <slot />
+        </main>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { searchNavItems, type NavItem } from '~/composables/useNavigation'
 
 const { user: authUser, logout } = useAuth()
 const route = useRoute()
+const router = useRouter()
 
 const isSidebarOpen = ref(false)
 
@@ -96,6 +161,48 @@ const currentDate = computed(() => {
     year: 'numeric',
   })
 })
+
+const firstName = computed(() => (authUser.value?.full_name || '').trim().split(/\s+/)[0] || '')
+const initial = computed(() => authUser.value?.full_name?.charAt(0)?.toUpperCase() || 'A')
+
+// --- Aller à une page ---
+const query = ref('')
+const selected = ref(0)
+const searchFocused = ref(false)
+const searchInput = ref<HTMLInputElement | null>(null)
+const results = computed(() => searchNavItems(query.value))
+const showResults = computed(() => searchFocused.value && query.value.trim().length > 0)
+
+watch(query, () => { selected.value = 0 })
+
+function moveSelection(step: number) {
+  if (!results.value.length) return
+  selected.value = (selected.value + step + results.value.length) % results.value.length
+}
+
+function goTo(item?: NavItem) {
+  if (!item) return
+  query.value = ''
+  searchInput.value?.blur()
+  router.push(item.to)
+}
+
+function onSearchBlur() {
+  // laisse le temps au clic sur un résultat d'être pris en compte
+  setTimeout(() => { searchFocused.value = false }, 120)
+}
+
+/** « / » place le curseur dans la recherche (sauf pendant une saisie). */
+function onKeydown(e: KeyboardEvent) {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
+  const target = e.target as HTMLElement | null
+  if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return
+  e.preventDefault()
+  searchInput.value?.focus()
+}
+
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 function handleLogout() {
   logout()

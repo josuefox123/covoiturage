@@ -22,7 +22,7 @@ Fonctionnalités :
 
 <template>
   <div
-    class="bg-card rounded-2xl border border-border shadow-sm overflow-hidden flex flex-col"
+    class="bg-card rounded-card shadow-card overflow-hidden flex flex-col"
   >
     <!-- =====================================================
          HEADER

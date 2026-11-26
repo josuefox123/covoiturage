@@ -17,6 +17,12 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   modules: ['@nuxtjs/tailwindcss', '@nuxt/icon'],
 
+  tailwindcss: {
+    // Feuille du projet (app/assets avec Nuxt 4). Sans ce réglage, le module
+    // cherchait assets/ à la racine et chargeait sa feuille par défaut.
+    cssPath: '~/assets/css/tailwind.css',
+  },
+
   app: {
     head: {
       title: 'Zemy Admin',
@@ -26,10 +32,10 @@ export default defineNuxtConfig({
       ],
       link: [
         { rel: 'icon', type: 'image/png', href: '/images/logozemy.png' },
-        // Police Archivo (axe de largeur : titres élargis façon signalisation routière)
+        // Police Figtree (la même que dans l'application mobile)
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
         { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
-        { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap' },
+        { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap' },
       ]
     }
   },

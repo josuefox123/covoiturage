@@ -4,7 +4,9 @@
  * tailwind.config.ts
  *
  * Description :
- * Thème du dashboard Zemy.
+ * Thème du dashboard Zemy : fond bleu lavande, panneaux blancs très
+ * arrondis, ombres bleutées douces ; police Figtree (aussi utilisée dans
+ * l'application mobile).
  * - bleu Zemy : la couleur du logo (#2563EB) ;
  * - jaune zém : les chemises des zémidjans, réservé aux repères (route,
  *   élément actif) — jamais pour du texte sur fond clair ;
@@ -22,7 +24,16 @@ export default <Partial<Config>>{
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Archivo', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        sans: ['Figtree', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+      },
+      borderRadius: {
+        panel: '1.75rem', // cadre et grands panneaux
+        card: '1.25rem', // cartes
+      },
+      boxShadow: {
+        card: '0 12px 32px -18px rgba(37, 99, 235, 0.28)',
+        frame: '0 30px 80px -40px rgba(19, 32, 59, 0.35)',
+        active: '0 10px 22px -8px rgba(37, 99, 235, 0.65)',
       },
       colors: {
         primary: {
@@ -44,12 +55,13 @@ export default <Partial<Config>>{
           DEFAULT: '#13203B',
           soft: '#25345A',
         },
-        background: '#F3F5F9',
+        canvas: '#E6EDFC', // fond autour du cadre de l'application
+        background: '#F4F7FE', // zone de contenu
         card: '#FFFFFF',
         text: '#13203B',
         textLight: '#46506A',
         textMuted: '#667089',
-        border: '#DDE2EC',
+        border: '#E1E7F3',
         success: {
           light: '#DDF3EA',
           DEFAULT: '#0E8A5F',

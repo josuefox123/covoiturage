@@ -11,8 +11,8 @@ Zemy
 ==========================================================
 -->
 <template>
-  <div class="bg-card rounded-2xl border border-border p-6 shadow-sm flex flex-col">
-    <h3 class="text-lg font-bold text-text mb-4">{{ title }}</h3>
+  <div class="bg-card rounded-card shadow-card p-5 sm:p-6 flex flex-col">
+    <h3 class="text-lg font-bold text-text mb-2">{{ title }}</h3>
     
     <div v-if="loading" class="flex-1 flex items-center justify-center">
       <div class="w-48 h-48 rounded-full border-[16px] border-border animate-pulse"></div>
@@ -61,10 +61,10 @@ const getChartOptions = (labels: any[], series: any[], colors: any[]): any => ({
             color: '#667089'
           },
           value: {
-            fontSize: '24px',
-            fontWeight: 700,
+            fontSize: '26px',
+            fontWeight: 800,
             color: '#13203B',
-            formatter: (val: number) => val
+            formatter: (val: number) => new Intl.NumberFormat('fr-FR').format(Number(val) || 0)
           },
           total: {
             show: true,
@@ -73,7 +73,7 @@ const getChartOptions = (labels: any[], series: any[], colors: any[]): any => ({
             fontSize: '14px',
             color: '#667089',
             formatter: (w: any) => {
-              return w.globals.seriesTotals.reduce((a: number, b: number) => a + b, 0)
+              return new Intl.NumberFormat('fr-FR').format(w.globals.seriesTotals.reduce((a: number, b: number) => a + b, 0))
             }
           }
         }
@@ -81,11 +81,14 @@ const getChartOptions = (labels: any[], series: any[], colors: any[]): any => ({
     }
   },
   dataLabels: { enabled: false },
-  stroke: { width: 0 },
+  stroke: { width: 3, colors: ['#FFFFFF'] },
   legend: {
     position: 'bottom',
     horizontalAlign: 'center',
-    markers: { radius: 12 },
+    fontSize: '13px',
+    fontWeight: 600,
+    labels: { colors: '#46506A' },
+    markers: { radius: 12, size: 6 },
     itemMargin: { horizontal: 10, vertical: 5 }
   },
   tooltip: {
