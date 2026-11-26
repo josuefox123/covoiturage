@@ -4,7 +4,8 @@ Fichier :
 Sidebar.vue
 
 Description :
-Composant / Vue de l'application Dashboard Zemy.
+Menu latéral du dashboard Zemy. La page active est signalée par un
+repère jaune (marquage au sol) sur la gauche de l'élément.
 
 Projet :
 Zemy
@@ -17,90 +18,44 @@ Zemy
       'fixed lg:static inset-y-0 left-0 z-50 w-64 bg-card border-r border-border h-full flex flex-col transition-transform duration-300 ease-in-out'
     ]"
   >
-    <div class="p-6 flex items-center justify-between gap-3">
-      <img src="/images/logozemy.png" alt="Zemy Logo" class="h-8 object-contain">
-      <!-- Bouton de fermeture mobile -->
+    <div class="h-16 px-6 flex items-center justify-between gap-3 border-b border-border">
+      <NuxtLink to="/dashboard" class="flex items-center gap-2.5" @click="$emit('close')">
+        <img src="/images/logozemy.png" alt="Zemy" class="h-7 object-contain">
+        <span class="text-xs font-semibold text-textMuted pt-1">Admin</span>
+      </NuxtLink>
       <button
         @click="$emit('close')"
-        class="lg:hidden p-1.5 text-textLight hover:text-error hover:bg-error/10 rounded-lg transition-colors"
+        class="lg:hidden p-1.5 text-textLight hover:text-text hover:bg-background rounded-lg transition-colors"
         title="Fermer le menu"
       >
         <Icon name="ph:x" class="w-5 h-5" />
       </button>
     </div>
 
-    <nav class="flex-1 px-4 py-4 space-y-1 overflow-y-auto" @click="$emit('close')">
-      <div class="text-xs font-semibold text-textMuted uppercase tracking-wider mb-2 mt-4 px-2">Menu Principal</div>
-      <NuxtLink to="/dashboard" class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-primary/10 hover:text-primary" active-class="bg-primary/10 text-primary font-medium">
-        <Icon name="ph:squares-four" class="w-5 h-5" />
-        <span>Dashboard</span>
-      </NuxtLink>
-      <NuxtLink to="/users" class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-primary/10 hover:text-primary" active-class="bg-primary/10 text-primary font-medium">
-        <Icon name="ph:users" class="w-5 h-5" />
-        <span>Utilisateurs</span>
-      </NuxtLink>
-      <NuxtLink to="/verifications" class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-primary/10 hover:text-primary" active-class="bg-primary/10 text-primary font-medium">
-        <Icon name="ph:shield-check" class="w-5 h-5" />
-        <span>Vérifications</span>
-      </NuxtLink>
-      <NuxtLink to="/rides" class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-primary/10 hover:text-primary" active-class="bg-primary/10 text-primary font-medium">
-        <Icon name="ph:car" class="w-5 h-5" />
-        <span>Trajets</span>
-      </NuxtLink>
-      <NuxtLink to="/bookings" class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-primary/10 hover:text-primary" active-class="bg-primary/10 text-primary font-medium">
-        <Icon name="ph:ticket" class="w-5 h-5" />
-        <span>Réservations</span>
-      </NuxtLink>
-      <NuxtLink to="/parcels" class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-primary/10 hover:text-primary" active-class="bg-primary/10 text-primary font-medium">
-        <Icon name="ph:package" class="w-5 h-5" />
-        <span>Colis</span>
-      </NuxtLink>
-      <NuxtLink to="/vehicles" class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-primary/10 hover:text-primary" active-class="bg-primary/10 text-primary font-medium">
-        <Icon name="ph:steering-wheel" class="w-5 h-5" />
-        <span>Véhicules</span>
-      </NuxtLink>
-      <NuxtLink to="/notifications" class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-primary/10 hover:text-primary" active-class="bg-primary/10 text-primary font-medium">
-        <Icon name="ph:megaphone" class="w-5 h-5" />
-        <span>Notifications</span>
-      </NuxtLink>
-      <NuxtLink to="/promotions" class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-primary/10 hover:text-primary" active-class="bg-primary/10 text-primary font-medium">
-        <Icon name="ph:star" class="w-5 h-5" />
-        <span>Promotions</span>
-      </NuxtLink>
-
-      <div class="text-xs font-semibold text-textMuted uppercase tracking-wider mb-2 mt-4 px-2">Finances</div>
-      <NuxtLink to="/payments" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-text hover:bg-gray-100 transition-colors" active-class="bg-primaryLight text-primaryDark font-semibold">
-        <Icon name="ph:credit-card" class="w-5 h-5" />
-        <span>Paiements</span>
-      </NuxtLink>
-      <NuxtLink to="/financial-settings" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-text hover:bg-gray-100 transition-colors" active-class="bg-primaryLight text-primaryDark font-semibold">
-        <Icon name="ph:money" class="w-5 h-5" />
-        <span>Commissions</span>
-      </NuxtLink>
-      <NuxtLink to="/refunds" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-text hover:bg-gray-100 transition-colors" active-class="bg-primaryLight text-primaryDark font-semibold">
-        <Icon name="ph:receipt" class="w-5 h-5" />
-        <span>Remboursements</span>
-      </NuxtLink>
-      <NuxtLink to="/payouts" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-text hover:bg-gray-100 transition-colors" active-class="bg-primaryLight text-primaryDark font-semibold">
-        <Icon name="ph:hand-coins" class="w-5 h-5" />
-        <span>Versements</span>
-      </NuxtLink>
-
-      <div class="text-xs font-semibold text-textMuted uppercase tracking-wider mb-2 mt-4 px-2">Support</div>
-      <NuxtLink to="/support" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-text hover:bg-gray-100 transition-colors" active-class="bg-primaryLight text-primaryDark font-semibold">
-        <Icon name="ph:chat-circle-dots" class="w-5 h-5" />
-        <span>Support Client</span>
-      </NuxtLink>
-
-      <NuxtLink to="/support/tickets" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-text hover:bg-gray-100 transition-colors" active-class="bg-primaryLight text-primaryDark font-semibold">
-        <Icon name="ph:ticket" class="w-5 h-5" />
-        <span>Tickets Support</span>
-      </NuxtLink>
-      
-      <NuxtLink to="/branding" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-text hover:bg-gray-100 transition-colors" active-class="bg-primaryLight text-primaryDark font-semibold">
-        <Icon name="ph:paint-brush-broad" class="w-5 h-5" />
-        <span>Marque / Logo</span>
-      </NuxtLink>
+    <nav class="flex-1 py-4 overflow-y-auto" aria-label="Navigation principale" @click="$emit('close')">
+      <div v-for="group in groups" :key="group.title" class="mb-5">
+        <p class="px-6 mb-1.5 text-xs font-semibold text-textMuted">{{ group.title }}</p>
+        <NuxtLink
+          v-for="item in group.items"
+          :key="item.to"
+          :to="item.to"
+          :aria-current="isActive(item) ? 'page' : undefined"
+          :class="[
+            'relative flex items-center gap-3 mx-3 px-3 py-2 rounded-lg text-sm transition-colors',
+            isActive(item)
+              ? 'bg-accent-light text-text font-semibold'
+              : 'text-textLight hover:bg-background hover:text-text'
+          ]"
+        >
+          <span
+            v-if="isActive(item)"
+            class="absolute left-0 top-2 bottom-2 w-1 rounded-full bg-accent"
+            aria-hidden="true"
+          ></span>
+          <Icon :name="item.icon" class="w-5 h-5 flex-shrink-0" :class="isActive(item) ? 'text-ink' : ''" />
+          <span>{{ item.label }}</span>
+        </NuxtLink>
+      </div>
     </nav>
   </aside>
 </template>
@@ -114,10 +69,54 @@ defineProps({
 })
 
 defineEmits(['close'])
-</script>
 
-<style scoped>
-a {
-  color: theme('colors.textLight');
+interface NavItem {
+  to: string
+  label: string
+  icon: string
+  /** Actif seulement sur ce chemin exact (sinon aussi sur ses sous-pages). */
+  exact?: boolean
 }
-</style>
+
+const groups: { title: string; items: NavItem[] }[] = [
+  {
+    title: 'Activité',
+    items: [
+      { to: '/dashboard', label: "Vue d'ensemble", icon: 'ph:squares-four' },
+      { to: '/users', label: 'Utilisateurs', icon: 'ph:users' },
+      { to: '/verifications', label: 'Vérifications', icon: 'ph:shield-check' },
+      { to: '/rides', label: 'Trajets', icon: 'ph:car' },
+      { to: '/bookings', label: 'Réservations', icon: 'ph:ticket' },
+      { to: '/parcels', label: 'Colis', icon: 'ph:package' },
+      { to: '/vehicles', label: 'Véhicules', icon: 'ph:steering-wheel' },
+      { to: '/notifications', label: 'Notifications', icon: 'ph:megaphone' },
+      { to: '/promotions', label: 'Promotions', icon: 'ph:star' },
+    ],
+  },
+  {
+    title: 'Finances',
+    items: [
+      { to: '/payments', label: 'Paiements', icon: 'ph:credit-card' },
+      { to: '/financial-settings', label: 'Commissions', icon: 'ph:money' },
+      { to: '/refunds', label: 'Remboursements', icon: 'ph:receipt' },
+      { to: '/payouts', label: 'Versements', icon: 'ph:hand-coins' },
+    ],
+  },
+  {
+    title: 'Support',
+    items: [
+      { to: '/support', label: 'Support client', icon: 'ph:chat-circle-dots', exact: true },
+      { to: '/support/tickets', label: 'Tickets', icon: 'ph:ticket' },
+      { to: '/branding', label: 'Marque et logo', icon: 'ph:paint-brush-broad' },
+    ],
+  },
+]
+
+const route = useRoute()
+
+function isActive(item: NavItem) {
+  const path = route.path.length > 1 ? route.path.replace(/\/+$/, '') : route.path
+  if (item.exact) return path === item.to
+  return path === item.to || path.startsWith(`${item.to}/`)
+}
+</script>

@@ -26,21 +26,18 @@ Zemy
 
     <div class="flex flex-col flex-1 min-w-0 h-full">
       <!-- Top Header -->
-      <header class="flex items-center justify-between px-3 sm:px-6 py-3 bg-card border-b border-border flex-shrink-0">
+      <header class="h-16 flex items-center justify-between px-3 sm:px-6 bg-card border-b border-border flex-shrink-0">
         <div class="flex items-center gap-2 sm:gap-3">
           <!-- Bouton Menu Hamburger -->
           <button
             @click="isSidebarOpen = true"
-            class="lg:hidden p-2 text-textLight hover:text-primary hover:bg-primary/10 rounded-xl transition-colors"
+            class="lg:hidden p-2 text-textLight hover:text-text hover:bg-background rounded-lg transition-colors"
             title="Ouvrir le menu"
           >
             <Icon name="ph:list" class="w-6 h-6" />
           </button>
-          
-          <div>
-            <h2 class="text-sm sm:text-base font-bold text-text">Zemy Admin</h2>
-            <p class="text-xs text-textMuted hidden sm:block">{{ currentDate }}</p>
-          </div>
+          <img src="/images/logozemy.png" alt="Zemy" class="h-6 object-contain lg:hidden">
+          <p class="text-sm text-textLight hidden lg:block first-letter:uppercase">{{ currentDate }}</p>
         </div>
 
         <div class="flex items-center space-x-1.5 sm:space-x-3">
@@ -50,7 +47,7 @@ Zemy
           <div class="w-px h-5 bg-border hidden sm:block"></div>
           
           <NuxtLink to="/profile" class="flex items-center space-x-2 hover:bg-primary/5 p-1 sm:p-1.5 rounded-xl transition-colors">
-            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-bold text-xs sm:text-sm shadow-sm flex-shrink-0">
+            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-ink flex items-center justify-center text-accent font-bold text-xs sm:text-sm flex-shrink-0">
               {{ authUser?.full_name?.charAt(0)?.toUpperCase() || 'A' }}
             </div>
             <div class="hidden md:block text-left">

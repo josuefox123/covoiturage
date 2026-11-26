@@ -19,7 +19,7 @@ Zemy
       <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="$emit('close')"></div>
 
       <div class="relative bg-card rounded-2xl shadow-2xl w-full max-w-lg z-10 max-h-[90vh] flex flex-col overflow-hidden my-auto">
-        <div class="h-1.5 bg-gradient-to-r from-primary to-secondary w-full"></div>
+        <div class="h-1 bg-accent w-full"></div>
 
         <div class="p-4 sm:p-6 overflow-y-auto">
           <div class="flex items-center justify-between mb-6">

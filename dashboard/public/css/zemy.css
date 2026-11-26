@@ -1,0 +1,1084 @@
+/*
+ * Zemy — styles du site public (accueil, à propos, contact, téléchargement).
+ * Identité : bleu du logo, jaune des zémidjans réservé aux repères de route,
+ * encre pour le texte. Police Archivo : élargie pour les titres, normale
+ * pour le texte.
+ */
+
+:root {
+  --bleu: #2563EB;
+  --bleu-fonce: #1A4BC2;
+  --bleu-clair: #E3ECFE;
+  --jaune: #FFC20E;
+  --jaune-clair: #FFF4CC;
+  --encre: #13203B;
+  --encre-douce: #46506A;
+  --gris: #667089;
+  --brume: #F3F5F9;
+  --ligne: #DDE2EC;
+  --vert: #0E8A5F;
+  --rouge: #C9372C;
+  --blanc: #FFFFFF;
+  --rayon: 14px;
+  --rayon-petit: 8px;
+  --largeur: 1160px;
+  --marge: clamp(20px, 4vw, 40px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--encre);
+  background: var(--blanc);
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: var(--bleu);
+}
+
+:focus-visible {
+  outline: 3px solid var(--bleu);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.1;
+}
+
+h1 {
+  font-size: clamp(2.3rem, 4.7vw, 3.9rem);
+  font-weight: 800;
+  font-stretch: 116%;
+  letter-spacing: -0.028em;
+  line-height: 1.02;
+}
+
+h2 {
+  font-size: clamp(1.85rem, 3.4vw, 2.7rem);
+  font-weight: 800;
+  font-stretch: 115%;
+  letter-spacing: -0.022em;
+}
+
+h3 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-stretch: 106%;
+}
+
+p {
+  margin: 0;
+}
+
+.conteneur {
+  width: 100%;
+  max-width: var(--largeur);
+  margin-inline: auto;
+  padding-inline: var(--marge);
+}
+
+.lien-evitement {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--encre);
+  color: var(--blanc);
+  border-radius: var(--rayon-petit);
+}
+
+.lien-evitement:focus {
+  left: 8px;
+}
+
+/* ---------- En-tête ---------- */
+
+.entete {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid var(--ligne);
+}
+
+.entete .conteneur {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: 72px;
+}
+
+.entete .logo img {
+  height: 30px;
+  width: auto;
+}
+
+.navigation {
+  display: flex;
+  gap: 26px;
+  margin-left: auto;
+}
+
+.navigation a {
+  color: var(--encre-douce);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 0.97rem;
+  padding: 6px 0;
+  border-bottom: 3px solid transparent;
+}
+
+.navigation a:hover {
+  color: var(--encre);
+}
+
+.navigation a[aria-current='page'] {
+  color: var(--encre);
+  border-bottom-color: var(--jaune);
+}
+
+/* ---------- Boutons ---------- */
+
+.bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 22px;
+  border: 0;
+  border-radius: var(--rayon-petit);
+  font: inherit;
+  font-weight: 650;
+  font-size: 1rem;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.bouton-bleu {
+  background: var(--bleu);
+  color: var(--blanc);
+}
+
+.bouton-bleu:hover {
+  background: var(--bleu-fonce);
+}
+
+.bouton-encre {
+  background: var(--encre);
+  color: var(--blanc);
+}
+
+.bouton-encre:hover {
+  background: #25345A;
+}
+
+.bouton-encre svg {
+  width: 22px;
+  height: 22px;
+}
+
+.bouton-store {
+  min-height: 56px;
+  padding: 10px 22px 10px 18px;
+  text-align: left;
+  line-height: 1.15;
+}
+
+.bouton-store small {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.lien-fleche {
+  font-weight: 650;
+  color: var(--encre);
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--jaune);
+}
+
+.entete .bouton {
+  min-height: 42px;
+  padding: 9px 18px;
+  font-size: 0.95rem;
+}
+
+/* ---------- Héros ---------- */
+
+.heros {
+  padding-block: clamp(48px, 8vw, 96px) clamp(56px, 8vw, 104px);
+  background: var(--blanc);
+  border-bottom: 1px solid var(--ligne);
+}
+
+.heros .conteneur {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(40px, 6vw, 88px);
+  align-items: center;
+}
+
+.heros h1 {
+  max-width: 15ch;
+}
+
+.heros .chapo {
+  margin-top: 24px;
+  max-width: 34rem;
+  font-size: 1.2rem;
+  line-height: 1.55;
+  color: var(--encre-douce);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 28px;
+  margin-top: 36px;
+}
+
+.atouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--encre-douce);
+  font-size: 0.95rem;
+}
+
+.atouts li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.atouts svg {
+  width: 18px;
+  height: 18px;
+  color: var(--vert);
+  flex-shrink: 0;
+}
+
+/* ---------- Billet de trajet (signature : la route) ---------- */
+
+.billet {
+  background: var(--blanc);
+  border: 1px solid var(--ligne);
+  border-radius: var(--rayon);
+  box-shadow: 0 24px 48px -28px rgba(19, 32, 59, 0.45);
+  overflow: hidden;
+}
+
+.billet-tete {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 22px;
+  border-bottom: 1px dashed var(--ligne);
+  font-size: 0.85rem;
+  color: var(--gris);
+}
+
+.billet-tete strong {
+  color: var(--encre);
+  font-weight: 650;
+}
+
+.itineraire {
+  position: relative;
+  margin: 0;
+  padding: 22px 22px 22px 70px;
+  list-style: none;
+}
+
+/* La route : une chaussée sombre et son marquage jaune */
+.itineraire::before {
+  content: '';
+  position: absolute;
+  left: 30px;
+  top: 34px;
+  bottom: 34px;
+  width: 12px;
+  border-radius: 6px;
+  background: var(--encre);
+}
+
+.itineraire .marquage {
+  position: absolute;
+  left: 35px;
+  top: 40px;
+  bottom: 40px;
+  width: 2px;
+  background: repeating-linear-gradient(var(--jaune) 0 10px, transparent 10px 18px);
+  transform-origin: top;
+  animation: tracer 1.4s cubic-bezier(0.65, 0, 0.35, 1) both 0.2s;
+}
+
+@keyframes tracer {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.etape {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3.2rem 1fr auto;
+  align-items: baseline;
+  gap: 12px;
+  padding-block: 9px;
+}
+
+.etape::before {
+  content: '';
+  position: absolute;
+  left: -42px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: var(--blanc);
+  border: 4px solid var(--jaune);
+}
+
+.etape.terminus::before {
+  background: var(--jaune);
+  border-color: var(--encre);
+}
+
+.etape time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  color: var(--encre);
+}
+
+.etape .ville {
+  font-weight: 650;
+  font-stretch: 108%;
+}
+
+.etape.escale .ville,
+.etape.escale time {
+  font-weight: 500;
+  color: var(--encre-douce);
+}
+
+.etape .lieu {
+  font-size: 0.85rem;
+  color: var(--gris);
+}
+
+.billet-pied {
+  padding: 18px 22px 22px;
+  border-top: 1px dashed var(--ligne);
+  display: grid;
+  gap: 16px;
+}
+
+.conducteur {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.95rem;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--encre);
+  color: var(--jaune);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.conducteur small {
+  display: block;
+  color: var(--gris);
+  font-size: 0.82rem;
+}
+
+.verifie {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #DDF3EA;
+  color: var(--vert);
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.prix {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.prix .places {
+  color: var(--encre-douce);
+  font-size: 0.95rem;
+}
+
+.prix strong {
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-stretch: 112%;
+  font-variant-numeric: tabular-nums;
+}
+
+.prix strong span {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--gris);
+}
+
+.paiement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--gris);
+}
+
+.puce {
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-weight: 650;
+  font-size: 0.8rem;
+  color: var(--encre);
+  border: 1px solid var(--ligne);
+  background: var(--brume);
+}
+
+.legende {
+  margin-top: 12px;
+  font-size: 0.85rem;
+  color: var(--gris);
+  text-align: center;
+}
+
+/* ---------- Sections ---------- */
+
+.section {
+  padding-block: clamp(64px, 9vw, 112px);
+}
+
+.section-brume {
+  background: var(--brume);
+}
+
+.intro {
+  max-width: 40rem;
+}
+
+.intro p {
+  margin-top: 16px;
+  font-size: 1.1rem;
+  color: var(--encre-douce);
+}
+
+/* Les étapes du service, posées sur une route horizontale */
+.parcours {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px;
+  margin: 56px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: etape;
+}
+
+.parcours::before {
+  content: '';
+  position: absolute;
+  top: 21px;
+  left: 22px;
+  right: 22px;
+  height: 6px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, var(--jaune) 0 22px, transparent 22px 34px), var(--encre);
+  background-size: auto 2px, auto;
+  background-position: 0 2px, 0 0;
+  background-repeat: repeat-x, no-repeat;
+}
+
+.parcours li {
+  position: relative;
+  counter-increment: etape;
+}
+
+.parcours li::before {
+  content: counter(etape);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 24px;
+  border-radius: 50%;
+  background: var(--jaune);
+  border: 4px solid var(--blanc);
+  color: var(--encre);
+  font-weight: 800;
+  font-size: 1.15rem;
+  box-shadow: 0 0 0 1px var(--ligne);
+}
+
+.parcours h3 {
+  margin-bottom: 10px;
+}
+
+.parcours p {
+  color: var(--encre-douce);
+  max-width: 22rem;
+}
+
+/* Services : liste éditoriale séparée par des filets */
+.services {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(40px, 6vw, 96px);
+  align-items: start;
+}
+
+.services .intro {
+  position: sticky;
+  top: 112px;
+}
+
+.liste-services {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.liste-services li {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 20px;
+  padding-block: 32px;
+  border-top: 1px solid var(--ligne);
+}
+
+.liste-services li:last-child {
+  border-bottom: 1px solid var(--ligne);
+}
+
+.icone {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--bleu-clair);
+  color: var(--bleu);
+}
+
+.icone svg {
+  width: 26px;
+  height: 26px;
+}
+
+.liste-services h3 {
+  margin-bottom: 8px;
+}
+
+.liste-services p {
+  color: var(--encre-douce);
+}
+
+/* Confiance : bandeau encre */
+.section-encre {
+  background: var(--encre);
+  color: var(--blanc);
+}
+
+.section-encre .intro p {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.garanties {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px 56px;
+  margin: 56px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.garanties li {
+  padding-left: 22px;
+  border-left: 4px solid var(--jaune);
+}
+
+.garanties h3 {
+  margin-bottom: 8px;
+}
+
+.garanties p {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Appel au téléchargement */
+.telechargement {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 32px;
+  align-items: center;
+  padding: clamp(32px, 5vw, 56px);
+  border-radius: var(--rayon);
+  background: var(--jaune);
+}
+
+.telechargement p {
+  margin-top: 12px;
+  color: var(--encre);
+  max-width: 34rem;
+}
+
+/* ---------- Pages intérieures ---------- */
+
+.entete-page {
+  padding-block: clamp(48px, 7vw, 88px) clamp(32px, 5vw, 56px);
+  background: var(--brume);
+  border-bottom: 1px solid var(--ligne);
+}
+
+.entete-page h1 {
+  font-size: clamp(2.3rem, 5vw, 3.8rem);
+}
+
+.entete-page .chapo {
+  margin-top: 18px;
+  max-width: 38rem;
+  font-size: 1.15rem;
+  color: var(--encre-douce);
+}
+
+.colonnes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(40px, 6vw, 88px);
+}
+
+.texte p + p {
+  margin-top: 16px;
+}
+
+.texte h2 {
+  margin-bottom: 20px;
+}
+
+.texte p {
+  color: var(--encre-douce);
+  max-width: 36rem;
+}
+
+/* Coordonnées */
+.coordonnees {
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 22px;
+}
+
+.coordonnees li {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.coordonnees .icone {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.coordonnees .icone svg {
+  width: 22px;
+  height: 22px;
+}
+
+.coordonnees strong {
+  display: block;
+  font-weight: 650;
+}
+
+.coordonnees span,
+.coordonnees a {
+  color: var(--encre-douce);
+}
+
+/* Formulaire */
+.formulaire {
+  display: grid;
+  gap: 18px;
+  padding: clamp(24px, 4vw, 36px);
+  border: 1px solid var(--ligne);
+  border-radius: var(--rayon);
+  background: var(--blanc);
+}
+
+.champ {
+  display: grid;
+  gap: 6px;
+}
+
+.champ label {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.champ input,
+.champ select,
+.champ textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #C9D0DC;
+  border-radius: var(--rayon-petit);
+  font: inherit;
+  font-size: 1rem;
+  color: var(--encre);
+  background: var(--blanc);
+}
+
+.champ textarea {
+  min-height: 150px;
+  resize: vertical;
+}
+
+.champ input:focus,
+.champ select:focus,
+.champ textarea:focus {
+  outline: none;
+  border-color: var(--bleu);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+}
+
+.champ .aide {
+  font-size: 0.85rem;
+  color: var(--gris);
+}
+
+.champ .erreur-champ {
+  font-size: 0.85rem;
+  color: var(--rouge);
+}
+
+.duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.message-formulaire {
+  padding: 14px 16px;
+  border-radius: var(--rayon-petit);
+  font-size: 0.95rem;
+}
+
+.message-formulaire.succes {
+  background: #DDF3EA;
+  color: #0A6B49;
+}
+
+.message-formulaire.erreur {
+  background: #FCE4E2;
+  color: #9E2A21;
+}
+
+/* Aperçu de l'application (page Téléchargement) */
+.telephone {
+  width: min(320px, 100%);
+  margin-inline: auto;
+  padding: 14px;
+  border-radius: 40px;
+  background: var(--encre);
+  box-shadow: 0 30px 60px -30px rgba(19, 32, 59, 0.6);
+}
+
+.ecran {
+  border-radius: 28px;
+  background: var(--brume);
+  padding: 26px 18px 22px;
+  min-height: 520px;
+}
+
+.ecran h3 {
+  font-size: 1.35rem;
+  margin-bottom: 16px;
+}
+
+.recherche {
+  display: grid;
+  gap: 2px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--ligne);
+}
+
+.recherche div {
+  padding: 10px 14px;
+  background: var(--blanc);
+}
+
+.recherche small {
+  display: block;
+  color: var(--gris);
+  font-size: 0.75rem;
+}
+
+.recherche strong {
+  font-weight: 650;
+}
+
+.ecran .bouton {
+  width: 100%;
+  margin-top: 12px;
+  min-height: 44px;
+}
+
+.ecran h4 {
+  margin: 24px 0 10px;
+  font-size: 0.9rem;
+  color: var(--gris);
+  font-weight: 600;
+}
+
+.trajet-recent {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--blanc);
+  border: 1px solid var(--ligne);
+  font-size: 0.9rem;
+}
+
+.trajet-recent small {
+  display: block;
+  color: var(--gris);
+}
+
+.trajet-recent strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.fonctions {
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 22px;
+}
+
+.fonctions li {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 16px;
+}
+
+.fonctions .icone {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.fonctions .icone svg {
+  width: 22px;
+  height: 22px;
+}
+
+.fonctions p {
+  color: var(--encre-douce);
+}
+
+/* ---------- Pied de page ---------- */
+
+.pied {
+  padding-block: 64px 40px;
+  border-top: 1px solid var(--ligne);
+  font-size: 0.95rem;
+}
+
+.pied .conteneur {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+  gap: 40px;
+}
+
+.pied img {
+  height: 28px;
+  width: auto;
+  margin-bottom: 14px;
+}
+
+.pied p,
+.pied li,
+.pied a {
+  color: var(--encre-douce);
+}
+
+.pied h2 {
+  font-size: 0.95rem;
+  font-stretch: 100%;
+  letter-spacing: 0;
+  margin-bottom: 14px;
+}
+
+.pied ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.pied a {
+  text-decoration: none;
+}
+
+.pied a:hover {
+  color: var(--encre);
+  text-decoration: underline;
+}
+
+.pied .mentions {
+  grid-column: 1 / -1;
+  padding-top: 24px;
+  border-top: 1px solid var(--ligne);
+  font-size: 0.85rem;
+  color: var(--gris);
+}
+
+/* ---------- Petits écrans ---------- */
+
+@media (max-width: 900px) {
+  .navigation {
+    display: none;
+  }
+
+  .entete .bouton {
+    margin-left: auto;
+  }
+
+  .heros .conteneur,
+  .services,
+  .colonnes,
+  .telechargement {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .services .intro {
+    position: static;
+  }
+
+  .parcours {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    padding-left: 72px;
+  }
+
+  .parcours::before {
+    top: 22px;
+    bottom: 22px;
+    left: 21px;
+    right: auto;
+    width: 6px;
+    height: auto;
+    background: repeating-linear-gradient(var(--jaune) 0 22px, transparent 22px 34px), var(--encre);
+    background-size: 2px auto, auto;
+    background-position: 2px 0, 0 0;
+    background-repeat: repeat-y, no-repeat;
+  }
+
+  .parcours li::before {
+    position: absolute;
+    left: -72px;
+    top: -6px;
+    margin: 0;
+  }
+
+  .garanties {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pied .conteneur {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .entete .bouton span {
+    display: none;
+  }
+
+  .duo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .etape {
+    grid-template-columns: 3rem 1fr;
+  }
+
+  .etape .lieu {
+    grid-column: 2;
+    margin-top: -6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .itineraire .marquage {
+    animation: none;
+  }
+}

@@ -33,7 +33,7 @@ const props = defineProps({
   title: { type: String, required: true },
   labels: { type: Array, required: true },
   series: { type: Array, required: true },
-  colors: { type: Array, default: () => ['#4F46E5', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'] },
+  colors: { type: Array, default: () => ['#2563EB', '#13203B', '#FFC20E', '#0E8A5F', '#C9372C'] },
   loading: { type: Boolean, default: false }
 })
 
@@ -58,12 +58,12 @@ const getChartOptions = (labels: any[], series: any[], colors: any[]): any => ({
           show: true,
           name: {
             fontSize: '14px',
-            color: '#6B7280'
+            color: '#667089'
           },
           value: {
             fontSize: '24px',
             fontWeight: 700,
-            color: '#111827',
+            color: '#13203B',
             formatter: (val: number) => val
           },
           total: {
@@ -71,7 +71,7 @@ const getChartOptions = (labels: any[], series: any[], colors: any[]): any => ({
             showAlways: false,
             label: 'Total',
             fontSize: '14px',
-            color: '#6B7280',
+            color: '#667089',
             formatter: (w: any) => {
               return w.globals.seriesTotals.reduce((a: number, b: number) => a + b, 0)
             }

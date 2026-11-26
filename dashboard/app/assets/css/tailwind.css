@@ -1,0 +1,47 @@
+/*
+ * Styles de base du dashboard Zemy (chargé automatiquement par @nuxtjs/tailwindcss).
+ * Police : Archivo, en largeur normale pour le texte et élargie pour les titres
+ * (rappel de la signalisation routière).
+ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: theme('fontFamily.sans');
+    -webkit-text-size-adjust: 100%;
+  }
+
+  main h1 {
+    font-stretch: 112%;
+    letter-spacing: -0.015em;
+  }
+
+  table,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid theme('colors.primary.DEFAULT');
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer utilities {
+  /* Titres « panneau routier » : Archivo élargie */
+  .font-display {
+    font-stretch: 118%;
+    letter-spacing: -0.02em;
+  }
+}

@@ -19,7 +19,7 @@ Zemy
     
     <div class="overflow-x-auto w-full">
       <table class="w-full text-left text-sm text-text whitespace-nowrap">
-        <thead class="bg-background text-textMuted uppercase text-xs font-semibold">
+        <thead class="bg-background text-textLight text-xs font-semibold">
           <tr>
             <th v-for="col in columns" :key="col.key" class="px-6 py-4">{{ col.label }}</th>
           </tr>

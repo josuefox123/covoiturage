@@ -14,62 +14,54 @@ Zemy
   <div class="space-y-8 pb-12">
     <div class="flex flex-col md:flex-row md:justify-between md:items-end gap-4">
       <div>
-        <h1 class="text-3xl font-bold text-text mb-1 tracking-tight">Vue d'ensemble</h1>
-        <p class="text-textMuted font-medium">Bienvenue sur votre tableau de bord administrateur Zemy</p>
+        <h1 class="text-3xl font-bold text-text mb-1">Vue d'ensemble</h1>
+        <p class="text-textLight">Trajets en cours, inscriptions et revenus de Zemy, mis à jour toutes les 30 secondes.</p>
       </div>
-      <div class="flex space-x-3 self-start md:self-auto">
-        <button class="flex items-center space-x-2 bg-white border border-border px-4 py-2 rounded-xl text-sm font-bold text-text hover:bg-background transition-colors shadow-sm">
-          <Icon name="ph:export" class="w-4 h-4" />
-          <span>Exporter</span>
-        </button>
-        <button @click="refreshData" :disabled="loading" class="flex items-center space-x-2 bg-primary text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-primary/90 transition-colors shadow-sm shadow-primary/20 disabled:opacity-70">
-          <Icon name="ph:arrows-clockwise" class="w-4 h-4" :class="{ 'animate-spin': loading }" />
-          <span>Actualiser</span>
-        </button>
-      </div>
+      <button @click="refreshData" :disabled="loading" class="self-start md:self-auto flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-primary-dark transition-colors disabled:opacity-70">
+        <Icon name="ph:arrows-clockwise" class="w-4 h-4" :class="{ 'animate-spin': loading }" />
+        <span>Actualiser</span>
+      </button>
     </div>
     
-    <!-- Carte Large au Sommet -->
-    <div class="w-full">
-      <LiveMap :mapData="stats?.map_data || []" :loading="initialLoading" />
-    </div>
-    
-    <!-- 1. Cartes Rapides (Stats) -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-      <StatCard 
-        title="Total Utilisateurs" 
-        :value="stats?.users?.total || 0" 
-        icon="ph:users-fill" 
-        :trend="5.2" 
-        colorClass="bg-primary/10 text-primary" 
+    <!-- Chiffres clés -->
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+      <StatCard
+        title="Utilisateurs"
+        :value="stats?.users?.total || 0"
+        icon="ph:users-fill"
+        :detail="plural(stats?.users?.pending_verifications, 'vérification en attente', 'vérifications en attente')"
+        colorClass="bg-primary/10 text-primary"
         :loading="initialLoading"
       />
-      <StatCard 
-        title="Trajets Actifs" 
-        :value="stats?.rides?.active || 0" 
-        icon="ph:car-fill" 
-        :trend="12.4" 
-        colorClass="bg-secondary/10 text-secondary" 
+      <StatCard
+        title="Trajets actifs"
+        :value="stats?.rides?.active || 0"
+        icon="ph:car-fill"
+        :detail="plural(stats?.rides?.today, 'trajet publié aujourd\'hui', 'trajets publiés aujourd\'hui')"
+        colorClass="bg-accent-light text-accent-dark"
         :loading="initialLoading"
       />
-      <StatCard 
-        title="Réservations (Aujourd'hui)" 
-        :value="stats?.bookings?.today || 0" 
-        icon="ph:ticket-fill" 
-        :trend="-2.1" 
-        colorClass="bg-warning/10 text-warning" 
+      <StatCard
+        title="Réservations du jour"
+        :value="stats?.bookings?.today || 0"
+        icon="ph:ticket-fill"
+        :detail="plural(stats?.bookings?.monthly, 'réservation ce mois-ci', 'réservations ce mois-ci')"
+        colorClass="bg-ink/5 text-ink"
         :loading="initialLoading"
       />
-      <StatCard 
-        title="Revenus Mensuels" 
-        :value="stats?.financials?.monthly_revenue || 0" 
-        icon="ph:money-fill" 
+      <StatCard
+        title="Revenus du mois"
+        :value="stats?.financials?.monthly_revenue || 0"
+        icon="ph:money-fill"
         unit="FCFA"
-        :trend="18.5" 
-        colorClass="bg-success/10 text-success" 
+        :detail="plural(stats?.financials?.pending_refunds, 'remboursement en attente', 'remboursements en attente')"
+        colorClass="bg-success/10 text-success"
         :loading="initialLoading"
       />
     </div>
+
+    <!-- Carte des trajets en cours -->
+    <LiveMap :mapData="stats?.map_data || []" :loading="initialLoading" />
 
     <!-- 2. Graphiques Principaux -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -81,7 +73,7 @@ Zemy
           title="Répartition Utilisateurs" 
           :labels="['Passagers', 'Conducteurs', 'En attente']"
           :series="[stats?.users?.passengers || 0, stats?.users?.drivers || 0, stats?.users?.pending_verifications || 0]"
-          :colors="['#4F46E5', '#10B981', '#F59E0B']"
+          :colors="['#2563EB', '#13203B', '#FFC20E']"
           :loading="initialLoading"
         />
       </div>
@@ -137,6 +129,12 @@ const recentBookingsTableData = computed(() => {
   if (!stats.value?.activities) return []
   return stats.value.activities.filter((a: any) => a.type.includes('réservation'))
 })
+
+/** « 3 vérifications en attente » ; rien si la valeur est inconnue. */
+const plural = (count: number | undefined, one: string, many: string) => {
+  if (count === undefined || count === null) return ''
+  return `${new Intl.NumberFormat('fr-FR').format(count)} ${count > 1 ? many : one}`
+}
 
 const formatDate = (timeStr: string) => {
   if (!timeStr) return ''

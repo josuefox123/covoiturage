@@ -4,463 +4,104 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>À propos - Zemy Covoiturage</title>
+  <title>À propos de Zemy</title>
+  <meta name="description" content="Zemy connecte les conducteurs qui ont des places libres avec les passagers qui vont dans la même direction, entre les villes du Bénin.">
+  <meta name="theme-color" content="#13203B">
   <link rel="icon" type="image/png" href="/images/logozemy.png">
-  <!-- Bootstrap 5 CSS -->
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-  <!-- Phosphor Icons -->
-  <script src="https://unpkg.com/@phosphor-icons/web"></script>
-  <!-- AOS Animation Library -->
-  <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-  <!-- Custom CSS -->
-  <style>
-    /* ===== VARIABLES & RESET ===== */
-    :root {
-      --primary-color: #2563eb;
-      --primary-dark: #1d4ed8;
-      --primary-light: #3b82f6;
-      --secondary-color: #10b981;
-      --accent-color: #f59e0b;
-      --dark-bg: #0f172a;
-      --gray-bg: #f8fafc;
-      --text-muted: #64748b;
-      --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      --shadow-sm: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.02);
-      --shadow-md: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
-      --shadow-lg: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
-    }
-
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      overflow-x: hidden;
-      background-color: white;
-    }
-
-    html {
-      scroll-behavior: smooth;
-    }
-
-    /* ===== NAVBAR ENHANCED ===== */
-    .navbar {
-      background: rgba(255, 255, 255, 0.98) !important;
-      backdrop-filter: blur(10px);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-      transition: var(--transition-smooth);
-      padding: 0.75rem 0;
-      z-index: 1030;
-    }
-
-    .navbar.scrolled {
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-      padding: 0.5rem 0;
-    }
-
-    .navbar-brand {
-      font-weight: 800;
-      font-size: 1.5rem;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      color: var(--dark-bg);
-      transition: var(--transition-smooth);
-    }
-
-    .navbar-brand:hover {
-      transform: scale(1.02);
-      color: var(--primary-color);
-    }
-
-    .brand-icon {
-      background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
-      border-radius: 12px;
-      width: 42px;
-      height: 42px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .brand-icon i {
-      font-size: 1.75rem;
-      color: white;
-    }
-
-    .nav-link {
-      font-weight: 500;
-      margin: 0 0.25rem;
-      transition: var(--transition-smooth);
-      position: relative;
-    }
-
-    .nav-link::after {
-      content: '';
-      position: absolute;
-      bottom: 0;
-      left: 50%;
-      width: 0;
-      height: 2px;
-      background: var(--primary-color);
-      transition: all 0.3s ease;
-      transform: translateX(-50%);
-    }
-
-    .nav-link:hover::after,
-    .nav-link.active::after {
-      width: 80%;
-    }
-
-    .nav-link:hover {
-      color: var(--primary-color) !important;
-      transform: translateY(-1px);
-    }
-
-    /* ===== BUTTONS ===== */
-    .btn-primary {
-      background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
-      border: none;
-      padding: 0.6rem 1.5rem;
-      font-weight: 600;
-      border-radius: 12px;
-      transition: var(--transition-smooth);
-      box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);
-    }
-
-    .btn-primary:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
-      background: linear-gradient(135deg, var(--primary-dark), var(--primary-color));
-      color: white;
-    }
-
-    /* ===== PAGE HEADER ===== */
-    .page-header {
-      padding: 160px 0 80px;
-      background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
-      text-align: center;
-    }
-
-    .page-title {
-      font-size: 3rem;
-      font-weight: 800;
-      margin-bottom: 1rem;
-      color: var(--dark-bg);
-    }
-
-    /* ===== CONTENT ===== */
-    .about-card {
-      background: white;
-      border-radius: 20px;
-      padding: 3rem;
-      box-shadow: var(--shadow-md);
-      margin-bottom: 3rem;
-    }
-
-    .mission-icon {
-      font-size: 3rem;
-      color: var(--primary-color);
-      margin-bottom: 1.5rem;
-    }
-
-    /* ===== FOOTER ===== */
-    footer {
-      background: var(--dark-bg);
-      padding: 3rem 0 2rem;
-      margin-top: 5rem;
-    }
-
-    .footer-link {
-      color: #94a3b8;
-      text-decoration: none;
-      transition: var(--transition-smooth);
-      display: inline-block;
-    }
-
-    .footer-link:hover {
-      color: white;
-      transform: translateX(5px);
-    }
-
-    [data-aos] {
-      pointer-events: none;
-    }
-
-    [data-aos].aos-animate {
-      pointer-events: auto;
-    }
-  
-    /* ===== BOTTOM NAV MOBILE (APP STYLE) ===== */
-    @media (max-width: 991.98px) {
-
-      /* Masquer le bouton hamburger Bootstrap classique */
-      .navbar-toggler { display: none !important; }
-      .navbar-collapse { display: none !important; }
-
-      /* Padding bottom du body pour que le contenu ne soit pas cache sous la barre */
-      body { padding-bottom: 76px !important; }
-
-      /* Barre de navigation fixe en bas de l ecran */
-      .bottom-nav {
-        display: flex !important;
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        z-index: 2000;
-        background: rgba(255, 255, 255, 0.97);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
-        border-top: 1px solid rgba(0, 0, 0, 0.08);
-        box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.10);
-        padding: env(safe-area-inset-bottom, 0) 0 0 0;
-        height: 68px;
-      }
-    }
-
-    @media (min-width: 992px) {
-      .bottom-nav { display: none !important; }
-    }
-
-    .bottom-nav {
-      display: none;
-    }
-
-    .bottom-nav-item {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      padding: 8px 4px;
-      text-decoration: none;
-      color: #94a3b8;
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      transition: all 0.2s ease;
-      position: relative;
-      cursor: pointer;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .bottom-nav-item.active {
-      color: var(--primary-color, #2563eb);
-    }
-
-    .bottom-nav-item.active::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 32px;
-      height: 3px;
-      background: var(--primary-color, #2563eb);
-      border-radius: 0 0 4px 4px;
-    }
-
-    .bottom-nav-icon {
-      font-size: 22px;
-      line-height: 1;
-      transition: transform 0.2s ease;
-    }
-
-    .bottom-nav-item.active .bottom-nav-icon {
-      transform: scale(1.1);
-    }
-
-    .bottom-nav-item:hover:not(.active) {
-      color: #64748b;
-    }
-
-    .bottom-nav-label {
-      font-size: 9.5px;
-      font-weight: 600;
-      letter-spacing: 0.01em;
-      margin-top: 1px;
-    }
-
-  
-    /* ===== MATERIAL SYMBOLS STYLE IN BOTTOM NAV ===== */
-    .material-symbols-outlined {
-      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-      font-size: 24px;
-      line-height: 1;
-      transition: font-variation-settings 0.2s ease;
-    }
-    .bottom-nav-item.active .material-symbols-outlined {
-      font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
-    }
-
-  </style>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
+  <link rel="stylesheet" href="/css/zemy.css">
 </head>
 
 <body>
+  <a class="lien-evitement" href="#contenu">Aller au contenu</a>
 
-  <!-- Navbar -->
-  <nav class="navbar navbar-expand-lg bg-white fixed-top" id="mainNav">
-    <div class="container">
-      <a class="navbar-brand" href="/">
-        <div class="brand-icon"><i class="ph-fill ph-car-profile"></i></div>
-        <span
-          style="background: linear-gradient(135deg, var(--primary-color), var(--primary-dark)); -webkit-background-clip: text; background-clip: text; color: transparent;">Zemy</span>
+  <header class="entete">
+    <div class="conteneur">
+      <a class="logo" href="/" aria-label="Zemy, accueil"><img src="/images/logozemy.png" alt="Zemy" width="83" height="30"></a>
+      <nav class="navigation" aria-label="Navigation principale">
+        <a href="/#fonctionnement">Comment ça marche</a>
+        <a href="/#securite">Sécurité</a>
+        <a href="/about" aria-current="page">À propos</a>
+        <a href="/contact">Contact</a>
+      </nav>
+      <a class="bouton bouton-bleu" href="/download">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
+        <span>Télécharger l'app</span>
       </a>
-      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-      <div class="collapse navbar-collapse" id="navbarNav">
-        <ul class="navbar-nav mx-auto">
-          <li class="nav-item"><a class="nav-link" href="/">Accueil</a></li>
-          <li class="nav-item"><a class="nav-link active" href="/about">À propos</a></li>
-          <li class="nav-item"><a class="nav-link" href="/download">Application</a></li>
-          <li class="nav-item"><a class="nav-link" href="/contact">Contact</a></li>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <section class="entete-page" aria-labelledby="titre-page">
+      <div class="conteneur">
+        <h1 id="titre-page">Notre histoire</h1>
+        <p class="chapo">Zemy est né d'un constat simple : se déplacer entre les villes coûte cher, alors que des places restent libres dans les véhicules qui font déjà la route.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="conteneur colonnes">
+        <div class="texte">
+          <h2>Notre mission</h2>
+          <p>Zemy connecte les conducteurs qui ont des places libres avec les passagers qui vont dans la même direction. Chacun y gagne : le passager voyage moins cher, le conducteur partage ses frais de route.</p>
+          <p>Nous croyons que la mobilité ne doit pas être un luxe, mais un droit accessible à tous, tout en respectant notre environnement.</p>
+        </div>
+        <div class="texte">
+          <h2>La communauté Zemy</h2>
+          <p>Nous construisons plus qu'une application : une communauté fondée sur la confiance, le partage et l'entraide.</p>
+          <p>C'est pour cela que chaque compte est vérifié, que les conducteurs fournissent leur permis et leur assurance, et que le paiement reste protégé jusqu'au voyage.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:0" aria-labelledby="titre-telechargement">
+      <div class="conteneur">
+        <div class="telechargement">
+          <div>
+            <h2 id="titre-telechargement">Prêt à prendre la route ?</h2>
+            <p>Créez votre compte gratuitement dans l'application Android.</p>
+          </div>
+          <a class="bouton bouton-encre bouton-store" href="https://play.google.com/store/apps/details?id=com.sinustic.zemy">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#34A853" d="M3.6 2.3 13.4 12l-9.8 9.7c-.4-.2-.6-.7-.6-1.2V3.5c0-.5.2-1 .6-1.2z"/><path fill="#FBBC04" d="m16.7 15.3-3.3-3.3 3.3-3.3 3.8 2.2c1 .6 1 1.6 0 2.2z"/><path fill="#EA4335" d="M13.4 12 3.6 21.7c.3.2.8.2 1.3-.1l11.8-6.3z"/><path fill="#4285F4" d="M13.4 12 3.6 2.3c.3-.2.8-.2 1.3.1l11.8 6.3z"/></svg>
+            <span><small>Disponible sur</small>Google Play</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pied">
+    <div class="conteneur">
+      <div>
+        <img src="/images/logozemy.png" alt="Zemy" width="77" height="28">
+        <p>Covoiturage et envoi de colis entre les villes du Bénin.</p>
+      </div>
+      <div>
+        <h2>Pages</h2>
+        <ul>
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/about">À propos</a></li>
+          <li><a href="/download">Télécharger l'application</a></li>
+          <li><a href="/contact">Contact</a></li>
         </ul>
-
       </div>
-    </div>
-  </nav>
-
-  <!-- Header -->
-  <section class="page-header">
-    <div class="container" data-aos="fade-up">
-      <h1 class="page-title">Notre Histoire</h1>
-      <p class="lead text-muted max-w-2xl mx-auto">Découvrez la mission de Zemy et l'équipe passionnée derrière la
-        plateforme de covoiturage nouvelle génération.</p>
-    </div>
-  </section>
-
-  <!-- Content -->
-  <section class="py-5" style="margin-top: -40px; position: relative; z-index: 10;">
-    <div class="container">
-      <div class="row justify-content-center">
-        <div class="col-lg-10">
-
-          <div class="about-card" data-aos="fade-up" data-aos-delay="100">
-            <div class="row align-items-center g-5">
-              <div class="col-md-6">
-                <i class="ph-fill ph-rocket-launch mission-icon"></i>
-                <h3 class="fw-bold mb-4">Notre Mission</h3>
-                <p class="text-muted mb-3">Né d'un constat simple sur la difficulté de se déplacer efficacement tout en
-                  maîtrisant son budget, Zemy a été conçu pour connecter les conducteurs ayant des places libres avec
-                  des passagers allant dans la même direction.</p>
-                <p class="text-muted">Nous croyons fermement que la mobilité ne devrait pas être un luxe, mais un droit
-                  accessible à tous, tout en respectant notre environnement.</p>
-              </div>
-              <div class="col-md-6">
-                <img src="https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=800&q=80" alt="Notre équipe"
-                  class="img-fluid rounded-4 shadow-sm">
-              </div>
-            </div>
-          </div>
-
-          <div class="about-card" data-aos="fade-up" data-aos-delay="200">
-            <div class="row align-items-center g-5 flex-md-row-reverse">
-              <div class="col-md-6">
-                <i class="ph-fill ph-users-three mission-icon" style="color: var(--secondary-color);"></i>
-                <h3 class="fw-bold mb-4">La Communauté Zemy</h3>
-                <p class="text-muted mb-3">Aujourd'hui, nous construisons bien plus qu'une simple application. Nous
-                  bâtissons une communauté basée sur la confiance, le partage et l'entraide.</p>
-                <p class="text-muted">Chaque jour, des milliers de personnes se rencontrent, partagent leurs expériences
-                  et créent des liens uniques le temps d'un trajet.</p>
-              </div>
-              <div class="col-md-6">
-                <img src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=800&q=80" alt="Communauté"
-                  class="img-fluid rounded-4 shadow-sm">
-              </div>
-            </div>
-          </div>
-
-        </div>
+      <div>
+        <h2>Nous joindre</h2>
+        <ul>
+          <li><a href="mailto:contact@zemy.com">contact@zemy.com</a></li>
+          <li><a href="tel:+2290154143275">+229 01 54 14 32 75</a></li>
+          <li>Du lundi au vendredi, 9 h – 18 h</li>
+        </ul>
       </div>
-    </div>
-  </section>
-
-  <!-- CTA Section -->
-  <section class="py-5 bg-light text-center">
-    <div class="container" data-aos="zoom-in">
-      <h3 class="fw-bold mb-4">Prêt à rejoindre l'aventure ?</h3>
-      <a href="/login" class="btn btn-primary btn-lg px-5">Créer un compte gratuitement</a>
-    </div>
-  </section>
-
-  <!-- Footer -->
-  <footer>
-    <div class="container">
-      <div class="row gy-4 align-items-center">
-        <div class="col-lg-4">
-          <div class="d-flex align-items-center gap-2 mb-3">
-            <img src="/images/logozemy.png" alt="Zemy Logo" height="40"
-              style="object-fit: contain; filter: brightness(0) invert(1);">
-          </div>
-          <p class="text-white small">La plateforme de covoiturage qui révolutionne vos déplacements quotidiens.</p>
-          <div class="d-flex gap-3 mt-3">
-            <a href="#" class="text-white small"><i class="ph-twitter-logo-fill"></i></a>
-            <a href="#" class="text-white small"><i class="ph-instagram-logo-fill"></i></a>
-            <a href="#" class="text-white small"><i class="ph-facebook-logo-fill"></i></a>
-          </div>
-        </div>
-        <div class="col-lg-2 offset-lg-2">
-          <h5 class="text-white mb-3 fs-6 fw-bold">Explorer</h5>
-          <ul class="list-unstyled">
-            <li class="mb-2"><a href="/about" class="footer-link small text-white">À propos</a></li>
-            <li class="mb-2"><a href="/download" class="footer-link small text-white">Application</a></li>
-            <li class="mb-2"><a href="/contact" class="footer-link small text-white">Contact</a></li>
-          </ul>
-        </div>
-        <div class="col-lg-4">
-          <h5 class="text-white mb-3 fs-6 fw-bold">Contact &amp; Support</h5>
-          <p class="text-white small mb-1"><i class="ph-envelope-simple"></i> contact@zemy.com</p>
-          <p class="text-white small"><i class="ph-phone"></i> (+229) 0154143275</p>
-          <p class="text-white small mt-3">&copy; 2026 Zemy Covoiturage. Tous droits réservés.</p>
-        </div>
-      </div>
+      <p class="mentions">© <span data-annee>2026</span> Zemy. Tous droits réservés.</p>
     </div>
   </footer>
 
-  <!-- Scripts -->
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
   <script>
-    AOS.init({ duration: 800, once: true, offset: 50 });
-    window.addEventListener('scroll', function () {
-      const navbar = document.getElementById('mainNav');
-      if (window.scrollY > 50) { navbar.classList.add('scrolled'); }
-      else { navbar.classList.remove('scrolled'); }
-    });
+    document.querySelectorAll('[data-annee]').forEach(function (el) { el.textContent = new Date().getFullYear() })
   </script>
-
-  
-
-
-  <!-- Bottom Navigation Bar - Mobile App Style -->
-  <nav class="bottom-nav">
-    <a href="/" class="bottom-nav-item">
-      <span class="material-symbols-outlined">home</span>
-      <span class="bottom-nav-label">Accueil</span>
-    </a>
-    <a href="/about" class="bottom-nav-item active">
-      <span class="material-symbols-outlined">info</span>
-      <span class="bottom-nav-label">A propos</span>
-    </a>
-    <a href="/download" class="bottom-nav-item">
-      <span class="material-symbols-outlined">smartphone</span>
-      <span class="bottom-nav-label">Application</span>
-    </a>
-    <a href="/contact" class="bottom-nav-item">
-      <span class="material-symbols-outlined">chat</span>
-      <span class="bottom-nav-label">Contact</span>
-    </a>
-  </nav>
-
 </body>
 
 </html>
-
-

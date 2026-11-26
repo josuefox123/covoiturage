@@ -4,549 +4,228 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Contact - Zemy Covoiturage</title>
+  <title>Contacter Zemy</title>
+  <meta name="description" content="Une question ou un problème avec Zemy ? Écrivez à l'équipe : nous répondons par email, du lundi au vendredi.">
+  <meta name="theme-color" content="#13203B">
+  <!-- Adresse de l'API qui reçoit les messages (tickets de support du dashboard) -->
+  <meta name="zemy-api" content="https://zemybackend.sinustic.com/api">
   <link rel="icon" type="image/png" href="/images/logozemy.png">
-  <!-- Bootstrap 5 CSS -->
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-  <!-- Phosphor Icons -->
-  <script src="https://unpkg.com/@phosphor-icons/web"></script>
-  <!-- AOS Animation Library -->
-  <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-  <!-- Custom CSS -->
-  <style>
-    /* ===== VARIABLES & RESET ===== */
-    :root {
-      --primary-color: #2563eb;
-      --primary-dark: #1d4ed8;
-      --primary-light: #3b82f6;
-      --secondary-color: #10b981;
-      --accent-color: #f59e0b;
-      --dark-bg: #0f172a;
-      --gray-bg: #f8fafc;
-      --text-muted: #64748b;
-      --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      --shadow-sm: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.02);
-      --shadow-md: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
-      --shadow-lg: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
-    }
-
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      overflow-x: hidden;
-      background-color: white;
-    }
-
-    html {
-      scroll-behavior: smooth;
-    }
-
-    /* ===== NAVBAR ENHANCED ===== */
-    .navbar {
-      background: rgba(255, 255, 255, 0.98) !important;
-      backdrop-filter: blur(10px);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-      transition: var(--transition-smooth);
-      padding: 0.75rem 0;
-      z-index: 1030;
-    }
-
-    .navbar.scrolled {
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-      padding: 0.5rem 0;
-    }
-
-    .navbar-brand {
-      font-weight: 800;
-      font-size: 1.5rem;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      color: var(--dark-bg);
-      transition: var(--transition-smooth);
-    }
-
-    .navbar-brand:hover {
-      transform: scale(1.02);
-      color: var(--primary-color);
-    }
-
-    .brand-icon {
-      background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
-      border-radius: 12px;
-      width: 42px;
-      height: 42px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .brand-icon i {
-      font-size: 1.75rem;
-      color: white;
-    }
-
-    .nav-link {
-      font-weight: 500;
-      margin: 0 0.25rem;
-      transition: var(--transition-smooth);
-      position: relative;
-    }
-
-    .nav-link::after {
-      content: '';
-      position: absolute;
-      bottom: 0;
-      left: 50%;
-      width: 0;
-      height: 2px;
-      background: var(--primary-color);
-      transition: all 0.3s ease;
-      transform: translateX(-50%);
-    }
-
-    .nav-link:hover::after,
-    .nav-link.active::after {
-      width: 80%;
-    }
-
-    .nav-link:hover {
-      color: var(--primary-color) !important;
-      transform: translateY(-1px);
-    }
-
-    /* ===== BUTTONS ===== */
-    .btn-primary {
-      background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
-      border: none;
-      padding: 0.6rem 1.5rem;
-      font-weight: 600;
-      border-radius: 12px;
-      transition: var(--transition-smooth);
-      box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);
-      color: white;
-    }
-
-    .btn-primary:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
-      background: linear-gradient(135deg, var(--primary-dark), var(--primary-color));
-      color: white;
-    }
-
-    /* ===== CONTENT ===== */
-    .page-header {
-      padding: 160px 0 80px;
-      background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
-      text-align: center;
-    }
-
-    .page-title {
-      font-size: 3rem;
-      font-weight: 800;
-      margin-bottom: 1rem;
-      color: var(--dark-bg);
-    }
-
-    .contact-card {
-      background: white;
-      border-radius: 20px;
-      box-shadow: var(--shadow-lg);
-      overflow: hidden;
-      border: 1px solid rgba(0, 0, 0, 0.05);
-      margin-top: -60px;
-      position: relative;
-      z-index: 10;
-    }
-
-    .contact-info-panel {
-      background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
-      color: white;
-      padding: 3rem;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .contact-info-item {
-      display: flex;
-      align-items: flex-start;
-      margin-bottom: 2rem;
-    }
-
-    .contact-info-item i {
-      font-size: 1.5rem;
-      margin-right: 1.5rem;
-      margin-top: 0.25rem;
-      color: rgba(255, 255, 255, 0.8);
-    }
-
-    .form-control {
-      padding: 0.8rem 1rem;
-      border-radius: 12px;
-      border: 1px solid #e2e8f0;
-      background: #f8fafc;
-    }
-
-    .form-control:focus {
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-      border-color: var(--primary-color);
-      background: white;
-    }
-
-    .form-label {
-      font-weight: 600;
-      color: var(--dark-bg);
-      margin-bottom: 0.5rem;
-    }
-
-    /* ===== FOOTER ===== */
-    footer {
-      background: var(--dark-bg);
-      padding: 3rem 0 2rem;
-      margin-top: 0;
-    }
-
-    .footer-link {
-      color: #94a3b8;
-      text-decoration: none;
-      transition: var(--transition-smooth);
-      display: inline-block;
-    }
-
-    .footer-link:hover {
-      color: white;
-      transform: translateX(5px);
-    }
-
-    [data-aos] {
-      pointer-events: none;
-    }
-
-    [data-aos].aos-animate {
-      pointer-events: auto;
-    }
-  
-    /* ===== BOTTOM NAV MOBILE (APP STYLE) ===== */
-    @media (max-width: 991.98px) {
-
-      /* Masquer le bouton hamburger Bootstrap classique */
-      .navbar-toggler { display: none !important; }
-      .navbar-collapse { display: none !important; }
-
-      /* Padding bottom du body pour que le contenu ne soit pas cache sous la barre */
-      body { padding-bottom: 76px !important; }
-
-      /* Barre de navigation fixe en bas de l ecran */
-      .bottom-nav {
-        display: flex !important;
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        z-index: 2000;
-        background: rgba(255, 255, 255, 0.97);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
-        border-top: 1px solid rgba(0, 0, 0, 0.08);
-        box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.10);
-        padding: env(safe-area-inset-bottom, 0) 0 0 0;
-        height: 68px;
-      }
-    }
-
-    @media (min-width: 992px) {
-      .bottom-nav { display: none !important; }
-    }
-
-    .bottom-nav {
-      display: none;
-    }
-
-    .bottom-nav-item {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      padding: 8px 4px;
-      text-decoration: none;
-      color: #94a3b8;
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      transition: all 0.2s ease;
-      position: relative;
-      cursor: pointer;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .bottom-nav-item.active {
-      color: var(--primary-color, #2563eb);
-    }
-
-    .bottom-nav-item.active::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 32px;
-      height: 3px;
-      background: var(--primary-color, #2563eb);
-      border-radius: 0 0 4px 4px;
-    }
-
-    .bottom-nav-icon {
-      font-size: 22px;
-      line-height: 1;
-      transition: transform 0.2s ease;
-    }
-
-    .bottom-nav-item.active .bottom-nav-icon {
-      transform: scale(1.1);
-    }
-
-    .bottom-nav-item:hover:not(.active) {
-      color: #64748b;
-    }
-
-    .bottom-nav-label {
-      font-size: 9.5px;
-      font-weight: 600;
-      letter-spacing: 0.01em;
-      margin-top: 1px;
-    }
-
-  
-    /* ===== MATERIAL SYMBOLS STYLE IN BOTTOM NAV ===== */
-    .material-symbols-outlined {
-      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-      font-size: 24px;
-      line-height: 1;
-      transition: font-variation-settings 0.2s ease;
-    }
-    .bottom-nav-item.active .material-symbols-outlined {
-      font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
-    }
-
-  </style>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
+  <link rel="stylesheet" href="/css/zemy.css">
 </head>
 
 <body>
+  <a class="lien-evitement" href="#contenu">Aller au contenu</a>
 
-  <!-- Navbar -->
-  <nav class="navbar navbar-expand-lg bg-white fixed-top" id="mainNav">
-    <div class="container">
-      <a class="navbar-brand" href="/">
-        <img src="/images/logozemy.png" alt="Zemy Logo" height="40" style="object-fit: contain;">
+  <header class="entete">
+    <div class="conteneur">
+      <a class="logo" href="/" aria-label="Zemy, accueil"><img src="/images/logozemy.png" alt="Zemy" width="83" height="30"></a>
+      <nav class="navigation" aria-label="Navigation principale">
+        <a href="/#fonctionnement">Comment ça marche</a>
+        <a href="/#securite">Sécurité</a>
+        <a href="/about">À propos</a>
+        <a href="/contact" aria-current="page">Contact</a>
+      </nav>
+      <a class="bouton bouton-bleu" href="/download">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
+        <span>Télécharger l'app</span>
       </a>
-      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-      <div class="collapse navbar-collapse" id="navbarNav">
-        <ul class="navbar-nav mx-auto">
-          <li class="nav-item"><a class="nav-link" href="/">Accueil</a></li>
-          <li class="nav-item"><a class="nav-link" href="/about">À propos</a></li>
-          <li class="nav-item"><a class="nav-link" href="/download">Application</a></li>
-          <li class="nav-item"><a class="nav-link active" href="/contact">Contact</a></li>
-        </ul>
+    </div>
+  </header>
 
+  <main id="contenu">
+    <section class="entete-page" aria-labelledby="titre-page">
+      <div class="conteneur">
+        <h1 id="titre-page">Contactez-nous</h1>
+        <p class="chapo">Une question ? Un problème ? Notre équipe est là pour vous aider à profiter au mieux de Zemy.</p>
       </div>
-    </div>
-  </nav>
+    </section>
 
-  <!-- Header -->
-  <section class="page-header">
-    <div class="container" data-aos="fade-up">
-      <h1 class="page-title">Contactez-nous</h1>
-      <p class="lead text-muted max-w-2xl mx-auto">Une question ? Un problème ? Notre équipe est là pour vous aider à
-        profiter au mieux de Zemy.</p>
-    </div>
-  </section>
-
-  <!-- Contact Form -->
-  <section class="pb-5">
-    <div class="container">
-      <div class="row justify-content-center">
-        <div class="col-lg-10">
-          <div class="contact-card" data-aos="fade-up" data-aos-delay="100">
-            <div class="row g-0">
-
-              <!-- Info Panel -->
-              <div class="col-md-5">
-                <div class="contact-info-panel">
-                  <h3 class="fw-bold mb-4">Informations</h3>
-                  <p class="opacity-75 mb-5">N'hésitez pas à nous contacter. Nous essayons de répondre à toutes les
-                    demandes sous 24h.</p>
-
-                  <div class="contact-info-item">
-                    <i class="ph-fill ph-envelope-simple"></i>
-                    <div>
-                      <h6 class="fw-bold mb-1">Email</h6>
-                      <p class="mb-0 opacity-75">support@zemy.com</p>
-                    </div>
-                  </div>
-
-                  <div class="contact-info-item">
-                    <i class="ph-fill ph-phone"></i>
-                    <div>
-                      <h6 class="fw-bold mb-1">Téléphone</h6>
-                      <p class="mb-0 opacity-75">(+229) 0154143275</p>
-                      <small class="opacity-50">Lun-Ven, 9h-18h</small>
-                    </div>
-                  </div>
-
-                  <div class="contact-info-item">
-                    <i class="ph-fill ph-map-pin"></i>
-                    <div>
-                      <h6 class="fw-bold mb-1">Adresse</h6>
-                      <p class="mb-0 opacity-75">Villa BCEAO, Cité Houeyiho, non loin de la SBEE, Bénin<br>Bénin</p>
-                    </div>
-                  </div>
-
-                  <div class="mt-auto pt-5">
-                    <h6 class="fw-bold mb-3">Suivez-nous</h6>
-                    <div class="d-flex gap-3">
-                      <a href="#" class="text-white opacity-75" style="transition: 0.3s;"
-                        onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.75"><i
-                          class="ph-fill ph-twitter-logo fs-4"></i></a>
-                      <a href="#" class="text-white opacity-75" style="transition: 0.3s;"
-                        onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.75"><i
-                          class="ph-fill ph-instagram-logo fs-4"></i></a>
-                      <a href="#" class="text-white opacity-75" style="transition: 0.3s;"
-                        onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.75"><i
-                          class="ph-fill ph-facebook-logo fs-4"></i></a>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Form Panel -->
-              <div class="col-md-7 p-4 p-md-5">
-                <h3 class="fw-bold mb-4" style="color: var(--dark-bg);">Envoyez-nous un message</h3>
-                <form>
-                  <div class="row g-3">
-                    <div class="col-sm-6">
-                      <label class="form-label">Prénom</label>
-                      <input type="text" class="form-control" placeholder="John" required>
-                    </div>
-                    <div class="col-sm-6">
-                      <label class="form-label">Nom</label>
-                      <input type="text" class="form-control" placeholder="Doe" required>
-                    </div>
-                    <div class="col-12">
-                      <label class="form-label">Email</label>
-                      <input type="email" class="form-control" placeholder="john.doe@exemple.com" required>
-                    </div>
-                    <div class="col-12">
-                      <label class="form-label">Sujet</label>
-                      <select class="form-select form-control" required>
-                        <option value="" disabled selected>Choisissez un sujet...</option>
-                        <option value="support">Support technique</option>
-                        <option value="billing">Question facturation</option>
-                        <option value="feedback">Suggérer une amélioration</option>
-                        <option value="other">Autre</option>
-                      </select>
-                    </div>
-                    <div class="col-12">
-                      <label class="form-label">Message</label>
-                      <textarea class="form-control" rows="5" placeholder="Comment pouvons-nous vous aider ?"
-                        required></textarea>
-                    </div>
-                    <div class="col-12 mt-4 text-end">
-                      <button type="submit" class="btn btn-primary px-5 py-2">Envoyer le message <i
-                          class="ph-paper-plane-right ms-2"></i></button>
-                    </div>
-                  </div>
-                </form>
-              </div>
-
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Footer -->
-  <footer>
-    <div class="container">
-      <div class="row gy-4 align-items-center">
-        <div class="col-lg-4">
-          <div class="d-flex align-items-center gap-2 mb-3">
-            <img src="/images/logozemy.png" alt="Zemy Logo" height="40"
-              style="object-fit: contain; filter: brightness(0) invert(1);">
-          </div>
-          <p class="text-white small">La plateforme de covoiturage qui révolutionne vos déplacements quotidiens.</p>
-          <div class="d-flex gap-3 mt-3">
-            <a href="#" class="text-white small"><i class="ph-twitter-logo-fill"></i></a>
-            <a href="#" class="text-white small"><i class="ph-instagram-logo-fill"></i></a>
-            <a href="#" class="text-white small"><i class="ph-facebook-logo-fill"></i></a>
-          </div>
-        </div>
-        <div class="col-lg-2 offset-lg-2">
-          <h5 class="text-white mb-3 fs-6 fw-bold">Explorer</h5>
-          <ul class="list-unstyled">
-            <li class="mb-2"><a href="/about" class="footer-link small text-white">À propos</a></li>
-            <li class="mb-2"><a href="/download" class="footer-link small text-white">Application</a></li>
-            <li class="mb-2"><a href="/contact" class="footer-link small text-white">Contact</a></li>
+    <section class="section">
+      <div class="conteneur colonnes">
+        <div class="texte">
+          <h2>Nos coordonnées</h2>
+          <p>Nous essayons de répondre à toutes les demandes sous 24 h, du lundi au vendredi.</p>
+          <ul class="coordonnees">
+            <li>
+              <span class="icone" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg></span>
+              <div><strong>Email</strong><a href="mailto:support@zemy.com">support@zemy.com</a></div>
+            </li>
+            <li>
+              <span class="icone" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></span>
+              <div><strong>Téléphone</strong><a href="tel:+2290154143275">+229 01 54 14 32 75</a><br><span>Du lundi au vendredi, 9 h – 18 h</span></div>
+            </li>
+            <li>
+              <span class="icone" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>
+              <div><strong>Adresse</strong><span>Villa BCEAO, Cité Houéyiho, non loin de la SBEE, Bénin</span></div>
+            </li>
           </ul>
         </div>
-        <div class="col-lg-4">
-          <h5 class="text-white mb-3 fs-6 fw-bold">Contact &amp; Support</h5>
-          <p class="text-white small mb-1"><i class="ph-envelope-simple"></i> contact@zemy.com</p>
-          <p class="text-white small"><i class="ph-phone"></i> (+229) 0154143275</p>
-          <p class="text-white small mt-3">&copy; 2026 Zemy Covoiturage. Tous droits réservés.</p>
-        </div>
+
+        <form class="formulaire" id="formulaire-contact" novalidate>
+          <h2 style="font-size:1.5rem">Envoyez-nous un message</h2>
+          <div class="duo">
+            <div class="champ">
+              <label for="nom">Nom complet</label>
+              <input id="nom" name="name" type="text" autocomplete="name" required maxlength="255">
+              <p class="erreur-champ" data-erreur="name" hidden></p>
+            </div>
+            <div class="champ">
+              <label for="email">Email</label>
+              <input id="email" name="email" type="email" autocomplete="email" required>
+              <p class="erreur-champ" data-erreur="email" hidden></p>
+            </div>
+          </div>
+          <div class="champ">
+            <label for="categorie">Votre demande concerne</label>
+            <select id="categorie" name="category">
+              <option value="problem_ride">Un trajet</option>
+              <option value="problem_parcel">Un colis</option>
+              <option value="payment">Un paiement ou un remboursement</option>
+              <option value="account">Mon compte</option>
+              <option value="driver">Devenir conducteur</option>
+              <option value="suggestion">Une suggestion</option>
+              <option value="other" selected>Autre chose</option>
+            </select>
+            <p class="erreur-champ" data-erreur="category" hidden></p>
+          </div>
+          <div class="champ">
+            <label for="sujet">Sujet</label>
+            <input id="sujet" name="subject" type="text" required maxlength="255">
+            <p class="erreur-champ" data-erreur="subject" hidden></p>
+          </div>
+          <div class="champ">
+            <label for="message">Message</label>
+            <textarea id="message" name="message" required minlength="10" aria-describedby="aide-message"></textarea>
+            <p class="aide" id="aide-message">Au moins 10 caractères. Pour un trajet ou un colis, indiquez la date et les villes.</p>
+            <p class="erreur-champ" data-erreur="message" hidden></p>
+          </div>
+          <div class="message-formulaire" id="resultat" role="status" aria-live="polite" hidden></div>
+          <button class="bouton bouton-bleu" type="submit">Envoyer le message</button>
+        </form>
       </div>
+    </section>
+  </main>
+
+  <footer class="pied">
+    <div class="conteneur">
+      <div>
+        <img src="/images/logozemy.png" alt="Zemy" width="77" height="28">
+        <p>Covoiturage et envoi de colis entre les villes du Bénin.</p>
+      </div>
+      <div>
+        <h2>Pages</h2>
+        <ul>
+          <li><a href="/">Accueil</a></li>
+          <li><a href="/about">À propos</a></li>
+          <li><a href="/download">Télécharger l'application</a></li>
+          <li><a href="/contact">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Nous joindre</h2>
+        <ul>
+          <li><a href="mailto:contact@zemy.com">contact@zemy.com</a></li>
+          <li><a href="tel:+2290154143275">+229 01 54 14 32 75</a></li>
+          <li>Du lundi au vendredi, 9 h – 18 h</li>
+        </ul>
+      </div>
+      <p class="mentions">© <span data-annee>2026</span> Zemy. Tous droits réservés.</p>
     </div>
   </footer>
 
-  <!-- Scripts -->
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
   <script>
-    AOS.init({ duration: 800, once: true, offset: 50 });
-    window.addEventListener('scroll', function () {
-      const navbar = document.getElementById('mainNav');
-      if (window.scrollY > 50) { navbar.classList.add('scrolled'); }
-      else { navbar.classList.remove('scrolled'); }
-    });
+    document.querySelectorAll('[data-annee]').forEach(function (el) { el.textContent = new Date().getFullYear() })
+
+    // Envoi du formulaire vers l'API Zemy : le message devient un ticket de support.
+    ;(function () {
+      var form = document.getElementById('formulaire-contact')
+      var resultat = document.getElementById('resultat')
+      var bouton = form.querySelector('button[type="submit"]')
+      var local = ['localhost', '127.0.0.1'].indexOf(location.hostname) !== -1
+
+      function adresseApi() {
+        if (window.ZEMY_API) return window.ZEMY_API
+        return local ? 'http://localhost:8000/api' : document.querySelector('meta[name="zemy-api"]').content
+      }
+
+      function afficher(type, texte) {
+        resultat.className = 'message-formulaire ' + type
+        resultat.textContent = texte
+        resultat.hidden = false
+      }
+
+      function effacerErreurs() {
+        form.querySelectorAll('[data-erreur]').forEach(function (el) { el.hidden = true; el.textContent = '' })
+        form.querySelectorAll('[aria-invalid]').forEach(function (el) { el.removeAttribute('aria-invalid') })
+      }
+
+      function erreurChamp(nom, texte) {
+        var zone = form.querySelector('[data-erreur="' + nom + '"]')
+        var champ = form.elements[nom]
+        if (zone) { zone.textContent = texte; zone.hidden = false }
+        if (champ) champ.setAttribute('aria-invalid', 'true')
+      }
+
+      form.addEventListener('submit', function (evenement) {
+        evenement.preventDefault()
+        effacerErreurs()
+        resultat.hidden = true
+
+        // Vérifications simples avant l'envoi
+        var donnees = {
+          name: form.elements.name.value.trim(),
+          email: form.elements.email.value.trim(),
+          category: form.elements.category.value,
+          subject: form.elements.subject.value.trim(),
+          message: form.elements.message.value.trim(),
+        }
+        var valide = true
+        if (!donnees.name) { erreurChamp('name', 'Indiquez votre nom.'); valide = false }
+        if (!/^\S+@\S+\.\S+$/.test(donnees.email)) { erreurChamp('email', 'Indiquez une adresse email valide.'); valide = false }
+        if (!donnees.subject) { erreurChamp('subject', 'Indiquez le sujet de votre demande.'); valide = false }
+        if (donnees.message.length < 10) { erreurChamp('message', 'Votre message doit contenir au moins 10 caractères.'); valide = false }
+        if (!valide) {
+          afficher('erreur', 'Vérifiez les champs signalés.')
+          return
+        }
+
+        bouton.disabled = true
+        bouton.textContent = 'Envoi en cours…'
+        fetch(adresseApi().replace(/\/+$/, '') + '/contact/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(donnees),
+        })
+          .then(function (reponse) {
+            return reponse.json().catch(function () { return {} }).then(function (corps) {
+              if (reponse.ok) {
+                form.reset()
+                afficher('succes', 'Message envoyé. Votre numéro de suivi est ' + (corps.ticket_number || 'indiqué dans l\'email de confirmation') + ' : nous vous répondrons par email.')
+              } else if (reponse.status === 400) {
+                Object.keys(corps).forEach(function (champ) {
+                  erreurChamp(champ, [].concat(corps[champ]).join(' '))
+                })
+                afficher('erreur', 'Vérifiez les champs signalés.')
+              } else if (reponse.status === 429) {
+                afficher('erreur', corps.detail || 'Trop de messages envoyés. Réessayez dans une heure.')
+              } else {
+                throw new Error('envoi')
+              }
+            })
+          })
+          .catch(function () {
+            afficher('erreur', 'L\'envoi a échoué. Réessayez dans quelques minutes ou écrivez à support@zemy.com.')
+          })
+          .finally(function () {
+            bouton.disabled = false
+            bouton.textContent = 'Envoyer le message'
+          })
+      })
+    })()
   </script>
-
-  
-
-
-  <!-- Bottom Navigation Bar - Mobile App Style -->
-  <nav class="bottom-nav">
-    <a href="/" class="bottom-nav-item">
-      <span class="material-symbols-outlined">home</span>
-      <span class="bottom-nav-label">Accueil</span>
-    </a>
-    <a href="/about" class="bottom-nav-item">
-      <span class="material-symbols-outlined">info</span>
-      <span class="bottom-nav-label">A propos</span>
-    </a>
-    <a href="/download" class="bottom-nav-item">
-      <span class="material-symbols-outlined">smartphone</span>
-      <span class="bottom-nav-label">Application</span>
-    </a>
-    <a href="/contact" class="bottom-nav-item active">
-      <span class="material-symbols-outlined">chat</span>
-      <span class="bottom-nav-label">Contact</span>
-    </a>
-  </nav>
-
 </body>
 
 </html>
-
-

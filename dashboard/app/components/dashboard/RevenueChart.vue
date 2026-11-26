@@ -70,7 +70,7 @@ const getChartOptions = (data: any[]): any => ({
     name: 'Revenus (FCFA)',
     data: data.map((d: any) => d.y)
   }],
-  colors: ['#4F46E5'], // Primary color
+  colors: ['#2563EB'], // bleu Zemy
   fill: {
     type: 'gradient',
     gradient: {
@@ -81,16 +81,16 @@ const getChartOptions = (data: any[]): any => ({
     }
   },
   dataLabels: { enabled: false },
-  stroke: { curve: 'smooth', width: 3 },
+  stroke: { curve: 'straight', width: 2.5 },
   xaxis: {
     categories: data.map((d: any) => d.x),
     axisBorder: { show: false },
     axisTicks: { show: false },
-    labels: { style: { colors: '#9CA3AF', fontSize: '12px' } }
+    labels: { style: { colors: '#667089', fontSize: '12px' } }
   },
   yaxis: {
     labels: {
-      style: { colors: '#9CA3AF', fontSize: '12px' },
+      style: { colors: '#667089', fontSize: '12px' },
       formatter: (value: number) => {
         if (value >= 1000000) return (value / 1000000).toFixed(1) + 'M'
         if (value >= 1000) return (value / 1000).toFixed(1) + 'k'
@@ -99,7 +99,7 @@ const getChartOptions = (data: any[]): any => ({
     }
   },
   grid: {
-    borderColor: '#F3F4F6',
+    borderColor: '#E6EAF1',
     strokeDashArray: 4,
     xaxis: { lines: { show: true } },
     yaxis: { lines: { show: true } },

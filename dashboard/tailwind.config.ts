@@ -4,7 +4,13 @@
  * tailwind.config.ts
  *
  * Description :
- * Composant ou logique de l'application Zemy.
+ * Thème du dashboard Zemy.
+ * - bleu Zemy : la couleur du logo (#2563EB) ;
+ * - jaune zém : les chemises des zémidjans, réservé aux repères (route,
+ *   élément actif) — jamais pour du texte sur fond clair ;
+ * - encre : texte principal et surfaces sombres.
+ * Les teintes de texte et d'état sont choisies pour rester lisibles sur
+ * fond blanc (contraste ≥ 4,5:1).
  *
  * Projet :
  * Zemy
@@ -15,42 +21,50 @@ import type { Config } from 'tailwindcss'
 export default <Partial<Config>>{
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['Archivo', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+      },
       colors: {
         primary: {
-          light: '#DBEAFE', // Blue 100
-          DEFAULT: '#2563EB', // Blue 600
-          dark: '#1D4ED8', // Blue 700
+          light: '#E3ECFE',
+          DEFAULT: '#2563EB', // bleu du logo Zemy
+          dark: '#1A4BC2',
         },
         secondary: {
-          light: '#D1FAE5', // Emerald 100
-          DEFAULT: '#10B981', // Emerald 500
-          dark: '#059669', // Emerald 600
+          light: '#DDF3EA',
+          DEFAULT: '#0E8A5F', // vert lisible avec un texte blanc
+          dark: '#0A6B49',
         },
         accent: {
-          light: '#FFF3D6',
-          DEFAULT: '#FFAA00',
-          dark: '#CC8800',
+          light: '#FFF4CC',
+          DEFAULT: '#FFC20E', // jaune zém
+          dark: '#8A6400',
         },
-        background: '#F8FAFC',
+        ink: {
+          DEFAULT: '#13203B',
+          soft: '#25345A',
+        },
+        background: '#F3F5F9',
         card: '#FFFFFF',
-        text: '#0F172A',
-        textLight: '#475569',
-        textMuted: '#94A3B8',
-        border: '#E2E8F0',
+        text: '#13203B',
+        textLight: '#46506A',
+        textMuted: '#667089',
+        border: '#DDE2EC',
         success: {
-          light: '#D1FAE5',
-          DEFAULT: '#10B981',
+          light: '#DDF3EA',
+          DEFAULT: '#0E8A5F',
         },
         error: {
-          light: '#FEE2E2',
-          DEFAULT: '#EF4444',
+          light: '#FCE4E2',
+          DEFAULT: '#C9372C',
         },
+        danger: '#C9372C',
         warning: {
-          light: '#FEF3C7',
-          DEFAULT: '#F59E0B',
-          dark: '#B45309',
+          light: '#FEF1D3',
+          DEFAULT: '#C2850F',
+          dark: '#8A5A00',
         },
-      }
-    }
-  }
+      },
+    },
+  },
 }

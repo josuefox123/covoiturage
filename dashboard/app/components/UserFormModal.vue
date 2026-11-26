@@ -21,7 +21,7 @@ Zemy
 
       <div class="relative bg-card rounded-2xl shadow-2xl w-full max-w-lg z-10 max-h-[90vh] flex flex-col overflow-hidden my-auto">
         <!-- Blue top bar -->
-        <div class="h-1.5 bg-gradient-to-r from-primary to-secondary w-full"></div>
+        <div class="h-1 bg-accent w-full"></div>
 
         <div class="p-4 sm:p-6 overflow-y-auto">
           <!-- Header -->

@@ -25,7 +25,11 @@ export default defineNuxtConfig({
         { name: 'referrer', content: 'strict-origin-when-cross-origin' },
       ],
       link: [
-        { rel: 'icon', type: 'image/png', href: '/images/logozemy.png' }
+        { rel: 'icon', type: 'image/png', href: '/images/logozemy.png' },
+        // Police Archivo (axe de largeur : titres élargis façon signalisation routière)
+        { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
+        { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
+        { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap' },
       ]
     }
   },
