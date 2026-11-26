@@ -7,6 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../src/context/AuthContext';
 import { useTrips } from '../../src/hooks/useTrips';
 import { CustomAlert } from '../../src/utils/CustomAlert';
+import BandeauRappels from '../../src/features/rappels/BandeauRappels';
+import { useRappels } from '../../src/features/rappels/RappelsContext';
 
 import {
   EnteteTrajet,
@@ -24,6 +26,7 @@ export default function TripsScreen() {
   const router = useRouter();
   const { user, authFetch } = useAuth();
   const { fetchPassengerBookings, fetchDriverRides } = useTrips();
+  const { rafraichir: rafraichirRappels } = useRappels();
 
   const [roleTab, setRoleTab] = useState<RoleActif>('passenger');
   const [missionFilter, setMissionFilter] = useState<FiltreStatut>('upcoming');
@@ -67,7 +70,10 @@ export default function TripsScreen() {
     }
   };
 
-  const onRefresh = useCallback(() => chargerTrajets(true), [user]);
+  const onRefresh = useCallback(() => {
+    rafraichirRappels();
+    return chargerTrajets(true);
+  }, [user, rafraichirRappels]);
 
   // ─── Actions passager ─────────────────────────────────────────────────
   const handleCancelBooking = async (bookingId: string) => {
@@ -186,6 +192,7 @@ export default function TripsScreen() {
             />
           }
         >
+          <BandeauRappels />
           {listeFiltre.length === 0 ? (
             <EtatVide filtre={missionFilter} role={roleTab} />
           ) : (

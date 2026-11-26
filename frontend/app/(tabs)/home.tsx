@@ -39,6 +39,7 @@ import SearchCard, {
 
 import PromoCard from '../../src/components/home/PromoCard';
 import TodayTrips from '../../src/components/home/TodayTrips';
+import BandeauRappels from '../../src/features/rappels/BandeauRappels';
 import { BusSection } from '../../src/components/home/BusSection';
 import LocationPicker from '../../src/components/LocationPicker';
 import { CustomAlert } from '../../src/utils/CustomAlert';
@@ -413,8 +414,8 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor="#0066FF"
-            colors={['#0066FF']}
+            tintColor="#2563EB"
+            colors={['#2563EB']}
             progressViewOffset={Platform.OS === 'android' ? 60 : 0}
           />
         }
@@ -446,6 +447,9 @@ export default function HomeScreen() {
         ==================================================== */}
 
         <View style={styles.content}>
+
+          {/* Actions à faire : paiement, offre, demandes, départ imminent */}
+          <BandeauRappels />
 
           {/* =================================================
               SELECTEUR SERVICE
@@ -495,7 +499,7 @@ export default function HomeScreen() {
 
                 {!nearbyLoading && (
                   <View style={styles.nearbyArrow}>
-                    <Ionicons name="arrow-forward" size={18} color="#0066FF" />
+                    <Ionicons name="arrow-forward" size={18} color="#2563EB" />
                   </View>
                 )}
 
@@ -627,7 +631,7 @@ const styles = StyleSheet.create({
   },
 
   safeHeader: {
-    backgroundColor: '#0066FF',
+    backgroundColor: '#2563EB',
   },
 
   content: {
@@ -648,7 +652,7 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '900',
     letterSpacing: 1.1,
-    color: '#0066FF',
+    color: '#2563EB',
     marginBottom: 4,
   },
 
@@ -660,7 +664,7 @@ const styles = StyleSheet.create({
   },
 
   heroTitleAccent: {
-    color: '#0066FF',
+    color: '#2563EB',
   },
 
   // ----------------------------------------------------------
@@ -693,10 +697,10 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: '#0066FF',
+    backgroundColor: '#2563EB',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#0066FF',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.2,
     shadowRadius: 6,

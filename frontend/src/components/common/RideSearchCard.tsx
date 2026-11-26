@@ -1,3 +1,4 @@
+import { formatPrice, formatNumber } from '../../utils/money';
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -135,7 +136,7 @@ export default function RideSearchCard({
   };
 
   const displayPriceVal = getDisplayPrice();
-  const price = displayPriceVal.toLocaleString() || '0';
+  const price = formatNumber(displayPriceVal);
   const priceUnit = isIntermediate ? 'Prix du trajet' : 'par place';
   const rawFullPrice = ride.original_price_per_seat || (ride as any).full_price || (ride as any).full_price_per_seat;
   const fullPriceVal = rawFullPrice && Number(rawFullPrice) > displayPriceVal ? Number(rawFullPrice) : null;
@@ -231,7 +232,7 @@ export default function RideSearchCard({
               </View>
               {isIntermediate && fullPriceVal ? (
                 <Text style={styles.fullPriceText} numberOfLines={2}>
-                  Complet : {fullPriceVal.toLocaleString()} FCFA
+                  Complet : {formatPrice(fullPriceVal)}
                 </Text>
               ) : null}
             </View>

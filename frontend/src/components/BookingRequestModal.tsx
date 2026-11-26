@@ -1,3 +1,4 @@
+import { formatPrice, formatNumber } from '../utils/money';
 import React, { useEffect, useState, useRef } from 'react';
 import {
   View, Text, StyleSheet, Modal, TouchableOpacity,
@@ -342,7 +343,7 @@ export default function BookingRequestModal() {
               {/* Trajet du passager */}
               <View style={styles.trajectoryCard}>
                 <View style={styles.trajectoryRow}>
-                  <Ionicons name="radio-button-on" size={20} color="#0066FF" />
+                  <Ionicons name="radio-button-on" size={20} color="#2563EB" />
                   <Text style={styles.locationText} numberOfLines={2}>
                     {booking.departure_location}
                   </Text>
@@ -384,7 +385,7 @@ export default function BookingRequestModal() {
                     onPress={handlePrev}
                     disabled={currentIndex === 0}
                   >
-                    <Ionicons name="chevron-back" size={20} color={currentIndex === 0 ? "#A1A1AA" : "#0066FF"} />
+                    <Ionicons name="chevron-back" size={20} color={currentIndex === 0 ? "#A1A1AA" : "#2563EB"} />
                     <Text style={[styles.navButtonText, currentIndex === 0 && styles.navButtonTextDisabled]}>Précédente</Text>
                   </TouchableOpacity>
                   
@@ -394,7 +395,7 @@ export default function BookingRequestModal() {
                     disabled={currentIndex === queue.length - 1}
                   >
                     <Text style={[styles.navButtonText, currentIndex === queue.length - 1 && styles.navButtonTextDisabled]}>Suivante</Text>
-                    <Ionicons name="chevron-forward" size={20} color={currentIndex === queue.length - 1 ? "#A1A1AA" : "#0066FF"} />
+                    <Ionicons name="chevron-forward" size={20} color={currentIndex === queue.length - 1 ? "#A1A1AA" : "#2563EB"} />
                   </TouchableOpacity>
                 </View>
               )}
@@ -408,7 +409,7 @@ export default function BookingRequestModal() {
                 <View style={[styles.detailBox, { flex: 2, alignItems: 'center' }]}>
                   <Text style={styles.detailLabel}>Transport (FCFA)</Text>
                   <Text style={[styles.detailValue, { color: '#475569', fontWeight: '800', marginTop: 6 }]}>
-                    {driverPrice.toLocaleString()}
+                    {formatNumber(driverPrice)}
                   </Text>
                 </View>
                 <View style={[styles.detailBox, { flex: 2.2, alignItems: 'center' }]}>
@@ -437,7 +438,7 @@ export default function BookingRequestModal() {
 
               <View style={{ marginTop: 12, alignItems: 'center' }}>
                 <Text style={{ fontSize: 13, color: '#1E293B', fontWeight: '700' }}>
-                  Total proposé : {((driverPrice * booking.seats_booked) + (parseInt(pricePerSeatInput) || 0)).toLocaleString()} FCFA
+                  Total proposé : {formatPrice((driverPrice * booking.seats_booked) + (parseInt(pricePerSeatInput) || 0))}
                 </Text>
                 <Text style={{ fontSize: 11, color: '#D97706', fontWeight: '700', fontStyle: 'italic', marginTop: 4, textAlign: 'center', paddingHorizontal: 16 }}>
                   (Modifiez le surcoût de l'option ci-dessus pour proposer votre tarif final de trajet personnalisé au passager)
@@ -448,7 +449,7 @@ export default function BookingRequestModal() {
             {/* Boutons d'action accept/reject */}
             <View style={styles.footer}>
               {loading ? (
-                <ActivityIndicator size="large" color="#0066FF" />
+                <ActivityIndicator size="large" color="#2563EB" />
               ) : (
                 <>
                   <TouchableOpacity
@@ -629,7 +630,7 @@ const styles = StyleSheet.create({
     borderColor: '#FEE2E2',
   },
   btnAccept: {
-    backgroundColor: '#0066FF',
+    backgroundColor: '#2563EB',
   },
   btnTextReject: {
     fontSize: 15,
@@ -666,7 +667,7 @@ const styles = StyleSheet.create({
   navButtonText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0066FF',
+    color: '#2563EB',
   },
   navButtonTextDisabled: {
     color: '#A1A1AA',

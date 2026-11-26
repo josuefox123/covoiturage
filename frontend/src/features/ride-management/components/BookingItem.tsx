@@ -1,3 +1,4 @@
+import { formatPrice } from '../../../utils/money';
 import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -112,7 +113,7 @@ export function BookingItem({
       <View style={styles.paymentRow}>
         <Text style={styles.paymentLabel}>Tarif portion :</Text>
         <Text style={[styles.paymentValue, { color: '#2D9CDB', fontWeight: '800' }]}>
-          {finalPrice.toLocaleString()} FCFA
+          {formatPrice(finalPrice)}
         </Text>
         {!isPendingSection && (
           <View style={[styles.paymentBadge, { backgroundColor: ['confirmed', 'active', 'completed'].includes(booking.status) ? '#F0FDF4' : '#FFFBEB' }]}>

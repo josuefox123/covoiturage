@@ -1,3 +1,4 @@
+import { formatPrice } from '../../../utils/money';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
@@ -449,7 +450,7 @@ export function BookingConfirmModal({
                   </View>
 
                   <Text style={styles.totalValue}>
-                    {totalToPay.toLocaleString()} FCFA
+                    {formatPrice(totalToPay)}
                   </Text>
                 </View>
               </View>

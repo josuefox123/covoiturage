@@ -12,6 +12,7 @@
  * ==============================================================
  */
 
+import { formatPrice } from '../../../../utils/money';
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   View,
@@ -90,7 +91,7 @@ const OPERATORS = [
 
 function formatAmount(amount?: number | null): string {
   if (amount === undefined || amount === null || isNaN(amount)) return '0 FCFA';
-  return Math.round(amount).toLocaleString('fr-FR') + ' FCFA';
+  return formatPrice(amount);
 }
 
 function formatDate(dateStr: string | null | undefined): string {

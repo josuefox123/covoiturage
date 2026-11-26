@@ -82,7 +82,7 @@ export default function FloatingFooterCard({
 
   const animatedBorderColor = borderPulseAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: ['#E2E8F0', '#0066FF'],
+    outputRange: ['#E2E8F0', '#2563EB'],
   });
 
   const animatedBorderWidth = borderPulseAnim.interpolate({
@@ -117,12 +117,12 @@ export default function FloatingFooterCard({
         {/* Location Title Header with Favorite Star */}
         <View style={styles.bottomSheetHeader}>
           <View style={styles.locationIconCircle}>
-            <Ionicons name="location" size={20} color="#0066FF" />
+            <Ionicons name="location" size={20} color="#2563EB" />
           </View>
           <View style={{ flex: 1, marginLeft: 12 }}>
             {isLoadingAddress ? (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <ActivityIndicator size="small" color="#0066FF" style={{ marginRight: 6 }} />
+                <ActivityIndicator size="small" color="#2563EB" style={{ marginRight: 6 }} />
                 <Text style={styles.loadingAddrText}>Recherche du lieu...</Text>
               </View>
             ) : (
@@ -263,13 +263,13 @@ const styles = StyleSheet.create({
   },
   sheetLocationNote: {
     fontSize: 12,
-    color: '#0066FF',
+    color: '#2563EB',
     fontWeight: '600',
     marginTop: 2,
   },
   loadingAddrText: {
     fontSize: 12,
-    color: '#0066FF',
+    color: '#2563EB',
     marginTop: 2,
   },
   starBtn: {
@@ -294,13 +294,13 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   confirmLocationBtn: {
-    backgroundColor: '#0066FF',
+    backgroundColor: '#2563EB',
     height: 52,
     borderRadius: 14,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#0066FF',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 8,

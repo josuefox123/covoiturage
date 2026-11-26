@@ -1,3 +1,4 @@
+import { formatPrice } from '../../../utils/money';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import { CustomAlert } from '../../../../src/utils/CustomAlert';
@@ -156,13 +157,13 @@ export function useRideDetails(
     if (message) parts.push(message);
     if (pickupLocation) {
       const extra = pickupSurcharge && pickupSurcharge > 0
-        ? ` (+${pickupSurcharge.toLocaleString()} FCFA)`
+        ? ` (+${formatPrice(pickupSurcharge)})`
         : '';
       parts.push('Départ personnalisé : ' + pickupLocation + extra);
     }
     if (dropoffLocation) {
       const extra = dropoffSurcharge && dropoffSurcharge > 0
-        ? ` (+${dropoffSurcharge.toLocaleString()} FCFA)`
+        ? ` (+${formatPrice(dropoffSurcharge)})`
         : '';
       parts.push(`Arrivée personnalisée : ${dropoffLocation}${extra}`);
     }

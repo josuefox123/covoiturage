@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { getMediaUrl } from '../../utils/media';
 
-const PRIMARY = '#0066FF';
+const PRIMARY = '#2563EB';
 
 interface ApiDriver {
   id: string;

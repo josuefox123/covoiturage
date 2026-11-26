@@ -1,3 +1,4 @@
+import { formatPrice } from '../../../utils/money';
 import React from 'react';
 import {
   View,
@@ -568,7 +569,7 @@ export function PublishSummaryModal({
                 </View>
 
                 <Text style={styles.priceMainValue}>
-                  {driverPayout.toLocaleString()} FCFA
+                  {formatPrice(driverPayout)}
                 </Text>
               </View>
 
@@ -578,7 +579,7 @@ export function PublishSummaryModal({
                 </Text>
 
                 <Text style={styles.priceSecondaryValue}>
-                  +{commission.toLocaleString()} FCFA
+                  +{formatPrice(commission)}
                 </Text>
               </View>
 
@@ -599,7 +600,7 @@ export function PublishSummaryModal({
                   </Text>
 
                   <Text style={styles.passengerPriceValue}>
-                    {totalPassenger.toLocaleString()} FCFA
+                    {formatPrice(totalPassenger)}
                   </Text>
                 </View>
               </View>
@@ -633,7 +634,7 @@ export function PublishSummaryModal({
               </View>
 
               <Text style={styles.totalEarningAmount}>
-                {(driverPayout * seats).toLocaleString()} FCFA
+                {formatPrice(driverPayout * seats)}
               </Text>
             </LinearGradient>
 

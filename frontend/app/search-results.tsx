@@ -4,6 +4,7 @@
  * Page de résultats + panneau de filtres — optimisé mobile.
  * ==============================================================
  */
+import { formatPrice } from '../src/utils/money';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -340,7 +341,7 @@ export default function SearchResultsScreen() {
               <Text style={styles.radiusSubtitle}>Élargissez votre zone de recherche</Text>
             </View>
             <View style={styles.locationBadge}>
-              <Ionicons name="navigate" size={14} color="#0066FF" />
+              <Ionicons name="navigate" size={14} color="#2563EB" />
               <Text style={styles.locationBadgeText}>GPS</Text>
             </View>
           </View>
@@ -524,7 +525,7 @@ export default function SearchResultsScreen() {
                     } as any);
                   }}
                 >
-                  <Text style={styles.modalBookBtnTxt}>Réserver le Trajet 1 ({selectedConnection?.arrival_leg_1.price.toLocaleString()} FCFA)</Text>
+                  <Text style={styles.modalBookBtnTxt}>Réserver le Trajet 1 ({formatPrice(selectedConnection?.arrival_leg_1.price)})</Text>
                 </TouchableOpacity>
               </View>
 
@@ -562,7 +563,7 @@ export default function SearchResultsScreen() {
                     } as any);
                   }}
                 >
-                  <Text style={styles.modalBookBtnTxt}>Réserver le Trajet 2 ({selectedConnection?.arrival_leg_2.price.toLocaleString()} FCFA)</Text>
+                  <Text style={styles.modalBookBtnTxt}>Réserver le Trajet 2 ({formatPrice(selectedConnection?.arrival_leg_2.price)})</Text>
                 </TouchableOpacity>
               </View>
             </ScrollView>
@@ -684,7 +685,7 @@ const styles = StyleSheet.create({
   locationBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#0066FF',
+    color: '#2563EB',
   },
   radiusOptions: {
     flexDirection: 'row',
@@ -702,7 +703,7 @@ const styles = StyleSheet.create({
   },
   radiusOptionActive: {
     backgroundColor: '#EFF6FF',
-    borderColor: '#0066FF',
+    borderColor: '#2563EB',
   },
   radiusOptionText: {
     fontSize: 12,
@@ -710,7 +711,7 @@ const styles = StyleSheet.create({
     color: '#475569',
   },
   radiusOptionTextActive: {
-    color: '#0066FF',
+    color: '#2563EB',
     fontWeight: '800',
   }
 });

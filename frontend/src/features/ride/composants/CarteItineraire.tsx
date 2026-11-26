@@ -92,5 +92,5 @@ const styles = StyleSheet.create({
   itLine: { flex: 1, width: 2, backgroundColor: '#E2E8F0', marginVertical: 4, borderRadius: 1, minHeight: 24 },
   itCity: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
   itTime: { fontSize: 12, color: '#64748B', marginTop: 2, fontWeight: '500' },
-  itNote: { fontSize: 11, color: '#0066FF', marginTop: 1, fontWeight: '500', marginBottom: 2 }
+  itNote: { fontSize: 11, color: '#2563EB', marginTop: 1, fontWeight: '500', marginBottom: 2 }
 });

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, ActivityIn
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Booking } from '../../../../src/types';
+import { formatPrice } from '../../../utils/money';
 
 interface PassengerNegotiationModalProps {
   visible: boolean;
@@ -31,12 +32,16 @@ export function PassengerNegotiationModal({
   const safeBottom = Math.max(insets.bottom, Platform.OS === 'android' ? 24 : 16);
   const seats = myBooking?.seats_booked || 1;
   const surcharge = (myBooking?.pickup_surcharge || 0) + (myBooking?.dropoff_surcharge || 0);
-  // Total à payer par le passager : toujours utiliser total_amount du backend en priorité
-  const totalAmount = myBooking?.total_amount || myBooking?.portion_price || myBooking?.amount_paid_online || 0;
-  // Prix unitaire affiché = ce que le passager paye réellement par place (total / places)
-  const unitPrice = seats > 0 && totalAmount > 0
-    ? Math.round(totalAmount / seats)
-    : (myBooking?.driver_counter_price ?? myBooking?.custom_price ?? myBooking?.passenger_proposed_price ?? myBooking?.price ?? 0);
+  const breakdown = myBooking?.pricing_breakdown;
+  // Total réellement prélevé (commission et suppléments inclus), calculé par le backend
+  const totalAmount = breakdown?.total_to_pay || myBooking?.portion_price || myBooking?.total_amount || myBooking?.amount_paid_online || 0;
+  // Prix par place payé par le passager, SANS les suppléments (affichés à part) :
+  // sinon le détail compte les suppléments deux fois et ne retombe pas sur le total.
+  const unitPrice = breakdown && typeof breakdown.driver_price === 'number'
+    ? breakdown.driver_price + (breakdown.commission || 0)
+    : seats > 0 && totalAmount > 0
+      ? Math.round(Math.max(0, totalAmount - surcharge) / seats)
+      : (myBooking?.driver_counter_price ?? myBooking?.custom_price ?? myBooking?.passenger_proposed_price ?? myBooking?.price ?? 0);
 
   return (
     <Modal
@@ -78,20 +83,20 @@ export function PassengerNegotiationModal({
             {/* Détail du calcul de tarif */}
             <View style={{ backgroundColor: '#FFFBEB', borderWidth: 1.5, borderColor: '#FDE68A', borderRadius: 16, padding: 16, marginBottom: 24, gap: 8 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ fontSize: 13, color: '#92400E', fontWeight: '600' }}>Prix unitaire proposé :</Text>
-                <Text style={{ fontSize: 14, fontWeight: '700', color: '#1F2937' }}>{unitPrice.toLocaleString()} FCFA / pl.</Text>
+                <Text style={{ fontSize: 13, color: '#92400E', fontWeight: '600' }}>Prix par place, frais inclus :</Text>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#1F2937' }}>{formatPrice(unitPrice)} / place</Text>
               </View>
               {surcharge > 0 && (
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Text style={{ fontSize: 13, color: '#92400E', fontWeight: '600' }}>Surcharges optionnelles :</Text>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#1F2937' }}>+{surcharge.toLocaleString()} FCFA</Text>
+                  <Text style={{ fontSize: 13, color: '#92400E', fontWeight: '600' }}>Suppléments (prise en charge) :</Text>
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#1F2937' }}>+{formatPrice(surcharge)}</Text>
                 </View>
               )}
               <View style={{ height: 1, backgroundColor: '#FCD34D', marginVertical: 4 }} />
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: '#B45309' }}>TOTAL À PAYER :</Text>
                 <Text style={{ fontSize: 20, fontWeight: '900', color: '#D97706' }}>
-                  {totalAmount.toLocaleString()} FCFA
+                  {formatPrice(totalAmount)}
                 </Text>
               </View>
             </View>

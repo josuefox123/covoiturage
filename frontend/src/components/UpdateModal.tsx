@@ -120,12 +120,12 @@ export default function UpdateModal({
                 ? 'Échec du téléchargement'
                 : isCompleted
                 ? 'Installation terminée'
-                : 'Mise à jour en cours'}
+                : 'Installation de la mise à jour'}
             </Text>
             <Text style={styles.downloadSubtitle}>
               {error
                 ? error
-                : statusText || 'Téléchargement des composants en cours...'}
+                : statusText || 'Installation en cours…'}
             </Text>
           </View>
 
@@ -234,21 +234,20 @@ export default function UpdateModal({
           </View>
 
           {/* Titre et description sobres */}
-          <Text style={styles.promptTitle}>Mise à jour disponible</Text>
+          <Text style={styles.promptTitle}>Mise à jour prête</Text>
           <Text style={styles.promptMessage}>
-            Une nouvelle version de Zemy est prête. Installez-la dès maintenant pour bénéficier des
-            dernières améliorations et corrections.
+            La nouvelle version de Zemy est téléchargée. Redémarrez l'application pour l'installer.
           </Text>
 
-          {/* Liste des points clés */}
+          {/* Ce qui se passe si l'utilisateur attend */}
           <View style={styles.benefitContainer}>
             <View style={styles.benefitItem}>
               <View style={styles.bulletDot} />
-              <Text style={styles.benefitText}>Amélioration de la fluidité et des performances</Text>
+              <Text style={styles.benefitText}>Cela prend quelques secondes, vos trajets et messages sont conservés.</Text>
             </View>
             <View style={styles.benefitItem}>
               <View style={styles.bulletDot} />
-              <Text style={styles.benefitText}>Nouvelles corrections de stabilité</Text>
+              <Text style={styles.benefitText}>Si vous choisissez « Plus tard », elle s'installera au prochain lancement.</Text>
             </View>
           </View>
 
@@ -260,7 +259,7 @@ export default function UpdateModal({
               activeOpacity={0.85}
             >
               <LinearGradient colors={['#2563EB', '#1D4ED8']} style={styles.primaryButton}>
-                <Text style={styles.primaryButtonText}>Mettre à jour maintenant</Text>
+                <Text style={styles.primaryButtonText}>Redémarrer maintenant</Text>
               </LinearGradient>
             </TouchableOpacity>
 

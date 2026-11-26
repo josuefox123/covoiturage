@@ -70,7 +70,7 @@ export default function FloatingSearchCard({
             <Ionicons name="arrow-back" size={22} color="#1F2937" />
           </TouchableOpacity>
         ) : (
-          <Ionicons name="location" size={20} color="#0066FF" style={{ marginRight: 8 }} />
+          <Ionicons name="location" size={20} color="#2563EB" style={{ marginRight: 8 }} />
         )}
         <TextInput
           ref={searchInputRef}
@@ -86,7 +86,7 @@ export default function FloatingSearchCard({
           autoFocus={true}
         />
         {isSearching ? (
-          <ActivityIndicator size="small" color="#0066FF" style={{ marginRight: 4 }} />
+          <ActivityIndicator size="small" color="#2563EB" style={{ marginRight: 4 }} />
         ) : searchQuery.length > 0 ? (
           <TouchableOpacity onPress={() => handleSearchChange('')}>
             <Ionicons name="close-circle" size={18} color="#9CA3AF" />
@@ -102,7 +102,7 @@ export default function FloatingSearchCard({
               setIsSearchFocused(false);
             }}
           >
-            <Ionicons name="chevron-up" size={18} color="#0066FF" />
+            <Ionicons name="chevron-up" size={18} color="#2563EB" />
           </TouchableOpacity>
         )}
       </View>

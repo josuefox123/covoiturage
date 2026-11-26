@@ -1,3 +1,4 @@
+import { formatPrice } from '../../src/utils/money';
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import {
   View,
@@ -113,7 +114,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }
 
 function formatAmount(amount?: number | null): string {
   if (amount === undefined || amount === null || isNaN(amount)) return '0 FCFA';
-  return `${Math.round(amount).toLocaleString('fr-FR')} FCFA`;
+  return formatPrice(amount);
 }
 
 function formatDate(dateStr?: string | null): string {

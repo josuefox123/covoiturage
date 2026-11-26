@@ -1,3 +1,4 @@
+import { formatNumber } from '../../../utils/money';
 import React from 'react';
 import { View, Text, StyleSheet, Animated, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -69,7 +70,7 @@ export function PendingBookingCard({
           )}
         </View>
         <View style={{ alignItems: 'flex-end', justifyContent: 'flex-end', marginTop: 18, paddingLeft: 6 }}>
-          <Text style={styles.paxPrice}>{(price * seatsReq).toLocaleString()}</Text>
+          <Text style={styles.paxPrice}>{formatNumber(price * seatsReq)}</Text>
           <Text style={{ fontSize: 10, color: C.textSec, fontWeight: '700' }}>FCFA</Text>
         </View>
       </View>

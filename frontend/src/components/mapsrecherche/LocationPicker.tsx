@@ -604,7 +604,7 @@ export default function LocationPicker({
         {/* Loading Overlay */}
         {!mapReady && (
           <View style={styles.mapLoadingOverlay}>
-            <ActivityIndicator size="large" color="#0066FF" />
+            <ActivityIndicator size="large" color="#2563EB" />
           </View>
         )}
 
@@ -628,7 +628,7 @@ export default function LocationPicker({
           activeOpacity={0.85}
         >
           <Animated.View style={[{ flexDirection: 'row', alignItems: 'center' }, isLoadingGPS ? { transform: [{ rotate: gpsRotation }] } : null]}>
-            <Ionicons name="navigate-circle" size={22} color="#0066FF" style={{ marginRight: 6 }} />
+            <Ionicons name="navigate-circle" size={22} color="#2563EB" style={{ marginRight: 6 }} />
             <Text style={styles.gpsBtnText}>Ma position</Text>
           </Animated.View>
         </TouchableOpacity>
@@ -731,12 +731,12 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#0066FF',
+    backgroundColor: '#2563EB',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2.5,
     borderColor: '#FFFFFF',
-    shadowColor: '#0066FF',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.45,
     shadowRadius: 6,
@@ -750,7 +750,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 8,
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
-    borderTopColor: '#0066FF',
+    borderTopColor: '#2563EB',
     marginTop: -2,
   },
   markerShadow: {

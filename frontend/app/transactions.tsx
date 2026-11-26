@@ -10,6 +10,7 @@
  * Zemy
  * ==============================================================
  */
+import { formatPrice } from '../src/utils/money';
 import React, { useState, useEffect, useCallback } from 'react';
 import { StyleSheet, Text, View, FlatList, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -78,7 +79,7 @@ export default function TransactionsScreen() {
           styles.amountText,
           item.transaction_type === 'withdrawal' || item.transaction_type === 'refund' ? styles.amountNegative : styles.amountPositive
         ]}>
-          {item.transaction_type === 'withdrawal' || item.transaction_type === 'refund' ? '-' : '+'}{item.amount} FCFA
+          {item.transaction_type === 'withdrawal' || item.transaction_type === 'refund' ? '-' : '+'}{formatPrice(item.amount)}
         </Text>
         <View style={styles.statusBadge}>
           <Text style={styles.statusText}>{item.status.toUpperCase()}</Text>

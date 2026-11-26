@@ -17,14 +17,17 @@ export const colors = {
   secondary: '#10B981',
   secondaryLight: '#D1FAE5',
   secondaryDark: '#059669',
-  accent: '#FFAA00',
-  accentLight: '#FFF3D6',
-  accentDark: '#CC8800',
+  // Jaune des zémidjans : repères et éléments actifs (jamais pour du texte sur fond clair)
+  accent: '#FFC20E',
+  accentLight: '#FFF4CC',
+  accentDark: '#8A6400',
+  // Encre : texte principal et surfaces sombres
+  ink: '#13203B',
   background: '#F8FAFC',
   card: '#FFFFFF',
   text: '#0F172A',
   textLight: '#475569',
-  textMuted: '#94A3B8',
+  textMuted: '#667089', // contraste 4,6:1 sur fond blanc (l'ancien #94A3B8 était illisible au soleil)
   border: '#E2E8F0',
   white: '#FFFFFF',
   black: '#000000',

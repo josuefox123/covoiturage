@@ -1,3 +1,4 @@
+import { formatNumber } from '../../../utils/money';
 import React from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -29,7 +30,7 @@ export function StatsGrid({ ride, totalRevenue, seatsBooked }: StatsGridProps) {
     },
     {
       iconName: 'wallet' as const,
-      value: `${totalRevenue.toLocaleString()}`,
+      value: formatNumber(totalRevenue),
       label: 'FCFA gagnés',
       color: C.success,
       bg: C.successLight

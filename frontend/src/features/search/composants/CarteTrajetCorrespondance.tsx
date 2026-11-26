@@ -1,3 +1,4 @@
+import { formatPrice } from '../../../utils/money';
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,7 +28,7 @@ export function CarteTrajetCorrespondance({ item, onPress }: ConnectionRideCardP
           <Ionicons name="git-branch" size={14} color="#0284C7" />
           <Text style={styles.connBadgeTxt}>1 CORRESPONDANCE</Text>
         </View>
-        <Text style={styles.connPrice}>{item.price?.toLocaleString()} FCFA</Text>
+        <Text style={styles.connPrice}>{formatPrice(item.price)}</Text>
       </View>
 
       <Text style={styles.connEscale}>

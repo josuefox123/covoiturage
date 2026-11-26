@@ -1,3 +1,4 @@
+import { formatPrice, formatNumber } from '../../../utils/money';
 import React, { useMemo } from 'react';
 import {
   View,
@@ -398,10 +399,7 @@ export function PriceStep({
           </View>
 
           <Text style={styles.suggestionAmount}>
-            {Number(
-              priceSuggestion.suggested_price || 0
-            ).toLocaleString('fr-FR')}{' '}
-            FCFA
+            {formatPrice(priceSuggestion.suggested_price)}
           </Text>
 
           <View style={styles.suggestBtnRow}>
@@ -455,7 +453,7 @@ export function PriceStep({
                         styles.suggestPresetTextActive,
                     ]}
                   >
-                    {item.val.toLocaleString('fr-FR')} F
+                    {formatPrice(item.val, 'F')}
                   </Text>
                 </TouchableOpacity>
               );
@@ -617,7 +615,7 @@ export function PriceStep({
               </Text>
 
               <Text style={styles.totalSegmentSummaryAmount}>
-                {totalLegPrices.toLocaleString('fr-FR')} FCFA
+                {formatPrice(totalLegPrices)}
               </Text>
             </View>
           </View>
@@ -689,9 +687,7 @@ export function PriceStep({
               </Text>
 
               <Text style={styles.totalEarningsSub}>
-                {priceNum.toLocaleString(
-                  'fr-FR'
-                )}{' '}
+                {formatNumber(priceNum)}{' '}
                 F × {seats} places
               </Text>
             </View>
@@ -699,9 +695,7 @@ export function PriceStep({
             <Text
               style={styles.totalEarningsAmount}
             >
-              {(priceNum * seats).toLocaleString(
-                'fr-FR'
-              )}{' '}
+              {formatNumber((priceNum * seats))}{' '}
               F
             </Text>
           </View>
@@ -716,9 +710,7 @@ export function PriceStep({
               <Text
                 style={styles.commissionValue}
               >
-                {priceNum.toLocaleString(
-                  'fr-FR'
-                )}{' '}
+                {formatNumber(priceNum)}{' '}
                 F
               </Text>
             </View>
@@ -737,9 +729,7 @@ export function PriceStep({
               <Text
                 style={styles.commissionValueSub}
               >
-                +{commission.toLocaleString(
-                  'fr-FR'
-                )}{' '}
+                +{formatNumber(commission)}{' '}
                 F
               </Text>
             </View>
@@ -758,9 +748,7 @@ export function PriceStep({
               <Text
                 style={styles.commissionValueTotal}
               >
-                {totalPassenger.toLocaleString(
-                  'fr-FR'
-                )}{' '}
+                {formatNumber(totalPassenger)}{' '}
                 F
               </Text>
             </View>

@@ -1,6 +1,6 @@
-export const PRIMARY = '#0066FF';
+export const PRIMARY = '#2563EB';
 export const C = {
-  primary: '#0066FF',
+  primary: '#2563EB',
   white: '#FFFFFF',
   bg: '#F8FAFF',
   border: '#F3F4F6',

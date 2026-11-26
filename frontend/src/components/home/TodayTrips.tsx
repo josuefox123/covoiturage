@@ -2,6 +2,7 @@
  * TodayTrips — section dynamique connectée à l'API /rides/
  * Affiche les 3 prochains trajets disponibles depuis le backend.
  */
+import { formatNumber } from '../../utils/money';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useFocusEffect } from 'expo-router';
 import {
@@ -18,7 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Ride } from '../../types/ride';
 import { getMediaUrl } from '../../utils/media';
 
-const PRIMARY = '#0066FF';
+const PRIMARY = '#2563EB';
 
 function TripCard({ item, onPress }: { item: Ride; onPress: () => void }) {
   const driver = item.driver_details;
@@ -50,7 +51,7 @@ function TripCard({ item, onPress }: { item: Ride; onPress: () => void }) {
           <Text style={styles.driverName}>{driver?.full_name || 'Conducteur'}</Text>
         </View>
         <View style={styles.priceBadge}>
-          <Text style={styles.price}>{(item.price_per_seat ?? 0).toLocaleString()}</Text>
+          <Text style={styles.price}>{formatNumber(item.price_per_seat)}</Text>
           <Text style={styles.currency}>FCFA</Text>
         </View>
       </View>

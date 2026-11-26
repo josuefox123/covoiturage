@@ -1,3 +1,4 @@
+import { formatPrice } from '../../../utils/money';
 import { Ionicons } from '@expo/vector-icons';
 import { Mission, DonneesMission, ActionMission } from '../types/types-mission';
 import { theme } from '../../../styles/theme';
@@ -138,7 +139,7 @@ export class ResolveurPassager {
       return this.creerMission({
         state: 'PAYMENT',
         title: 'Paiement requis',
-        description: `Réservation acceptée. Veuillez régler ${data.amount} FCFA pour confirmer.`,
+        description: `Réservation acceptée. Veuillez régler ${formatPrice(data.amount)} pour confirmer.`,
         iconName: 'card-outline',
         iconColor: '#0EA5E9',
         badgeText: 'Paiement requis',
@@ -159,7 +160,7 @@ export class ResolveurPassager {
       return this.creerMission({
         state: 'NEGOTIATION',
         title: 'Offre du conducteur',
-        description: `Le conducteur propose ${data.counterPrice || data.amount} FCFA (vous proposiez ${data.proposedPrice || 0} FCFA).`,
+        description: `Le conducteur propose ${formatPrice(data.counterPrice || data.amount)} par place (vous proposiez ${formatPrice(data.proposedPrice)}). Total à payer, frais Zemy inclus : ${formatPrice(data.amount)}.`,
         iconName: 'chatbubbles-outline',
         iconColor: '#D97706',
         badgeText: 'Offre reçue',

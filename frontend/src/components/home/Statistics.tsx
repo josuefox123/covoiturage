@@ -46,7 +46,7 @@ function StatCard({ item, delay }: { item: StatItem; delay: number }) {
   return (
     <Animated.View style={[styles.statCard, { opacity: fade, transform: [{ translateY: slideUp }] }]}>
       <View style={styles.iconWrapper}>
-        <Ionicons name={item.icon} size={24} color="#0066FF" />
+        <Ionicons name={item.icon} size={24} color="#2563EB" />
       </View>
       <Text style={styles.value}>{item.value}</Text>
       <Text style={styles.label}>{item.label}</Text>
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#0066FF',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 6,
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   value: {
     fontSize: 22,
     fontWeight: '900',
-    color: '#0066FF',
+    color: '#2563EB',
     letterSpacing: -0.5,
     marginBottom: 3,
   },

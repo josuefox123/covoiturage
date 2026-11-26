@@ -1,17 +1,23 @@
 /**
  * ==============================================================
- * Fichier :
- * CustomAlert.tsx
+ * Fichier : CustomAlert.tsx
  *
  * Description :
- * Composant ou logique de l'application Zemy.
+ * Fenêtre d'alerte de l'application : CustomAlert.alert(titre, message, boutons),
+ * même usage que Alert.alert de React Native.
  *
- * Projet :
- * Zemy
+ * Garanties :
+ * - file d'attente : deux alertes rapprochées s'affichent l'une après l'autre ;
+ * - un bouton ne déclenche son action qu'une seule fois (double appui ignoré) ;
+ * - toucher en dehors ou « retour » Android = bouton « cancel » s'il existe,
+ *   ou l'unique bouton (évite de rester bloqué après « Succès → OK ») ;
+ *   avec plusieurs choix sans « cancel », la fenêtre reste ouverte.
+ *
+ * Projet : Zemy
  * ==============================================================
  */
-import React, { useState, useEffect } from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Modal, View, Text, Pressable, StyleSheet, Animated } from 'react-native';
 import { theme } from '../styles/theme';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -28,134 +34,157 @@ type AlertOptions = {
 };
 
 let alertListener: ((options: AlertOptions) => void) | null = null;
+const pendingBeforeMount: AlertOptions[] = [];
 
 export const showCustomAlert = (title: string, message?: string, buttons?: AlertButton[]) => {
+  const options = { title, message, buttons };
   if (alertListener) {
-    alertListener({ title, message, buttons });
+    alertListener(options);
   } else {
-    console.warn("CustomAlert not mounted. Fallback:", title, message);
+    // Fenêtre pas encore montée (démarrage) : affichée dès qu'elle le sera.
+    pendingBeforeMount.push(options);
   }
 };
 
 export const CustomAlert = {
-  alert: showCustomAlert
+  alert: showCustomAlert,
 };
 
+const COULEURS = {
+  encre: '#13203B',
+  voile: 'rgba(19, 32, 59, 0.55)',
+};
+
+function apparence(title: string): { icon: keyof typeof Ionicons.glyphMap; color: string; fond: string } {
+  const t = title.toLowerCase();
+  if (t.includes('erreur') || t.includes('refus') || t.includes('échec') || t.includes('impossible')) {
+    return { icon: 'alert-circle', color: theme.colors.error, fond: theme.colors.errorLight };
+  }
+  if (t.includes('succès') || t.includes('confirmé') || title.includes('🎉') || title.includes('✅')) {
+    return { icon: 'checkmark-circle', color: theme.colors.success, fond: theme.colors.successLight };
+  }
+  if (t.includes('attention') || t.includes('expir') || t.includes('annul')) {
+    return { icon: 'warning', color: theme.colors.warningDark, fond: theme.colors.warningLight };
+  }
+  return { icon: 'information-circle', color: theme.colors.primary, fond: theme.colors.primaryLight };
+}
+
 export const CustomAlertProvider = () => {
-  const [visible, setVisible] = useState(false);
-  const [options, setOptions] = useState<AlertOptions | null>(null);
-  const scaleValue = React.useRef(new Animated.Value(0)).current;
-  const opacityValue = React.useRef(new Animated.Value(0)).current;
+  const [current, setCurrent] = useState<AlertOptions | null>(null);
+  const currentRef = useRef<AlertOptions | null>(null);
+  const queue = useRef<AlertOptions[]>([]);
+  const handled = useRef(false);
+  const scaleValue = useRef(new Animated.Value(0.92)).current;
+  const opacityValue = useRef(new Animated.Value(0)).current;
+
+  const showNext = () => {
+    const next = queue.current.shift() || null;
+    handled.current = false;
+    currentRef.current = next;
+    setCurrent(next);
+    if (next) {
+      scaleValue.setValue(0.92);
+      opacityValue.setValue(0);
+      Animated.parallel([
+        Animated.spring(scaleValue, { toValue: 1, useNativeDriver: true, tension: 70, friction: 8 }),
+        Animated.timing(opacityValue, { toValue: 1, duration: 160, useNativeDriver: true }),
+      ]).start();
+    }
+  };
 
   useEffect(() => {
     alertListener = (opts) => {
-      setOptions(opts);
-      setVisible(true);
-      Animated.parallel([
-        Animated.spring(scaleValue, {
-          toValue: 1,
-          useNativeDriver: true,
-          tension: 40,
-          friction: 5,
-        }),
-        Animated.timing(opacityValue, {
-          toValue: 1,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
+      queue.current.push(opts);
+      // Rien d'affiché : on montre tout de suite ; sinon l'alerte attend son tour.
+      if (!currentRef.current) showNext();
     };
+    if (pendingBeforeMount.length) {
+      queue.current.push(...pendingBeforeMount.splice(0));
+      showNext();
+    }
     return () => {
       alertListener = null;
     };
+    // showNext ne dépend que de refs stables
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const close = () => {
+  const close = (action?: () => void) => {
+    if (handled.current) return;
+    handled.current = true;
     Animated.parallel([
-      Animated.timing(scaleValue, {
-        toValue: 0.9,
-        duration: 150,
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacityValue, {
-        toValue: 0,
-        duration: 150,
-        useNativeDriver: true,
-      }),
+      Animated.timing(scaleValue, { toValue: 0.95, duration: 120, useNativeDriver: true }),
+      Animated.timing(opacityValue, { toValue: 0, duration: 120, useNativeDriver: true }),
     ]).start(() => {
-      setVisible(false);
-      setOptions(null);
+      currentRef.current = null;
+      setCurrent(null);
+      if (action) {
+        try {
+          action();
+        } catch (e) {
+          console.warn('[CustomAlert] Erreur dans le bouton :', e);
+        }
+      }
+      // L'action a pu ouvrir une nouvelle alerte (déjà affichée) : sinon, la suivante en attente.
+      if (!currentRef.current) showNext();
     });
   };
 
-  if (!visible || !options) return null;
+  if (!current) return null;
 
-  const buttons = options.buttons && options.buttons.length > 0 
-    ? options.buttons 
-    : [{ text: 'OK' }];
-
-  let iconName = 'information-circle';
-  let iconColor = theme.colors.primary;
-  
-  if (options.title.toLowerCase().includes('erreur') || options.title.toLowerCase().includes('refus')) {
-    iconName = 'alert-circle';
-    iconColor = theme.colors.error;
-  } else if (options.title.toLowerCase().includes('succès') || options.title.includes('🎉') || options.title.includes('✅')) {
-    iconName = 'checkmark-circle';
-    iconColor = theme.colors.success;
-  } else if (options.title.toLowerCase().includes('attention')) {
-    iconName = 'warning';
-    iconColor = theme.colors.warning;
-  }
+  const buttons: AlertButton[] = current.buttons && current.buttons.length > 0 ? current.buttons : [{ text: 'OK' }];
+  const cancelButton = buttons.find((b) => b.style === 'cancel');
+  const dismiss = () => {
+    if (cancelButton) close(cancelButton.onPress);
+    else if (buttons.length === 1) close(buttons[0].onPress);
+    // Plusieurs choix sans « cancel » : l'utilisateur doit choisir.
+  };
+  const { icon, color, fond } = apparence(current.title);
+  const vertical = buttons.length > 2;
 
   return (
-    <Modal transparent visible={visible} animationType="none" onRequestClose={close}>
-      <TouchableOpacity 
-        style={styles.overlay} 
-        activeOpacity={1} 
-        onPress={close}
-      >
-        <Animated.View 
+    <Modal transparent visible animationType="none" onRequestClose={dismiss} statusBarTranslucent>
+      <Pressable style={styles.overlay} onPress={dismiss} accessibilityRole="none">
+        <Animated.View
           style={[styles.alertBox, { opacity: opacityValue, transform: [{ scale: scaleValue }] }]}
           onStartShouldSetResponder={() => true}
+          accessibilityRole="alert"
         >
-          <View style={styles.iconContainer}>
-            <Ionicons name={iconName as any} size={48} color={iconColor} />
+          <View style={[styles.iconContainer, { backgroundColor: fond }]}>
+            <Ionicons name={icon} size={30} color={color} />
           </View>
-          <Text style={styles.title}>{options.title}</Text>
-          {options.message && <Text style={styles.message}>{options.message}</Text>}
-          
-          <View style={[styles.buttonContainer, buttons.length > 2 && styles.buttonContainerVertical]}>
+          <Text style={styles.title}>{current.title}</Text>
+          {current.message ? <Text style={styles.message}>{current.message}</Text> : null}
+
+          <View style={[styles.buttonContainer, vertical && styles.buttonContainerVertical]}>
             {buttons.map((btn, index) => {
               const isCancel = btn.style === 'cancel';
               const isDestructive = btn.style === 'destructive';
               return (
-                <TouchableOpacity
-                  key={index}
-                  style={[
+                <Pressable
+                  key={`${btn.text}-${index}`}
+                  accessibilityRole="button"
+                  onPress={() => close(btn.onPress)}
+                  style={({ pressed }) => [
                     styles.button,
                     isCancel && styles.buttonCancel,
                     isDestructive && styles.buttonDestructive,
-                    buttons.length > 2 && styles.buttonVertical
+                    vertical && styles.buttonVertical,
+                    pressed && styles.buttonPressed,
                   ]}
-                  onPress={() => {
-                    close();
-                    if (btn.onPress) btn.onPress();
-                  }}
                 >
-                  <Text style={[
-                    styles.buttonText,
-                    isCancel && styles.buttonTextCancel,
-                    isDestructive && styles.buttonTextDestructive
-                  ]}>
+                  <Text
+                    style={[styles.buttonText, isCancel && styles.buttonTextCancel]}
+                    numberOfLines={2}
+                  >
                     {btn.text}
                   </Text>
-                </TouchableOpacity>
+                </Pressable>
               );
             })}
           </View>
         </Animated.View>
-      </TouchableOpacity>
+      </Pressable>
     </Modal>
   );
 };
@@ -163,31 +192,36 @@ export const CustomAlertProvider = () => {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: COULEURS.voile,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
   },
   alertBox: {
     width: '100%',
-    maxWidth: 340,
+    maxWidth: 360,
     backgroundColor: theme.colors.white,
-    borderRadius: 24,
+    borderRadius: 20,
     padding: 24,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
+    shadowColor: COULEURS.encre,
+    shadowOffset: { width: 0, height: 16 },
     shadowOpacity: 0.25,
-    shadowRadius: 20,
-    elevation: 10,
+    shadowRadius: 24,
+    elevation: 12,
   },
   iconContainer: {
-    marginBottom: 16,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
   },
   title: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
-    color: theme.colors.text,
+    color: COULEURS.encre,
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -195,45 +229,49 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: theme.colors.textLight,
     textAlign: 'center',
-    marginBottom: 24,
+    marginBottom: 22,
     lineHeight: 22,
   },
   buttonContainer: {
     flexDirection: 'row',
     width: '100%',
-    gap: 12,
+    gap: 10,
   },
   buttonContainerVertical: {
     flexDirection: 'column',
   },
   button: {
     flex: 1,
+    minHeight: 48,
     backgroundColor: theme.colors.primary,
-    paddingVertical: 14,
-    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   buttonVertical: {
+    flex: 0,
     width: '100%',
   },
   buttonCancel: {
-    backgroundColor: theme.colors.background,
-    borderWidth: 1,
+    backgroundColor: theme.colors.white,
+    borderWidth: 1.5,
     borderColor: theme.colors.border,
   },
   buttonDestructive: {
     backgroundColor: theme.colors.error,
   },
+  buttonPressed: {
+    opacity: 0.85,
+  },
   buttonText: {
     color: theme.colors.white,
     fontSize: 16,
     fontWeight: '700',
+    textAlign: 'center',
   },
   buttonTextCancel: {
-    color: theme.colors.text,
-  },
-  buttonTextDestructive: {
-    color: theme.colors.white,
+    color: COULEURS.encre,
   },
 });

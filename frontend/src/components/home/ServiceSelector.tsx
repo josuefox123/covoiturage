@@ -10,7 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { CustomAlert } from '../../utils/CustomAlert';
 
-const PRIMARY = '#0066FF';
+const PRIMARY = '#2563EB';
 
 export type VehicleType = 'covoiturage' | 'bus' | 'colis';
 

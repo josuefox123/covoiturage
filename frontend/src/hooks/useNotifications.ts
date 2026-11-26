@@ -122,7 +122,7 @@ export function useNotifications() {
           name: 'Alertes Zemy',
           importance: Notifications.AndroidImportance.MAX,
           vibrationPattern: [0, 500, 250, 500, 250, 500],
-          lightColor: '#0066FF',
+          lightColor: '#2563EB',
           sound: 'default',
           enableVibrate: true,
           enableLights: true,
@@ -300,9 +300,10 @@ export function useNotifications() {
               } else if (data?.screen === 'trips' && data?.booking_id) {
                 router.push(`/(tabs)/trips`);
               } else if (data?.screen === 'rides' && data?.ride_id) {
-                router.push(`/(tabs)/rides`);
+                // Il n'existe pas d'onglet « rides » : on ouvre la gestion du trajet concerné.
+                router.push(`/ride-management/${data.ride_id}`);
               } else if (data?.screen === 'rides') {
-                router.push(`/(tabs)/rides`);
+                router.push(`/(tabs)/trips`);
               } else if (data?.screen === 'trips') {
                 router.push(`/(tabs)/trips`);
               } else if (data?.ride_id) {

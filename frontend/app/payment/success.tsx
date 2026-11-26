@@ -1,3 +1,4 @@
+import { formatPrice } from '../../src/utils/money';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, Image } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -302,7 +303,7 @@ export default function PaymentSuccessScreen() {
                     </View>
                     <View style={styles.detailsCol}>
                         <Text style={styles.detailsLabel}>{isPaid ? 'Montant total payé' : 'Montant à payer'}</Text>
-                        <Text style={styles.detailsValAmount}>{finalAmount.toLocaleString('fr-FR')} FCFA</Text>
+                        <Text style={styles.detailsValAmount}>{formatPrice(finalAmount)}</Text>
                     </View>
                 </View>
 

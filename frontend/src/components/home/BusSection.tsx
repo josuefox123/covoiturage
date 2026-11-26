@@ -1,3 +1,4 @@
+import { formatNumber } from '../../utils/money';
 import React, { useState } from 'react';
 import {
   View,
@@ -11,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CustomAlert } from '../../utils/CustomAlert';
 
 const C = {
-  primary: '#0066FF',
+  primary: '#2563EB',
   primaryLight: '#EEF3FF',
   primaryDark: '#0047BB',
   success: '#10B981',
@@ -249,7 +250,7 @@ export function BusSection() {
             {/* Prix & Boutons d'Action */}
             <View style={styles.priceActionRow}>
               <View>
-                <Text style={styles.priceVal}>{trip.price.toLocaleString()}</Text>
+                <Text style={styles.priceVal}>{formatNumber(trip.price)}</Text>
                 <Text style={styles.priceCur}>FCFA / billet</Text>
               </View>
 

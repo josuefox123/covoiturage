@@ -1,3 +1,4 @@
+import { formatPrice } from '../../../utils/money';
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ride } from '../../../../src/types';
@@ -13,7 +14,7 @@ export function StatsGrid({ ride, totalRevenue, seatsBooked }: StatsGridProps) {
     <View style={styles.statsGrid}>
       <View style={styles.statBox}>
         <Text style={styles.statLabel}>Prix unitaire</Text>
-        <Text style={styles.statValue}>{ride.driver_payout || 0} FCFA</Text>
+        <Text style={styles.statValue}>{formatPrice(ride.driver_payout)}</Text>
       </View>
       <View style={styles.statBox}>
         <Text style={styles.statLabel}>Distance</Text>
@@ -21,7 +22,7 @@ export function StatsGrid({ ride, totalRevenue, seatsBooked }: StatsGridProps) {
       </View>
       <View style={styles.statBox}>
         <Text style={styles.statLabel}>Revenu estimé</Text>
-        <Text style={[styles.statValue, { color: '#16A34A' }]}>{totalRevenue} FCFA</Text>
+        <Text style={[styles.statValue, { color: '#16A34A' }]}>{formatPrice(totalRevenue)}</Text>
       </View>
       <View style={styles.statBox}>
         <Text style={styles.statLabel}>Réservations</Text>

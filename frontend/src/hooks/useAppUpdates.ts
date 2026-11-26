@@ -3,10 +3,15 @@
  * Fichier : useAppUpdates.ts
  *
  * Description :
- * Hook de vérification et d'application des mises à jour Over-The-Air (EAS Update).
- * - Vérifie les mises à jour au démarrage et au retour au premier plan.
- * - Gère l'état pour afficher la modale personnalisée et la page de chargement (0-100%).
- * - Applique la mise à jour proprement sans coupure brutale.
+ * Mises à jour de l'application sans passer par le Play Store (EAS Update / OTA),
+ * avec le Play Store en priorité quand une nouvelle version native existe.
+ *
+ * Parcours :
+ * 1. Au démarrage puis au retour dans l'app (au plus toutes les 30 min), on vérifie
+ *    s'il existe une mise à jour OTA et on la TÉLÉCHARGE EN ARRIÈRE-PLAN, sans bloquer.
+ * 2. Quand elle est prête, on propose de redémarrer. « Plus tard » : elle s'installe
+ *    toute seule au prochain lancement de l'application.
+ * 3. Le Play Store (nouvelle version native) est vérifié au plus toutes les 12 h.
  *
  * Projet : Zemy
  * ==============================================================
@@ -15,13 +20,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as Updates from 'expo-updates';
-import SpInAppUpdates, {
-  IAUUpdateKind,
-  IAUInstallStatus,
-} from 'sp-react-native-in-app-updates';
+// Google Play sur Android, sans effet ailleurs (fichiers .android.ts / .ts choisis par Metro)
+import { createStoreUpdater, StoreUpdater } from './storeUpdates';
+
+const OTA_CHECK_INTERVAL_MS = 30 * 60 * 1000;
+const STORE_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
 
 export interface AppUpdateState {
+  /** Une mise à jour est téléchargée et prête à être installée. */
   isAvailable: boolean;
+  /** Installation en cours (redémarrage de l'application). */
   isDownloading: boolean;
   progress: number;
   statusText: string;
@@ -31,152 +39,112 @@ export interface AppUpdateState {
   retryUpdate: () => Promise<void>;
 }
 
+// useUpdates() n'a pas de sens sur le web : état neutre constant (choix fixé au chargement).
+const useUpdatesState: () => Pick<Updates.UseUpdatesReturnType, 'isUpdatePending' | 'downloadedUpdate'> =
+  Platform.OS === 'web'
+    ? () => ({ isUpdatePending: false, downloadedUpdate: undefined })
+    : Updates.useUpdates;
+
 export function useAppUpdates(): AppUpdateState {
-  const [isAvailable, setIsAvailable] = useState(false);
-  const [isDownloading, setIsDownloading] = useState(false);
+  const { isUpdatePending, downloadedUpdate } = useUpdatesState();
+
+  const [isInstalling, setIsInstalling] = useState(false);
   const [progress, setProgress] = useState(0);
   const [statusText, setStatusText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [dismissedId, setDismissedId] = useState<string | null>(null);
 
-  const isChecking = useRef(false);
-  const progressInterval = useRef<any>(null);
+  const lastOtaCheck = useRef(0);
+  const lastStoreCheck = useRef(0);
+  const busy = useRef(false);
+  const storeRef = useRef<StoreUpdater | null>(null);
 
-  // Vérification de la disponibilité d'une mise à jour (Native Play Store d'abord, puis OTA EAS Update)
-  const checkUpdate = useCallback(async () => {
-    if (isChecking.current || isDownloading) return;
-    isChecking.current = true;
-
+  /** Play Store : nouvelle version native (téléchargement flexible, sans bloquer l'app). */
+  const checkStore = useCallback(async () => {
+    if (Platform.OS !== 'android' || __DEV__) return false;
+    if (Date.now() - lastStoreCheck.current < STORE_CHECK_INTERVAL_MS) return false;
+    lastStoreCheck.current = Date.now();
     try {
-      // 1. PRIORITÉ 1 : Vérification d'une mise à jour native de l'APK (Google Play In-App Updates)
-      if (Platform.OS === 'android' && !__DEV__) {
-        try {
-          const inAppUpdates = new SpInAppUpdates(false);
-          const checkResult = await inAppUpdates.checkNeedsUpdate();
-
-          if (checkResult?.shouldUpdate) {
-            console.log('[PlayStore] Nouvelle version native disponible sur Google Play');
-            inAppUpdates.addStatusUpdateListener((status) => {
-              if (status?.status === IAUInstallStatus.DOWNLOADED) {
-                console.log('[PlayStore] Téléchargement APK terminé, installation...');
-                inAppUpdates.installUpdate();
-              }
-            });
-
-            await inAppUpdates.startUpdate({
-              updateType: IAUUpdateKind.FLEXIBLE,
-            });
-            // Si une mise à jour Play Store est déclenchée, on s'arrête ici
-            return;
-          }
-        } catch (nativeErr) {
-          // Normal si l'APK n'a pas été installé depuis le Play Store ou en mode sideload
-          console.log('[PlayStore] In-App Update non disponible ou ignoré:', nativeErr);
-        }
-      }
-
-      // 2. PRIORITÉ 2 : Vérification des mises à jour Over-The-Air (EAS Update)
-      if (!__DEV__ && Updates.isEnabled) {
-        const update = await Updates.checkForUpdateAsync();
-        if (update.isAvailable) {
-          setIsAvailable(true);
-        }
-      }
-    } catch (err) {
-      console.log('[Updates] Erreur lors de la vérification globale:', err);
-    } finally {
-      isChecking.current = false;
+      if (!storeRef.current) storeRef.current = createStoreUpdater();
+      return await storeRef.current.check();
+    } catch {
+      // Application installée hors Play Store (APK interne) : on passe à l'OTA.
+      return false;
     }
-  }, [isDownloading]);
+  }, []);
+
+  /** OTA : vérifie puis télécharge en arrière-plan ; useUpdates() signale quand c'est prêt. */
+  const checkOta = useCallback(async (force = false) => {
+    if (__DEV__ || !Updates.isEnabled) return;
+    if (!force && Date.now() - lastOtaCheck.current < OTA_CHECK_INTERVAL_MS) return;
+    lastOtaCheck.current = Date.now();
+    const result = await Updates.checkForUpdateAsync();
+    if (result.isAvailable) await Updates.fetchUpdateAsync();
+  }, []);
+
+  const runChecks = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const storeUpdating = await checkStore();
+      if (!storeUpdating) await checkOta();
+    } catch (err) {
+      // Réseau absent ou serveur indisponible : nouvel essai au prochain retour dans l'app.
+      console.log('[Updates] Vérification impossible :', err);
+    } finally {
+      busy.current = false;
+    }
+  }, [checkStore, checkOta]);
 
   useEffect(() => {
-    checkUpdate();
-
-    const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') {
-        checkUpdate();
-      }
+    runChecks();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') runChecks();
     });
-
     return () => {
       subscription.remove();
-      if (progressInterval.current) {
-        clearInterval(progressInterval.current);
-      }
+      storeRef.current?.dispose();
     };
-  }, [checkUpdate]);
+  }, [runChecks]);
 
-  // Lancement du téléchargement avec barre de progression de 0 à 100%
+  /** Installe la mise à jour téléchargée : redémarrage de l'application. */
   const startUpdate = useCallback(async () => {
-    setIsDownloading(true);
     setError(null);
-    setProgress(5);
-    setStatusText('Connexion aux serveurs Zemy...');
-
-    let currentProgress = 5;
-
-    // Simulation d'une montée progressive fluide pendant le téléchargement réseau
-    if (progressInterval.current) clearInterval(progressInterval.current);
-    progressInterval.current = setInterval(() => {
-      if (currentProgress < 85) {
-        currentProgress += Math.floor(Math.random() * 5) + 3;
-        if (currentProgress > 85) currentProgress = 85;
-        setProgress(currentProgress);
-
-        if (currentProgress < 30) {
-          setStatusText('Connexion aux serveurs Zemy...');
-        } else if (currentProgress < 65) {
-          setStatusText('Téléchargement des nouveaux modules...');
-        } else {
-          setStatusText('Vérification et application des fichiers...');
-        }
-      }
-    }, 180);
-
+    setIsInstalling(true);
+    setProgress(100);
+    setStatusText('Installation de la mise à jour…');
     try {
-      // Téléchargement réel du bundle EAS Update
-      await Updates.fetchUpdateAsync();
-
-      // Arrêt de l'intervalle et accélération vers 100%
-      if (progressInterval.current) clearInterval(progressInterval.current);
-
-      setProgress(95);
-      setStatusText('Finalisation des composants...');
-
-      await new Promise((res) => setTimeout(res, 250));
-
-      setProgress(100);
-      setStatusText('Mise à jour terminée ! Redémarrage...');
-
-      // Pause visuelle de 600ms pour que l'utilisateur voie la barre à 100%
-      await new Promise((res) => setTimeout(res, 600));
-
-      // Redémarrage propre de l'application
+      // Courte pause pour que l'écran d'installation soit visible avant le redémarrage.
+      await new Promise((resolve) => setTimeout(resolve, 500));
       await Updates.reloadAsync();
     } catch (err: any) {
-      if (progressInterval.current) clearInterval(progressInterval.current);
-      console.warn('[Updates] Erreur de téléchargement:', err);
-      setError(
-        err?.message ||
-          'Une erreur est survenue lors du téléchargement. Veuillez vérifier votre connexion.'
-      );
+      setError("Le redémarrage n'a pas abouti. La mise à jour s'installera au prochain lancement de Zemy.");
+      console.warn('[Updates] Redémarrage impossible :', err);
     }
   }, []);
 
+  /** « Plus tard » : ne plus proposer cette mise à jour ; elle s'installera au prochain lancement. */
   const dismissUpdate = useCallback(() => {
-    setIsAvailable(false);
-    setIsDownloading(false);
+    setDismissedId(downloadedUpdate?.updateId ?? 'pending');
+    setIsInstalling(false);
     setProgress(0);
     setError(null);
-    if (progressInterval.current) clearInterval(progressInterval.current);
-  }, []);
+  }, [downloadedUpdate?.updateId]);
 
   const retryUpdate = useCallback(async () => {
+    try {
+      await checkOta(true);
+    } catch {
+      // l'erreur sera reproposée au prochain essai
+    }
     await startUpdate();
-  }, [startUpdate]);
+  }, [checkOta, startUpdate]);
+
+  const currentId = downloadedUpdate?.updateId ?? 'pending';
 
   return {
-    isAvailable,
-    isDownloading,
+    isAvailable: isUpdatePending && dismissedId !== currentId,
+    isDownloading: isInstalling,
     progress,
     statusText,
     error,

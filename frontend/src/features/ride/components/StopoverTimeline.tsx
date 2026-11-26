@@ -1,3 +1,4 @@
+import { formatPrice } from '../../../utils/money';
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -41,7 +42,7 @@ export function StopoverTimeline({ ride }: StopoverTimelineProps) {
                   <View style={styles.legPriceBadge}>
                     <Ionicons name="card-outline" size={12} color="#0284C7" />
                     <Text style={styles.legPriceBadgeText}>
-                      {legPrice > 0 ? `${legPrice.toLocaleString()} FCFA` : 'Prix libre'}
+                      {legPrice > 0 ? formatPrice(legPrice) : 'Prix libre'}
                     </Text>
                   </View>
                   <Text style={styles.distanceText}>Arrêt de {stopDuration} min</Text>
@@ -69,7 +70,7 @@ export function StopoverTimeline({ ride }: StopoverTimelineProps) {
               <View style={styles.legPriceBadge}>
                 <Ionicons name="card-outline" size={12} color="#0284C7" />
                 <Text style={styles.legPriceBadgeText}>
-                  {lastLegPrice > 0 ? `${lastLegPrice.toLocaleString()} FCFA` : 'Prix libre'}
+                  {lastLegPrice > 0 ? formatPrice(lastLegPrice) : 'Prix libre'}
                 </Text>
               </View>
             );

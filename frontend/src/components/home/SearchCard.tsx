@@ -19,7 +19,7 @@ import { VehicleType } from './ServiceSelector';
 
 import { CustomAlert } from '../../utils/CustomAlert';
 
-const PRIMARY = '#0066FF';
+const PRIMARY = '#2563EB';
 
 export interface SearchParams {
   departure: string;
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
   inputNote: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#0066FF',
+    color: '#2563EB',
     marginTop: 2,
   },
   swapRow: {

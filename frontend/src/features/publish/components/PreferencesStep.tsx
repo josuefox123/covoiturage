@@ -1,3 +1,4 @@
+import { formatNumber } from '../../../utils/money';
 import React from 'react';
 import {
   View,
@@ -261,7 +262,7 @@ export function PreferencesStep({
         {priceNum > 0 && (
           <View style={styles.tripSummaryPriceBox}>
             <Text style={styles.tripSummaryPrice}>
-              {priceNum.toLocaleString()}
+              {formatNumber(priceNum)}
             </Text>
 
             <Text style={styles.tripSummaryCurrency}>

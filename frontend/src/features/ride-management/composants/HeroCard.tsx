@@ -1,3 +1,4 @@
+import { formatPrice } from '../../../utils/money';
 import React from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -91,7 +92,7 @@ export function HeroCard({ ride }: HeroCardProps) {
           <View style={styles.heroMetaDivider} />
           <View style={styles.heroMetaItem}>
             <Ionicons name="wallet-outline" size={15} color="rgba(255,255,255,0.8)" />
-            <Text style={styles.heroMetaTxt}>{(ride.driver_payout || 0).toLocaleString()} F</Text>
+            <Text style={styles.heroMetaTxt}>{formatPrice(ride.driver_payout, 'F')}</Text>
           </View>
         </View>
       </LinearGradient>

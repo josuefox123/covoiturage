@@ -27,13 +27,14 @@ if (typeof console !== 'undefined') {
     origWarn(...args);
   };
 }
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import AnimatedSplash from '../src/components/AnimatedSplash';
 import { AuthProvider } from '../src/context/AuthContext';
 import { BadgeProvider } from '../src/context/BadgeContext';
+import { RappelsProvider } from '../src/features/rappels/RappelsContext';
 import { theme } from '../src/styles/theme';
 import LiveRideModal from '../src/components/LiveRideModal';
 import BookingRequestModal from '../src/components/BookingRequestModal';
@@ -47,9 +48,12 @@ import UpdateModal from '../src/components/UpdateModal';
  */
 function UpdatesInitializer() {
   const updateState = useAppUpdates();
+  const pathname = usePathname();
+  // Jamais d'invitation à redémarrer pendant un paiement : elle attendra l'écran suivant.
+  const duringPayment = /^\/payment/.test(pathname || '');
   return (
     <UpdateModal
-      isAvailable={updateState.isAvailable}
+      isAvailable={updateState.isAvailable && !duringPayment}
       isDownloading={updateState.isDownloading}
       progress={updateState.progress}
       statusText={updateState.statusText}
@@ -87,6 +91,7 @@ export default function RootLayout() {
         <SafeAreaProvider>
           <AuthProvider>
             <BadgeProvider>
+            <RappelsProvider>
         <StatusBar style="dark" />
 
         {/* Initialisation silencieuse des notifications push */}
@@ -116,6 +121,7 @@ export default function RootLayout() {
         <CustomAlertProvider />
         {/* Vérification et alerte de mise à jour instantanée EAS Update (au premier plan) */}
         <UpdatesInitializer />
+            </RappelsProvider>
             </BadgeProvider>
           </AuthProvider>
         </SafeAreaProvider>

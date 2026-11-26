@@ -1,3 +1,4 @@
+import { formatPrice } from '../../../utils/money';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -161,7 +162,7 @@ export const NotificationModal = ({ notification, onClose }: Props) => {
             <View style={styles.detailRow}>
               <Text style={styles.detailLabel}>Montant</Text>
               <Text style={[styles.detailValue, { color: theme.colors.success }]}>
-                {amount} FCFA
+                {formatPrice(amount)}
               </Text>
             </View>
           ) : null}

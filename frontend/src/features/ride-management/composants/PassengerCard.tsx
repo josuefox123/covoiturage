@@ -1,3 +1,4 @@
+import { formatPrice } from '../../../utils/money';
 import React from 'react';
 import { View, Text, StyleSheet, Animated, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -79,7 +80,7 @@ export function PassengerCard({
             </View>
           )}
           <Text style={{ fontSize: 12, color: C.primary, fontWeight: '700' }}>
-            {((booking.driver_payout || 0)).toLocaleString()} FCFA
+            {formatPrice(booking.pricing_breakdown?.driver_amount)}
           </Text>
         </View>
       </View>

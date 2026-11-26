@@ -43,7 +43,9 @@ export interface Booking {
   custom_price?: number;
   departure_waypoint_order?: number | null;
   arrival_waypoint_order?: number | null;
+  /** Détail renvoyé par l'API : driver_price, commission, total_to_pay, driver_amount, zemy_amount, seats. */
   pricing_breakdown?: any;
+  /** @deprecated N'existe pas sur une réservation : utiliser pricing_breakdown.driver_amount. */
   driver_payout?: number;
   pickup_surcharge?: number;
   dropoff_surcharge?: number;

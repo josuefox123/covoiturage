@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { getMediaUrl } from '../../utils/media';
 
-const PRIMARY = '#0066FF';
+const PRIMARY = '#2563EB';
 
 interface HeaderProps {
   userName: string;
@@ -63,7 +63,7 @@ export default function Header({
       ]}
     >
       <LinearGradient
-        colors={['#0066FF', '#0047B3']}
+        colors={['#2563EB', '#0047B3']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 4,
     borderWidth: 1.5,
-    borderColor: '#0066FF',
+    borderColor: '#2563EB',
   },
   notifBadgeText: {
     fontSize: 9,

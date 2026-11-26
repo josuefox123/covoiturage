@@ -94,7 +94,7 @@ export default function FloatingSuggestionsPanel({
           <View style={styles.dropdownSection}>
             <View style={styles.dropdownSectionHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Ionicons name="time-outline" size={15} color="#0066FF" style={{ marginRight: 5 }} />
+                <Ionicons name="time-outline" size={15} color="#2563EB" style={{ marginRight: 5 }} />
                 <Text style={styles.dropdownSectionTitle}>Départs récents</Text>
               </View>
               <TouchableOpacity onPress={clearRecentLocations} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -109,7 +109,7 @@ export default function FloatingSuggestionsPanel({
                 activeOpacity={0.7}
               >
                 <View style={styles.recentIconBadge}>
-                  <Ionicons name="time" size={15} color="#0066FF" />
+                  <Ionicons name="time" size={15} color="#2563EB" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.suggestionTitle} numberOfLines={1}>{item.name}</Text>
@@ -140,7 +140,7 @@ export default function FloatingSuggestionsPanel({
                 activeOpacity={0.7}
               >
                 <View style={styles.popularIconBadge}>
-                  <Ionicons name="location-sharp" size={15} color="#0066FF" />
+                  <Ionicons name="location-sharp" size={15} color="#2563EB" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.suggestionTitle} numberOfLines={1}>{item.name}</Text>
@@ -159,7 +159,7 @@ export default function FloatingSuggestionsPanel({
           <View>
             {isSearching && searchResults.length === 0 && (
               <View style={styles.searchingRow}>
-                <ActivityIndicator size="small" color="#0066FF" />
+                <ActivityIndicator size="small" color="#2563EB" />
                 <Text style={styles.searchingText}>Recherche en cours...</Text>
               </View>
             )}
@@ -187,7 +187,7 @@ export default function FloatingSuggestionsPanel({
                   activeOpacity={0.7}
                 >
                   <View style={[styles.searchIconBadge, index === 0 && styles.searchIconBadgeTop]}>
-                    <Ionicons name={index === 0 ? 'location' : 'navigate-outline'} size={15} color={index === 0 ? '#0066FF' : '#6B7280'} />
+                    <Ionicons name={index === 0 ? 'location' : 'navigate-outline'} size={15} color={index === 0 ? '#2563EB' : '#6B7280'} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.suggestionTitle, index === 0 && styles.suggestionTitleTop]} numberOfLines={1}>{itemTitle}</Text>
@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#0066FF',
+    backgroundColor: '#2563EB',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   currentGpsTag: {
-    backgroundColor: '#0066FF',
+    backgroundColor: '#2563EB',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 10,

@@ -161,7 +161,7 @@ export default function PublishScreen() {
         map: map,
         suppressMarkers: true,
         polylineOptions: {
-          strokeColor: '#0066FF',
+          strokeColor: '#2563EB',
           strokeOpacity: 0.9,
           strokeWeight: 4
         }
@@ -204,7 +204,7 @@ export default function PublishScreen() {
               { lat: ${form.departureCords.lat}, lng: ${form.departureCords.lon} },
               { lat: ${form.arrivalCords.lat}, lng: ${form.arrivalCords.lon} }
             ],
-            strokeColor: '#0066FF',
+            strokeColor: '#2563EB',
             strokeOpacity: 0.8,
             strokeWeight: 3,
             map: map
@@ -222,7 +222,7 @@ export default function PublishScreen() {
         icon: {
           path: google.maps.SymbolPath.CIRCLE,
           scale: 7,
-          fillColor: '#0066FF',
+          fillColor: '#2563EB',
           fillOpacity: 1,
           strokeColor: 'white',
           strokeWeight: 3

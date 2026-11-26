@@ -1,3 +1,4 @@
+import { formatNumber } from '../../../utils/money';
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -49,7 +50,7 @@ export function PiedDePageTrajet({
       <View style={{ minWidth: 90, paddingRight: 4 }}>
         <Text numberOfLines={1} adjustsFontSizeToFit>
           <Text style={{ fontSize: 20, fontWeight: '900', color: C.text }}>
-            {prixParPlace?.toLocaleString() ?? '0'}
+            {formatNumber(prixParPlace)}
           </Text>
           <Text style={{ fontSize: 13, color: C.textSec, fontWeight: '700' }}> FCFA</Text>
         </Text>

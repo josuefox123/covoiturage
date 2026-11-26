@@ -11,6 +11,7 @@
  * Zemy
  * ==============================================================
  */
+import { formatPrice } from '../src/utils/money';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
@@ -209,7 +210,7 @@ export default function PaymentHistoryScreen() {
         </View>
 
         <View style={styles.amountBlock}>
-          <Text style={styles.amountText}>{item.amount.toLocaleString('fr-FR')} F</Text>
+          <Text style={styles.amountText}>{formatPrice(item.amount, 'F')}</Text>
           <View style={styles.statusBadge}>
             <Ionicons name="checkmark-circle" size={12} color="#16A34A" />
             <Text style={styles.statusText}>Payé</Text>
@@ -316,7 +317,7 @@ export default function PaymentHistoryScreen() {
             </View>
             <View style={styles.summaryDivider} />
             <View style={styles.summaryItem}>
-              <Text style={styles.summaryNumber}>{totalSpent.toLocaleString('fr-FR')} F</Text>
+              <Text style={styles.summaryNumber}>{formatPrice(totalSpent, 'F')}</Text>
               <Text style={styles.summaryLabel}>Total dépensé</Text>
             </View>
             <View style={styles.summaryDivider} />

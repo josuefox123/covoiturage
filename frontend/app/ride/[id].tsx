@@ -2,6 +2,7 @@
  * Zemy — Écran Détail Trajet Passager
  * Refactorisé : composants extraits dans src/features/ride/composants/
  */
+import { formatPrice, formatNumber } from '../../src/utils/money';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   StyleSheet, Text, View, ScrollView, TouchableOpacity,
@@ -308,7 +309,7 @@ export default function RideDetailScreen() {
                 { icon: 'calendar', bg: '#EBF4FF', val: new Date(ride.departure_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }), color: C.primary },
                 { icon: 'time', bg: '#FFF7ED', val: fmtDur(ride.duration_min ?? 0), color: C.warning },
                 { icon: 'people', bg: '#F0FDF4', val: `${ride.seats_available} place${ride.seats_available !== 1 ? 's' : ''}`, color: C.success },
-                { icon: 'wallet', bg: '#EBF4FF', val: `${displayPrice.toLocaleString('fr-FR')} F`, color: C.primary },
+                { icon: 'wallet', bg: '#EBF4FF', val: formatPrice(displayPrice, 'F'), color: C.primary },
               ].map((s, i, arr) => (
                 <React.Fragment key={i}>
                   <View style={ss.gcStat}>
@@ -348,12 +349,12 @@ export default function RideDetailScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={ss.pLabel}>{myBooking ? 'Montant de votre réservation' : isMid ? 'Prix du trajet' : 'Prix par place'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
-                  <Text style={ss.pAmt}>{displayPrice.toLocaleString('fr-FR')}</Text>
+                  <Text style={ss.pAmt}>{formatNumber(displayPrice)}</Text>
                   <Text style={ss.pCur}> FCFA</Text>
                 </View>
                 {isMid && !myBooking && (
                   <Text style={{ fontSize: 12, color: C.textSec, marginTop: 4, fontWeight: '500' }}>
-                    Prix estimé du trajet au complet : {ride.price_per_seat?.toLocaleString('fr-FR') ?? '0'} FCFA
+                    Prix estimé du trajet au complet : {formatPrice(ride.price_per_seat)}
                   </Text>
                 )}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 }}>
@@ -424,7 +425,7 @@ export default function RideDetailScreen() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.border }}>
                     <Text style={{ fontSize: 13, color: C.textSec, fontWeight: '600' }}>Tarif du trajet</Text>
                     <Text style={{ fontSize: 16, fontWeight: '800', color: C.primary }}>
-                      {`${(bookingState?.price ?? ride.price_per_seat)?.toLocaleString()} FCFA`}
+                      {formatPrice(bookingState?.price ?? ride.price_per_seat)}
                     </Text>
                   </View>
                   {approachDist && (

@@ -1,3 +1,5 @@
+import { formatPrice } from '../../../utils/money';
+import { formaterDepart } from '../../../utils/dates';
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -94,7 +96,7 @@ export function CarteTrajet({
         <View style={styles.ligneHoraire}>
           <Ionicons name="calendar-outline" size={14} color={theme.colors.grayDark} />
           <Text style={styles.texteHoraire}>
-            {data.departureDate} • {data.departureTime}
+            {formaterDepart(data.departureDate, data.departureTime)}
           </Text>
         </View>
       </View>
@@ -106,7 +108,7 @@ export function CarteTrajet({
             <Text style={styles.libellePrix}>Montant : </Text>
             <Text style={styles.valeurPrix}>
               {typeof data.amount === 'number'
-                ? `${data.amount.toLocaleString()} FCFA`
+                ? formatPrice(data.amount)
                 : data.amount}
             </Text>
           </View>

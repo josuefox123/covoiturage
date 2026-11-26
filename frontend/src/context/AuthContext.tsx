@@ -15,6 +15,7 @@
 import React, { createContext, useState, useContext, useEffect, useMemo, useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 import { fetchApi, apiEventEmitter, API_URL } from '../services/api';
 import { wsService } from '../services/websocket/WebSocketService';
 
@@ -116,11 +117,23 @@ export function isJwtExpired(token: string | null | undefined, skewSeconds = 60)
   }
 }
 
+/**
+ * SÉCURITÉ : les jetons ne doivent exister qu'en SecureStore (chiffré). Une copie dans
+ * AsyncStorage est lisible en clair et peut partir dans les sauvegardes Android.
+ * AsyncStorage ne sert plus que de repli si SecureStore échoue (et sur le web).
+ */
+const isSensitiveKey = (key: string) =>
+  Platform.OS !== 'web' && (key === STORAGE_TOKEN_KEY || key === STORAGE_REFRESH_TOKEN_KEY);
+
 /** Lecture robuste : SecureStore en priorité, AsyncStorage en fallback, + migration ancienne clé */
 async function secureGet(secureKey: string, fallbackKey: string): Promise<string | null> {
   try {
     const val = await SecureStore.getItemAsync(secureKey);
-    if (val !== null) return val;
+    if (val !== null) {
+      // Nettoyage des anciennes copies en clair laissées par les versions précédentes
+      if (isSensitiveKey(secureKey)) AsyncStorage.removeItem(fallbackKey).catch(() => {});
+      return val;
+    }
   } catch (_) {}
   // Migration : si c'est la clé user, essayer l'ancienne clé avec @ (invalide sur Android, mais valide en Expo Go web)
   if (secureKey === STORAGE_USER_KEY) {
@@ -138,7 +151,15 @@ async function secureGet(secureKey: string, fallbackKey: string): Promise<string
     } catch (_) {}
   }
   try {
-    return await AsyncStorage.getItem(fallbackKey);
+    const legacy = await AsyncStorage.getItem(fallbackKey);
+    if (legacy !== null && isSensitiveKey(secureKey)) {
+      // Jeton trouvé seulement en clair : on le range en SecureStore et on efface la copie
+      try {
+        await SecureStore.setItemAsync(secureKey, legacy);
+        await AsyncStorage.removeItem(fallbackKey);
+      } catch (_) {}
+    }
+    return legacy;
   } catch (_) {}
   return null;
 }
@@ -148,8 +169,17 @@ export async function getStoredAccessToken(): Promise<string | null> {
   return secureGet(STORAGE_TOKEN_KEY, AS_TOKEN_KEY);
 }
 
-/** Écriture robuste : SecureStore + AsyncStorage (les deux) */
+/** Écriture robuste : jetons en SecureStore uniquement (repli AsyncStorage si échec), autres valeurs dans les deux */
 async function secureSet(secureKey: string, fallbackKey: string, value: string): Promise<void> {
+  if (isSensitiveKey(secureKey)) {
+    try {
+      await SecureStore.setItemAsync(secureKey, value);
+      await AsyncStorage.removeItem(fallbackKey).catch(() => {});
+      return;
+    } catch (_) {
+      // SecureStore indisponible sur cet appareil : repli ci-dessous pour ne pas déconnecter l'utilisateur
+    }
+  }
   await Promise.allSettled([
     SecureStore.setItemAsync(secureKey, value),
     AsyncStorage.setItem(fallbackKey, value),
