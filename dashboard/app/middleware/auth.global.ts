@@ -4,23 +4,39 @@
  * auth.global.ts
  *
  * Description :
- * Composant ou logique de l'application Zemy.
+ * Middleware global de protection des routes du dashboard admin.
+ * Par défaut, TOUTES les pages exigent une session administrateur valide :
+ * jeton présent, non expiré, et droits admin confirmés par le backend.
+ * Une page publique doit le déclarer avec definePageMeta({ public: true }).
  *
  * Projet :
  * Zemy
  * ==============================================================
  */
-// Middleware de protection des routes du dashboard admin
-// Redirige vers /login si le cookie de token n'est pas présent
 
-export default defineNuxtRouteMiddleware((to) => {
-  // Les pages publiques sont accessibles sans authentification
-  const publicRoutes = ['/', '/about', '/download', '/contact', '/login', '/landing/', '/landing/index.html']
-  if (publicRoutes.includes(to.path)) return
+// Pages statiques du site vitrine (dossier public/), servies hors de l'application.
+const STATIC_PUBLIC_PATHS = new Set(['/', '/about', '/download', '/contact', '/landing', '/landing/index.html'])
 
-  const token = useCookie('admin_token')
+export default defineNuxtRouteMiddleware(async (to) => {
+  if (import.meta.server) return
 
-  if (!token.value) {
-    return navigateTo('/login')
+  const auth = useAuth()
+  const path = to.path.length > 1 ? to.path.replace(/\/+$/, '') : to.path
+
+  // Page de connexion : si la session est déjà valide, on envoie directement vers la destination.
+  if (to.meta.public) {
+    if (to.name === 'login' && auth.getToken() && (await auth.ensureSession()) === 'ok') {
+      return navigateTo(safeRedirectPath(to.query.redirect), { replace: true })
+    }
+    return
   }
+
+  if (STATIC_PUBLIC_PATHS.has(path)) return
+
+  const status = await auth.ensureSession()
+  if (status === 'ok') return
+
+  const query: Record<string, string> = { redirect: to.fullPath }
+  if (status !== 'missing') query.reason = status
+  return navigateTo({ path: '/login', query }, { replace: true })
 })

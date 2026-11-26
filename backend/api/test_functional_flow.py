@@ -37,7 +37,12 @@ class FunctionalFlowTestCase(APITestCase):
             brand_model="Toyota Corolla",
             license_plate="AB-1234-RB",
             color="Noire",
-            vehicle_type="voiture"
+            vehicle_type="voiture",
+            driver_license_number="PERM-1234",
+            license_expiration=datetime.date.today() + datetime.timedelta(days=365),
+            insurance_number="ASSUR-1234",
+            insurance_expiration=datetime.date.today() + datetime.timedelta(days=365),
+            insurance_photo="insurances/test_insurance.jpg"
         )
 
         # 2. Passager 1 vérifié

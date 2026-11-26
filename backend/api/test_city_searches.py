@@ -43,7 +43,12 @@ class SpecificCitySearchesTestCase(APITestCase):
             brand_model="Peugeot 504",
             license_plate="CC-999-RB",
             color="Blanche",
-            vehicle_type="voiture"
+            vehicle_type="voiture",
+            driver_license_number="PERM-999",
+            license_expiration=datetime.date.today() + datetime.timedelta(days=365),
+            insurance_number="ASSUR-999",
+            insurance_expiration=datetime.date.today() + datetime.timedelta(days=365),
+            insurance_photo="insurances/test_insurance.jpg"
         )
 
         # Publication d'un grand trajet Cotonou -> Godomey -> Calavi -> Bohicon -> Dassa -> Parakou

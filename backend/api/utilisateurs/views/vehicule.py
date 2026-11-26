@@ -37,4 +37,15 @@ class VehicleViewSet(viewsets.ModelViewSet):
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
-        serializer.save(owner=self.request.user)
+        # SÉCURITÉ : seule l'administration valide un véhicule (page Véhicules du dashboard).
+        if getattr(self.request.user, 'is_staff', False):
+            serializer.save(owner=self.request.user)
+        else:
+            serializer.save(owner=self.request.user, is_verified=False)
+
+    def perform_update(self, serializer):
+        # SÉCURITÉ : un conducteur ne peut pas s'auto-valider en envoyant is_verified=true.
+        if getattr(self.request.user, 'is_staff', False):
+            serializer.save()
+        else:
+            serializer.save(is_verified=serializer.instance.is_verified)

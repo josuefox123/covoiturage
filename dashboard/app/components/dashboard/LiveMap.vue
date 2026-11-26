@@ -124,6 +124,16 @@ Fonctionnalités :
         class="absolute inset-0"
       ></div>
 
+      <!-- Carte indisponible (clé absente ou refusée) -->
+      <div
+        v-if="mapUnavailable"
+        class="absolute inset-0 z-10 flex items-center justify-center bg-gray-100"
+      >
+        <p class="max-w-sm px-6 text-center text-sm text-textMuted">
+          {{ mapUnavailable }}
+        </p>
+      </div>
+
       <!-- ===================================================
            TOP LEFT MAP STATUS
       ==================================================== -->
@@ -308,7 +318,12 @@ const refreshing = ref(false)
 
 const lastUpdate = ref<Date | null>(null)
 
-const GOOGLE_MAPS_API_KEY = 'AIzaSyDeQDN8_mfUVNcb37Tg1FsiMaBoCuYOgrc'
+// Clé fournie au build par NUXT_PUBLIC_GOOGLE_MAPS_API_KEY (variable CI/CD GitLab en production).
+// Elle reste visible dans le navigateur : sa protection, c'est la restriction par domaine
+// (référents HTTP) configurée dans Google Cloud Console.
+const GOOGLE_MAPS_API_KEY = String(useRuntimeConfig().public.googleMapsApiKey || '')
+
+const mapUnavailable = ref<string | null>(null)
 
 /* ==========================================================
    COMPUTED
@@ -362,10 +377,18 @@ const loadGoogleMaps = () => {
 
   if (!GOOGLE_MAPS_API_KEY) {
     console.error(
-      '[LiveMap] VITE_GOOGLE_MAPS_API_KEY est manquante.'
+      '[LiveMap] NUXT_PUBLIC_GOOGLE_MAPS_API_KEY est manquante.'
     )
+    mapUnavailable.value =
+      "Carte indisponible : la clé Google Maps n'est pas configurée (NUXT_PUBLIC_GOOGLE_MAPS_API_KEY)."
 
     return
+  }
+
+  // Appelé par Google Maps quand la clé est refusée (ex. domaine non autorisé).
+  ;(window as any).gm_authFailure = () => {
+    mapUnavailable.value =
+      'Carte indisponible : Google Maps a refusé la clé. Vérifiez que ce domaine est autorisé dans Google Cloud Console.'
   }
 
   if (
@@ -403,6 +426,7 @@ const loadGoogleMaps = () => {
     console.error(
       '[LiveMap] Impossible de charger Google Maps.'
     )
+    mapUnavailable.value = "Carte indisponible : Google Maps n'a pas pu être chargé."
   }
 
   document.head.appendChild(script)

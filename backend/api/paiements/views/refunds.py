@@ -23,11 +23,60 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
     serializer_class = RefundRequestSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def get_permissions(self):
+        # SÉCURITÉ : un passager ou un conducteur ne doit jamais pouvoir modifier ou
+        # supprimer une demande (montant, numéro Mobile Money...) avant que l'admin
+        # ne l'approuve depuis le dashboard. Seule la création reste ouverte.
+        if self.action in ('update', 'partial_update', 'destroy'):
+            return [permissions.IsAdminUser()]
+        return super().get_permissions()
+
     def get_queryset(self):
         user = self.request.user
         if getattr(user, 'is_staff', False):
             return self.queryset
         return self.queryset.filter(Q(passenger=user) | Q(driver=user))
+
+    def perform_create(self, serializer):
+        """
+        Création directe (POST /refund-requests/) utilisée par l'app mobile.
+        Le passager, le conducteur et le statut sont déduits de la réservation,
+        jamais du corps de la requête, et le montant est plafonné au solde remboursable.
+        """
+        from rest_framework.exceptions import ValidationError
+
+        booking = serializer.validated_data['booking']
+        amount = serializer.validated_data.get('amount')
+        is_staff = getattr(self.request.user, 'is_staff', False)
+
+        is_valid, error_msg, _ = RefundService.validate_refund_eligibility(
+            booking=booking,
+            amount=amount or 0,
+            requested_by=self.request.user,
+        )
+        if not is_valid:
+            raise ValidationError({'error': error_msg})
+
+        if RefundRequest.objects.filter(booking=booking, status__in=['pending', 'processing']).exists():
+            raise ValidationError({'error': "Une demande de remboursement est déjà en cours pour cette réservation."})
+
+        driver = booking.ride.driver if booking.ride_id else None
+        if not driver:
+            raise ValidationError({'error': "Conducteur introuvable pour ce trajet."})
+
+        extra = {}
+        if not is_staff:
+            extra['admin_note'] = None
+        if not serializer.validated_data.get('phone_number'):
+            extra['phone_number'] = booking.passenger.phone
+
+        serializer.save(
+            passenger=booking.passenger,
+            driver=driver,
+            status='pending',
+            refund_reference=RefundRequest.generate_reference(),
+            **extra,
+        )
 
     @action(detail=False, methods=['post'], url_path='initiate')
     def initiate(self, request):
@@ -101,6 +150,19 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
         refund = self.get_object()
         if refund.status in ['refunded', 'approved']:
             return Response({"error": "Ce remboursement a déjà été effectué."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # SÉCURITÉ : revérifier le montant juste avant le virement. Les demandes
+        # en attente ne sont pas déduites du solde : sans ce contrôle, plusieurs
+        # demandes pour une même réservation pourraient toutes être payées.
+        if refund.status in ['pending', 'failed']:
+            max_refundable = RefundService.get_refundable_balance(refund.booking)
+            if refund.amount <= 0 or refund.amount > max_refundable:
+                return Response({
+                    "error": (
+                        f"Montant de la demande ({refund.amount} FCFA) supérieur au solde "
+                        f"remboursable de la réservation ({max_refundable} FCFA)."
+                    )
+                }, status=status.HTTP_400_BAD_REQUEST)
 
         success, refund, msg = RefundService.execute_automatic_refund(refund)
 

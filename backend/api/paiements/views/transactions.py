@@ -14,6 +14,15 @@ class TransactionViewSet(viewsets.ModelViewSet):
     serializer_class = TransactionSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def get_permissions(self):
+        # SÉCURITÉ : l'historique financier est en lecture seule pour les utilisateurs.
+        # Les transactions sont créées par le serveur (paiements, remboursements...) ;
+        # sans cette règle, n'importe qui pouvait créer, modifier ou supprimer des
+        # transactions, et fausser au passage les statistiques du dashboard admin.
+        if self.request.method not in permissions.SAFE_METHODS:
+            return [permissions.IsAdminUser()]
+        return super().get_permissions()
+
     def get_queryset(self):
         user = self.request.user
         if getattr(user, 'is_staff', False):

@@ -22,8 +22,7 @@ definePageMeta({
 useHead({ title: 'Logo de Démarrage — Zemy' })
 
 const { fetchApi } = useApi()
-const authCookie = useCookie('admin_token')
-const configRuntime = useRuntimeConfig()
+const auth = useAuth()
 
 // Canvas state
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -189,7 +188,7 @@ const handleFileUpload = (event: Event) => {
 }
 
 const saveBranding = async () => {
-  if (!authCookie.value) {
+  if (!auth.getToken()) {
     showNotification('Session expirée. Veuillez vous reconnecter.', 'error')
     return
   }
@@ -224,15 +223,9 @@ const saveBranding = async () => {
       formData.append('logo', selectedFile.value)
     }
 
-    const headers = {
-      'Authorization': `Bearer ${authCookie.value}`
-    }
-
-    const apiUrl = configRuntime.public?.apiUrl || 'https://zemybackend.sinustic.com/api'
-
-    await $fetch(`${apiUrl}/branding/`, {
+    // fetchApi ajoute le jeton et gère l'expiration de session (401)
+    await fetchApi('/branding/', {
       method: 'PUT',
-      headers,
       body: formData
     })
 

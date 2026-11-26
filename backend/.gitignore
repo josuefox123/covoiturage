@@ -13,6 +13,8 @@ scratch/
 .env.*
 deploy_secrets.env
 *.zip
+# Exports de base de données (comptes, mots de passe chiffrés, données personnelles)
+*dump*.json
 
 # Deployment
 deploy*
@@ -31,5 +33,8 @@ env/
 
 # Media & Static
 media/
+# Pièces justificatives privées (private/media/) : DOIT rester ignoré, le déploiement
+# fait « git clean -fd ». La règle « media/ » ci-dessus le couvre aussi.
+private/
 staticfiles/
 static/

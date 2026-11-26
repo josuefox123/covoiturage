@@ -20,6 +20,10 @@ export default defineNuxtConfig({
   app: {
     head: {
       title: 'Zemy Admin',
+      meta: [
+        // Les URL internes du dashboard ne sont jamais transmises en entier aux sites externes.
+        { name: 'referrer', content: 'strict-origin-when-cross-origin' },
+      ],
       link: [
         { rel: 'icon', type: 'image/png', href: '/images/logozemy.png' }
       ]
@@ -32,6 +36,9 @@ export default defineNuxtConfig({
     public: {
       apiBase: (globalThis as any).process?.env?.NUXT_PUBLIC_API_BASE || 'http://localhost:8000/api',
       apiUrl: (globalThis as any).process?.env?.NUXT_PUBLIC_API_BASE || 'http://localhost:8000/api',
+      // Clé navigateur Google Maps (restreinte par domaine dans Google Cloud Console).
+      // Jamais écrite dans le code : variable NUXT_PUBLIC_GOOGLE_MAPS_API_KEY au moment du build.
+      googleMapsApiKey: (globalThis as any).process?.env?.NUXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
     },
   },
 

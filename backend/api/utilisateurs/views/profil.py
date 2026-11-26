@@ -1,13 +1,19 @@
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
-from django.db import transaction
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
+import math
 import secrets
 
 from ...models.utilisateur import User, UserPreference
 from ...models.parametres import AuditLog
+from ...models.avis import UserRating
+from ...models.reservation import Booking
+from ...models.trajet import Ride
 from ...serializers import UserSerializer, AdminUserSerializer, UserPreferenceSerializer
 from ...fcm import create_and_send_notification
 
@@ -16,6 +22,13 @@ class UserViewSet(viewsets.ModelViewSet):
     ViewSet permettant de gérer les utilisateurs (CRUD).
     """
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_permissions(self):
+        # SÉCURITÉ : la création directe de comptes (POST /users/) est une action
+        # d'administration (dashboard). Les utilisateurs passent par /auth/register/.
+        if getattr(self, 'action', None) == 'create':
+            return [permissions.IsAdminUser()]
+        return super().get_permissions()
 
     def get_serializer_class(self):
         if self.request.user and getattr(self.request.user, 'is_staff', False):
@@ -32,6 +45,8 @@ class UserViewSet(viewsets.ModelViewSet):
                 is_active=serializer.instance.is_active,
                 is_archived=serializer.instance.is_archived,
                 rating=serializer.instance.rating,
+                parcels_completed=serializer.instance.parcels_completed,
+                parcel_rating=serializer.instance.parcel_rating,
             )
         else:
             serializer.save()
@@ -214,25 +229,82 @@ class UserViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='rate')
     def rate_user(self, request, pk=None):
-        user_to_rate = self.get_object()
+        """
+        Noter un conducteur ou un passager avec qui on a effectué un trajet.
+        Corps : {"rating": 1..5, "ride": "<id du trajet>" (facultatif)}.
+        SÉCURITÉ : impossible de se noter soi-même, de noter un inconnu, ou de noter
+        plusieurs fois la même personne pour le même trajet.
+        """
+        # get_object() ne voit que son propre compte pour un non-admin : on cherche la cible directement.
+        try:
+            user_to_rate = User.objects.filter(pk=pk, is_archived=False, is_active=True).first()
+        except (ValueError, DjangoValidationError):
+            user_to_rate = None
+        if user_to_rate is None:
+            return Response({"error": "Utilisateur introuvable."}, status=status.HTTP_404_NOT_FOUND)
+        if user_to_rate.pk == request.user.pk:
+            return Response({"error": "Vous ne pouvez pas vous noter vous-même."}, status=status.HTTP_400_BAD_REQUEST)
+
         rating = request.data.get('rating')
         if rating is None:
             return Response({"error": "Note requise."}, status=status.HTTP_400_BAD_REQUEST)
-        
         try:
             rating = float(rating)
-            if rating < 1 or rating > 5:
+            if not math.isfinite(rating) or rating < 1 or rating > 5:
                 raise ValueError()
-        except ValueError:
+        except (TypeError, ValueError):
             return Response({"error": "Note invalide (doit être entre 1 et 5)."}, status=status.HTTP_400_BAD_REQUEST)
-            
-        if user_to_rate.rating == 0.0:
-            user_to_rate.rating = rating
+
+        # Trajets réellement effectués ensemble (conducteur ↔ passager)
+        travelled = Q(status='completed') | Q(ride__status='completed', status__in=['confirmed', 'started'])
+        shared_ride_ids = set(
+            Booking.objects.filter(travelled)
+            .filter(
+                Q(ride__driver=request.user, passenger=user_to_rate)
+                | Q(ride__driver=user_to_rate, passenger=request.user)
+            )
+            .values_list('ride_id', flat=True)
+        )
+        if not shared_ride_ids:
+            return Response(
+                {"error": "Vous ne pouvez noter que les personnes avec qui vous avez effectué un trajet."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        already_rated = set(
+            UserRating.objects.filter(rater=request.user, rated=user_to_rate, ride_id__in=shared_ride_ids)
+            .values_list('ride_id', flat=True)
+        )
+        ride_id = request.data.get('ride')
+        if ride_id:
+            ride_id = str(ride_id)
+            shared_ride_ids = {str(r) for r in shared_ride_ids}
+            already_rated = {str(r) for r in already_rated}
+            if ride_id not in shared_ride_ids:
+                return Response(
+                    {"error": "Ce trajet n'a pas été effectué avec cet utilisateur."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if ride_id in already_rated:
+                return Response({"error": "Vous avez déjà noté cet utilisateur pour ce trajet."}, status=status.HTTP_400_BAD_REQUEST)
         else:
-            user_to_rate.rating = (user_to_rate.rating + rating) / 2.0
-            
-        user_to_rate.save(update_fields=['rating'])
-        
+            remaining = Ride.objects.filter(id__in=shared_ride_ids - already_rated).order_by('-departure_date').values_list('id', flat=True)
+            ride_id = next(iter(remaining), None)
+            if ride_id is None:
+                return Response({"error": "Vous avez déjà noté cet utilisateur pour vos trajets communs."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            with transaction.atomic():
+                UserRating.objects.create(rater=request.user, rated=user_to_rate, ride_id=ride_id, score=rating)
+                user_to_rate = User.objects.select_for_update().get(pk=user_to_rate.pk)
+                if user_to_rate.rating == 0.0:
+                    user_to_rate.rating = rating
+                else:
+                    user_to_rate.rating = (user_to_rate.rating + rating) / 2.0
+                user_to_rate.save(update_fields=['rating'])
+        except IntegrityError:
+            return Response({"error": "Vous avez déjà noté cet utilisateur pour ce trajet."}, status=status.HTTP_400_BAD_REQUEST)
+
         create_and_send_notification(
             user=user_to_rate,
             title="Avis reçu",

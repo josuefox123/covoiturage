@@ -6,53 +6,58 @@
  * Description :
  * Composant ou logique de l'application Zemy.
  * Gère les appels API avec le token JWT et le bon Content-Type.
+ * Toute réponse 401 (session expirée ou révoquée) déconnecte l'administrateur ;
+ * une réponse 403 déclenche une revérification de ses droits.
  *
  * Projet :
  * Zemy
  * ==============================================================
  */
+
+// Routes d'authentification : pas de jeton envoyé, et un 401 y signifie « identifiants invalides ».
+const AUTH_ROUTES = ['/auth/login', '/auth/register', '/auth/verify-code']
+
 export const useApi = () => {
   const config = useRuntimeConfig()
   const baseURL: string = (config.public.apiBase as string) || 'http://localhost:8000/api'
-  const authCookie = useCookie('admin_token')
+  const auth = useAuth()
 
   const fetchApi = <T = any>(endpoint: string, options: Record<string, any> = {}) => {
-    const headers: Record<string, string> = {
-      // Merge any headers passed in options first, then override with our own
-      ...(options.headers || {}),
-    }
+    const { headers: extraHeaders, body, onResponseError, ...restOptions } = options
+    const headers: Record<string, string> = { ...(extraHeaders || {}) }
 
-    // Auth token (do not send for auth routes, or if token is placeholder text)
-    const isAuthRoute = endpoint.includes('/auth/login') || endpoint.includes('/auth/register') || endpoint.includes('/auth/verify-code')
-    if (authCookie.value && authCookie.value !== 'undefined' && authCookie.value !== 'null' && !isAuthRoute) {
-      headers['Authorization'] = `Bearer ${authCookie.value}`
+    const isAuthRoute = AUTH_ROUTES.some((route) => endpoint.includes(route))
+    const token = auth.getToken()
+    if (token && !isAuthRoute) {
+      headers['Authorization'] = `Bearer ${token}`
     }
 
     // Auto-set Content-Type to JSON when body is a plain object (not FormData, not string)
-    const body = options.body
     let finalBody = body
     if (body !== undefined && body !== null && !(body instanceof FormData) && typeof body !== 'string') {
       headers['Content-Type'] = 'application/json'
       finalBody = JSON.stringify(body)
     }
 
-    // Destructure to avoid passing options.headers again (we already merged it)
-    const { headers: _h, body: _b, ...restOptions } = options
-
     return $fetch<T>(endpoint, {
+      ...restOptions,
       baseURL,
       headers,
       body: finalBody,
-      ...restOptions,
+      async onResponseError(context: any) {
+        if (!isAuthRoute) {
+          const status = context.response?.status
+          if (status === 401) auth.handleUnauthorized()
+          else if (status === 403) void auth.handleForbidden()
+        }
+        if (typeof onResponseError === 'function') {
+          await onResponseError(context)
+        }
+      },
     })
   }
 
-  const logout = () => {
-    const userCookie = useCookie('user')
-    authCookie.value = null
-    userCookie.value = null
-    return navigateTo('/login')
-  }
+  const logout = () => auth.logout()
 
   return { fetchApi, logout }
 }

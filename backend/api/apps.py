@@ -22,6 +22,10 @@ class ApiConfig(AppConfig):
     def ready(self):
         import os
 
+        # Sécurité : fermeture des sessions d'un admin quand son mot de passe change.
+        # Pas de try/except : une erreur ici doit se voir, pas désactiver la protection.
+        from . import signals  # noqa: F401
+
         # Supervision : branchement des signaux Celery (echec de tache, arret worker).
         try:
             from .monitoring import signals as monitoring_signals

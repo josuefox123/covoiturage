@@ -142,8 +142,6 @@ class ChatConsumer(AsyncWebsocketConsumer):
     @database_sync_to_async
     def _authenticate(self):
         """Extrait et vérifie le JWT depuis la query string."""
-        from rest_framework_simplejwt.tokens import AccessToken
-        from rest_framework_simplejwt.exceptions import TokenError
 
         query_string = self.scope.get('query_string', b'').decode()
         token_str = None
@@ -156,13 +154,9 @@ class ChatConsumer(AsyncWebsocketConsumer):
         if not token_str:
             return None
 
-        try:
-            access_token = AccessToken(token_str)  # type: ignore
-            user_id = access_token.get('user_id')
-            return User.objects.get(id=user_id, is_active=True)
-        except (TokenError, User.DoesNotExist, Exception) as e:
-            logger.debug(f"Auth WS échouée: {e}")
-            return None
+        # Mêmes règles que l'API REST : jeton révoqué, compte archivé ou inactif refusés
+        from ..backends import get_user_from_access_token
+        return get_user_from_access_token(token_str)
 
     @database_sync_to_async
     def _is_participant(self, user, conversation_id):
@@ -303,8 +297,6 @@ class BookingConsumer(AsyncWebsocketConsumer):
     @database_sync_to_async
     def _authenticate(self):
         """Extrait et vérifie le JWT depuis la query string."""
-        from rest_framework_simplejwt.tokens import AccessToken
-        from rest_framework_simplejwt.exceptions import TokenError
 
         query_string = self.scope.get('query_string', b'').decode()
         token_str = None
@@ -316,13 +308,9 @@ class BookingConsumer(AsyncWebsocketConsumer):
         if not token_str:
             return None
 
-        try:
-            access_token = AccessToken(token_str)  # type: ignore
-            user_id = access_token.get('user_id')
-            return User.objects.get(id=user_id, is_active=True)
-        except (TokenError, User.DoesNotExist, Exception) as e:
-            logger.debug(f"Auth BookingWS échouée: {e}")
-            return None
+        # Mêmes règles que l'API REST : jeton révoqué, compte archivé ou inactif refusés
+        from ..backends import get_user_from_access_token
+        return get_user_from_access_token(token_str)
 
     @database_sync_to_async
     def _is_authorized(self, user, booking_id):
@@ -379,8 +367,6 @@ class NotificationConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def _authenticate(self):
-        from rest_framework_simplejwt.tokens import AccessToken
-        from rest_framework_simplejwt.exceptions import TokenError
 
         query_string = self.scope.get('query_string', b'').decode()
         token_str = None
@@ -392,12 +378,7 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         if not token_str:
             return None
 
-        try:
-            access_token = AccessToken(token_str)  # type: ignore
-            user_id = access_token.get('user_id')
-            from ..models import User
-            return User.objects.get(id=user_id, is_active=True)
-        except Exception as e:
-            logger.warning(f"Auth NotificationWS échouée: {e}")
-            return None
+        # Mêmes règles que l'API REST : jeton révoqué, compte archivé ou inactif refusés
+        from ..backends import get_user_from_access_token
+        return get_user_from_access_token(token_str)
 

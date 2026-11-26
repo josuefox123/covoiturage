@@ -242,6 +242,14 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# SÉCURITÉ : pièces justificatives (permis, assurance, identité) stockées HORS de MEDIA_ROOT,
+# servies uniquement par des URL signées et temporaires (voir api/private_media.py).
+# Le déploiement exécute « git clean -fd » : le dossier doit rester ignoré par git, même
+# après un retour à un ancien commit. « private/media » est couvert par la règle historique
+# « media/ » du .gitignore (présente depuis le début), en plus de la règle « private/ ».
+PRIVATE_MEDIA_ROOT = Path(os.getenv('PRIVATE_MEDIA_ROOT', str(BASE_DIR / 'private' / 'media')))
+PRIVATE_MEDIA_URL_MAX_AGE = int(os.getenv('PRIVATE_MEDIA_URL_MAX_AGE', '3600'))  # secondes
+
 # File upload settings to prevent FileNotFoundError in temp directories
 FILE_UPLOAD_TEMP_DIR = os.path.join(BASE_DIR, 'tmp')
 if not os.path.exists(FILE_UPLOAD_TEMP_DIR):
@@ -257,6 +265,9 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
+    # HSTS : le navigateur n'utilisera plus que HTTPS pour ce domaine (l'API est déjà en HTTPS).
+    SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '31536000'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = os.getenv('SECURE_HSTS_INCLUDE_SUBDOMAINS', 'False') == 'True'
 
 # SEV-004: CORS restreint en production, ouvert uniquement en développement
 if DEBUG:
@@ -437,6 +448,13 @@ SPECTACULAR_SETTINGS = {
     'DESCRIPTION': 'Documentation officielle de l\'API Zemy.\n\nCette API permet de gérer :\n\n• Authentification\n• Utilisateurs\n• Conducteurs\n• Passagers\n• Trajets\n• Réservations\n• Paiements\n• Colis\n• Vérification des comptes\n• Notifications\n• Messagerie\n• Dashboard Administrateur',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
+    # SÉCURITÉ : /api/schema/, /api/docs/ et /api/redoc/ réservés aux administrateurs.
+    # Dans un navigateur : se connecter d'abord sur /admin/ (session Django), puis ouvrir /api/docs/.
+    'SERVE_PERMISSIONS': ['rest_framework.permissions.IsAdminUser'],
+    'SERVE_AUTHENTICATION': [
+        'rest_framework.authentication.SessionAuthentication',
+        'api.backends.SafeJWTAuthentication',
+    ],
     'SWAGGER_UI_SETTINGS': {
         'persistAuthorization': True,
         'deepLinking': True,

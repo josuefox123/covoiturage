@@ -137,7 +137,6 @@ Zemy
 import { ref, reactive, onMounted } from 'vue'
 
 const { fetchApi } = useApi()
-const runtimeConfig = useRuntimeConfig()
 
 const payments = ref<any[]>([])
 const pending = ref(true)
@@ -165,38 +164,33 @@ async function fetchData() {
   }
 }
 
+function exportQuery() {
+  const query: Record<string, string> = {}
+  if (filters.search) query.search = filters.search
+  if (filters.status) query.status = filters.status
+  return query
+}
+
 function exportExcel() {
-  let url = `${runtimeConfig.public.apiBase}/payments/export-excel/?`
-  if (filters.search) url += `search=${encodeURIComponent(filters.search)}&`
-  if (filters.status) url += `status=${encodeURIComponent(filters.status)}&`
-  
-  downloadBlob(url, 'paiements_zemy.xlsx')
+  downloadBlob('/payments/export-excel/', 'paiements_zemy.xlsx')
 }
 
 function exportPDF() {
-  let url = `${runtimeConfig.public.apiBase}/payments/export-pdf/?`
-  if (filters.search) url += `search=${encodeURIComponent(filters.search)}&`
-  if (filters.status) url += `status=${encodeURIComponent(filters.status)}&`
-  
-  downloadBlob(url, 'paiements_zemy.pdf')
+  downloadBlob('/payments/export-pdf/', 'paiements_zemy.pdf')
 }
 
-async function downloadBlob(url: string, filename: string) {
+async function downloadBlob(endpoint: string, filename: string) {
   try {
     showToast('success', 'Export', 'Génération en cours...')
-    const token = localStorage.getItem('token') || ''
-    const headers: any = {}
-    if (token) headers['Authorization'] = `Bearer ${token}`
-    
-    const res = await fetch(url, { headers })
-    if (!res.ok) throw new Error('Erreur réseau')
-    
-    const blob = await res.blob()
+    // Passe par fetchApi : le jeton admin est envoyé et un 401 renvoie vers la connexion
+    const blob = await fetchApi<Blob>(endpoint, { query: exportQuery(), responseType: 'blob' })
+
+    const objectUrl = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
-    link.href = window.URL.createObjectURL(blob)
+    link.href = objectUrl
     link.download = filename
     link.click()
-    window.URL.revokeObjectURL(link.href)
+    setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000)
   } catch (e) {
     showToast('error', 'Erreur', 'Impossible de générer l\'export.')
   }

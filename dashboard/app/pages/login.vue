@@ -109,6 +109,15 @@ Zemy
             </div>
           </div>
 
+          <!-- Reason message (session expirée, accès refusé...) -->
+          <div
+            v-if="reasonMsg && !errorMsg"
+            class="flex items-center space-x-2 p-3.5 bg-warning/10 border border-warning/20 rounded-xl text-sm text-warning-dark"
+          >
+            <Icon name="ph:info-fill" class="flex-shrink-0 w-5 h-5" />
+            <span>{{ reasonMsg }}</span>
+          </div>
+
           <!-- Error message -->
           <Transition name="fade">
             <div
@@ -143,29 +152,40 @@ Zemy
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 
 definePageMeta({
   layout: 'auth',
+  // Seule page de l'application accessible sans être connecté
+  public: true,
 })
 
-const router = useRouter()
-const authCookie = useCookie('admin_token', {
-  maxAge: 60 * 60 * 24 * 7, // 7 jours
-  sameSite: 'lax',
-})
+const route = useRoute()
+const auth = useAuth()
+const { fetchApi } = useApi()
 
 const form = reactive({ identifier: '', password: '' })
 const loading = ref(false)
 const errorMsg = ref('')
 const showPassword = ref(false)
 
+// Message affiché quand l'utilisateur a été renvoyé ici par le middleware ou par l'API
+const REASON_MESSAGES: Record<string, string> = {
+  expired: 'Votre session a expiré. Veuillez vous reconnecter.',
+  forbidden: 'Accès refusé : ce compte n\'a pas les droits administrateur.',
+  unreachable: 'Impossible de vérifier votre session : le serveur est injoignable.',
+  password_changed: 'Mot de passe modifié : toutes vos sessions ont été fermées. Reconnectez-vous avec le nouveau mot de passe.',
+}
+const reasonMsg = computed(() => {
+  const reason = route.query.reason
+  return typeof reason === 'string' ? REASON_MESSAGES[reason] || '' : ''
+})
+
 async function handleLogin() {
   errorMsg.value = ''
   loading.value = true
 
   try {
-    const { fetchApi } = useApi()
     const res = await fetchApi<any>(
       '/auth/login/',
       {
@@ -174,28 +194,19 @@ async function handleLogin() {
       }
     )
 
-    // Vérifier que l'utilisateur est bien staff/admin
-    if (!res.user?.is_staff && !res.user?.is_superuser) {
+    // Le backend n'autorise les routes admin qu'aux comptes is_staff (IsAdminUser)
+    if (!res?.access || !res.user?.is_staff) {
       errorMsg.value = 'Accès refusé. Vous n\'avez pas les droits administrateur.'
       return
     }
 
-    authCookie.value = res.access
-    
-    const userCookie = useCookie('user', {
-      maxAge: 60 * 60 * 24 * 7,
-      sameSite: 'lax',
-    })
-    userCookie.value = res.user
+    auth.setSession(res.access, res.user)
+    form.password = ''
 
-    await router.push('/dashboard')
+    await navigateTo(safeRedirectPath(route.query.redirect), { replace: true })
   } catch (e: any) {
     const data = e?.data
-    if (data?.error) {
-      errorMsg.value = data.error
-    } else {
-      errorMsg.value = 'Identifiants invalides. Veuillez réessayer.'
-    }
+    errorMsg.value = data?.error || data?.detail || 'Identifiants invalides. Veuillez réessayer.'
   } finally {
     loading.value = false
   }

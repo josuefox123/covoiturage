@@ -19,7 +19,7 @@ import { useNotificationSound } from './useNotificationSound'
 export function useSupport() {
   const { fetchApi } = useApi()
   const { playAlarm } = useNotificationSound()
-  const authCookie = useCookie<string | null>('admin_token')
+  const auth = useAuth()
 
   // --- States ---
   const conversations = shallowRef<Conversation[]>([])
@@ -34,16 +34,6 @@ export function useSupport() {
   let searchTimeout: ReturnType<typeof setTimeout> | null = null
   let globalPoll: ReturnType<typeof setInterval> | null = null
   let lastUrgentCount = 0
-
-  // --- JWT Decode ---
-  const decodeJwt = (token: string) => {
-    try {
-      const payload = token.split('.')[1]
-      return JSON.parse(atob(payload))
-    } catch {
-      return null
-    }
-  }
 
   // --- Debounce Search ---
   watch(searchQuery, (newVal) => {
@@ -145,11 +135,10 @@ export function useSupport() {
 
   // --- Hooks ---
   onMounted(async () => {
-    if (authCookie.value) {
-      const decoded = decodeJwt(authCookie.value)
-      if (decoded?.user_id) {
-        adminId.value = decoded.user_id
-      }
+    // Identifiant de l'admin connecté : profil confirmé par le backend, sinon le jeton
+    const userId = auth.user.value?.id || decodeJwtPayload(auth.getToken())?.user_id
+    if (userId) {
+      adminId.value = String(userId)
     }
     await loadConversations()
     startPolling()

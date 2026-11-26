@@ -81,9 +81,8 @@ Zemy
 import { ref, watch, computed } from 'vue'
 import { useRoute } from 'vue-router'
 
-const { logout } = useApi()
+const { user: authUser, logout } = useAuth()
 const route = useRoute()
-const authUser = useCookie<any>('user')
 
 const isSidebarOpen = ref(false)
 

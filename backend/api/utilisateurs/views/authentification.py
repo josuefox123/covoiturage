@@ -2,6 +2,8 @@ from rest_framework import permissions, status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.views.decorators.csrf import csrf_exempt
 from django.utils import timezone
 from django.conf import settings
@@ -14,6 +16,7 @@ from ...throttles import LoginThrottle, OTPThrottle, ResetPasswordThrottle
 logger = logging.getLogger(__name__)
 
 from ...models.utilisateur import User, PasswordResetOTP
+from ...backends import revoke_access_token
 from ...serializers import UserSerializer, RegisterSerializer
 from .helpers import send_zemy_reset_email, get_phone_candidates, normalize_phone
 
@@ -264,11 +267,24 @@ def change_password(request):
         
     if not user.check_password(old_password):
         return Response({"error": "L'ancien mot de passe est incorrect."}, status=status.HTTP_400_BAD_REQUEST)
-        
+
+    if new_password == old_password:
+        return Response({"error": "Le nouveau mot de passe doit être différent de l'ancien."}, status=status.HTTP_400_BAD_REQUEST)
+    # SÉCURITÉ : règles AUTH_PASSWORD_VALIDATORS (8 caractères minimum, pas de mot de passe courant...)
+    try:
+        validate_password(new_password, user=user)
+    except DjangoValidationError as exc:
+        return Response({"error": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+
     user.set_password(new_password)
     user.save()
-    
-    return Response({"status": "Mot de passe modifié avec succès."})
+
+    # Pour un administrateur, toutes les sessions (y compris celle-ci) sont fermées par
+    # api/signals.py : le client doit demander une nouvelle connexion.
+    return Response({
+        "status": "Mot de passe modifié avec succès.",
+        "reconnect_required": bool(user.is_staff),
+    })
 
 
 @extend_schema(request=dict, responses={200: dict}, tags=['Authentification'])
@@ -276,7 +292,8 @@ def change_password(request):
 @permission_classes([permissions.IsAuthenticated])
 def logout_user(request):
     """
-    Déconnexion explicite : révoque le refresh token (blacklist) et nettoie le token FCM.
+    Déconnexion explicite : révoque le jeton d'accès utilisé pour cet appel et le refresh
+    token fourni (blacklist), puis nettoie le token FCM.
     """
     refresh_token = request.data.get('refresh')
     if refresh_token:
@@ -285,6 +302,13 @@ def logout_user(request):
             token.blacklist()
         except Exception as e:
             logger.warning(f"Impossible de blacklister le refresh token lors du logout: {e}")
+
+    # SÉCURITÉ : sans cela, le jeton d'accès restait valable jusqu'à 24 h après la déconnexion.
+    if request.auth is not None:
+        try:
+            revoke_access_token(request.auth, user=request.user)
+        except Exception as e:
+            logger.warning(f"Impossible de révoquer le jeton d'accès lors du logout: {e}")
 
     try:
         user = request.user

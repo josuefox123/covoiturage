@@ -75,7 +75,7 @@
 import { ref, reactive, onMounted } from 'vue'
 
 const { fetchApi } = useApi()
-const authUser = useCookie<any>('user')
+const { user: authUser, endSession } = useAuth()
 
 // State
 const profileLoading = ref(false)
@@ -127,7 +127,9 @@ async function updateProfile() {
         phone: profileForm.phone
       }
     })
-    authUser.value = data.user
+    if (authUser.value && data?.user) {
+      authUser.value = { ...authUser.value, ...data.user }
+    }
     showToast('success', 'Profil mis à jour', 'Vos informations ont été enregistrées.')
   } catch (err: any) {
     showToast('error', 'Erreur', err.data?.error || 'Impossible de mettre à jour le profil.')
@@ -144,17 +146,23 @@ async function changePassword() {
 
   passwordLoading.value = true
   try {
-    await fetchApi('/auth/change-password/', {
+    const data = await fetchApi<{ reconnect_required?: boolean }>('/auth/change-password/', {
       method: 'POST',
       body: {
         old_password: passwordForm.old_password,
         new_password: passwordForm.new_password
       }
     })
-    showToast('success', 'Mot de passe modifié', 'Votre mot de passe a été mis à jour avec succès.')
     passwordForm.old_password = ''
     passwordForm.new_password = ''
     passwordForm.confirm_password = ''
+    // Le backend a fermé toutes les sessions de ce compte (y compris celle-ci) :
+    // reconnexion avec le nouveau mot de passe.
+    if (data?.reconnect_required) {
+      endSession('password_changed')
+      return
+    }
+    showToast('success', 'Mot de passe modifié', 'Votre mot de passe a été mis à jour avec succès.')
   } catch (err: any) {
     showToast('error', 'Erreur', err.data?.error || 'Impossible de modifier le mot de passe.')
   } finally {

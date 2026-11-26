@@ -11,6 +11,8 @@ from .paiement import FinancialSettings, RefundRequest, Transaction, Payment, Dr
 from .colis import Parcel
 from .support import SupportTicket
 from .parametres import AppBranding, MobileSettings, Promotion, PopularPlace, AuditLog
+from .avis import UserRating
+from .securite import RevokedAccessToken
 
 __all__ = [
     'UserManager', 'User', 'Vehicle', 'UserPreference', 'VerificationRequest', 'PasswordResetOTP',
@@ -22,4 +24,5 @@ __all__ = [
     'Parcel',
     'SupportTicket',
     'AppBranding', 'MobileSettings', 'Promotion', 'PopularPlace', 'AuditLog',
+    'UserRating', 'RevokedAccessToken',
 ]

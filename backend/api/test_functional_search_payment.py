@@ -22,7 +22,18 @@ class FunctionalSearchPaymentTestCase(APITestCase):
         self.driver1 = User.objects.create_user(phone="+22997001111", password="password", full_name="Conducteur 1", is_verified=True)
         self.driver2 = User.objects.create_user(phone="+22997002222", password="password", full_name="Conducteur 2", is_verified=True)
 
-        self.vehicle1 = Vehicle.objects.create(owner=self.driver1, brand_model="Peugeot 308", license_plate="AA-100-RB", color="Gris", vehicle_type="voiture")
+        self.vehicle1 = Vehicle.objects.create(
+            owner=self.driver1,
+            brand_model="Peugeot 308",
+            license_plate="AA-100-RB",
+            color="Gris",
+            vehicle_type="voiture",
+            driver_license_number="PERM-100",
+            license_expiration=datetime.date.today() + datetime.timedelta(days=365),
+            insurance_number="ASSUR-100",
+            insurance_expiration=datetime.date.today() + datetime.timedelta(days=365),
+            insurance_photo="insurances/test_insurance.jpg"
+        )
         self.vehicle2 = Vehicle.objects.create(owner=self.driver2, brand_model="Bajaj Moto", license_plate="BB-200-RB", color="Rouge", vehicle_type="moto")
 
         # 2. Passager

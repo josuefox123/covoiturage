@@ -13,9 +13,31 @@ Zemy
 ========================================================
 """
 from api.models import Payment
+from django.db.models import Q
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from .models import User, Vehicle, UserPreference, Ride, Booking, Conversation, Message, Notification, FinancialSettings, RefundRequest, Transaction, Parcel, SupportTicket, DriverPayout
+
+
+def _request_user(context):
+    """Utilisateur authentifié de la requête en cours, ou None (anonyme / pas de requête)."""
+    request = context.get('request') if context else None
+    user = getattr(request, 'user', None)
+    if user is not None and getattr(user, 'is_authenticated', False):
+        return user
+    return None
+
+
+# SÉCURITÉ : pièces justificatives du véhicule, visibles uniquement par son propriétaire
+# et par les administrateurs (jamais dans les listes publiques de trajets).
+VEHICLE_PRIVATE_FIELDS = (
+    'driver_license_number', 'license_expiration', 'driver_license_photo',
+    'insurance_number', 'insurance_expiration', 'insurance_photo',
+)
+
+# Le téléphone du conducteur n'est communiqué qu'aux passagers dont la réservation est confirmée/payée.
+DRIVER_CONTACT_BOOKING_STATUSES = ('confirmed', 'started', 'completed')
+DRIVER_CONTACT_PAYMENT_STATUSES = ('escrow', 'paid')
 
 class UserPreferenceSerializer(serializers.ModelSerializer):
     """
@@ -65,7 +87,8 @@ class UserSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(dict)
     def get_vehicles(self, obj):
-        return VehicleSerializer(obj.vehicles.all(), many=True).data
+        # Le contexte (requête) est transmis pour que VehicleSerializer masque les pièces justificatives
+        return VehicleSerializer(obj.vehicles.all(), many=True, context=self.context).data
 
     @extend_schema_field(int)
     def get_rides_count(self, obj):
@@ -132,7 +155,8 @@ class CompactUserSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(dict)
     def get_vehicles(self, obj):
-        return VehicleSerializer(obj.vehicles.all(), many=True).data
+        # Le contexte (requête) est transmis pour que VehicleSerializer masque les pièces justificatives
+        return VehicleSerializer(obj.vehicles.all(), many=True, context=self.context).data
 
 class AdminUserSerializer(serializers.ModelSerializer):
     """
@@ -199,6 +223,17 @@ class VehicleSerializer(serializers.ModelSerializer):
         # La valeur est définie dans VehicleViewSet.perform_create() via request.user.
         read_only_fields = ['owner']
 
+    def to_representation(self, instance):
+        ret = super().to_representation(instance)
+        viewer = _request_user(self.context)
+        is_authorized = viewer is not None and (
+            getattr(viewer, 'is_staff', False) or instance.owner_id == viewer.pk
+        )
+        if not is_authorized:
+            for field in VEHICLE_PRIVATE_FIELDS:
+                ret.pop(field, None)
+        return ret
+
 
 class RideSerializer(serializers.ModelSerializer):
     """
@@ -214,10 +249,37 @@ class RideSerializer(serializers.ModelSerializer):
         fields = '__all__'
         read_only_fields = ['driver', 'price_per_seat', 'zemy_commission']
 
+    def _can_see_driver_contact(self, ride):
+        viewer = _request_user(self.context)
+        if viewer is None:
+            return False
+        if getattr(viewer, 'is_staff', False) or ride.driver_id == viewer.pk:
+            return True
+        # Trajets où le lecteur a une réservation confirmée ou payée. Calculé une seule fois
+        # par requête HTTP (la recherche sérialise chaque trajet séparément).
+        request = self.context.get('request')
+        ride_ids = getattr(request, '_driver_contact_ride_ids', None)
+        if ride_ids is None:
+            ride_ids = set(
+                Booking.objects.filter(passenger=viewer)
+                .filter(
+                    Q(status__in=DRIVER_CONTACT_BOOKING_STATUSES)
+                    | Q(payment_status__in=DRIVER_CONTACT_PAYMENT_STATUSES)
+                )
+                .values_list('ride_id', flat=True)
+            )
+            setattr(request, '_driver_contact_ride_ids', ride_ids)
+        return ride.pk in ride_ids
+
     def to_representation(self, instance):
         ret = super().to_representation(instance)
         ret['original_price_per_seat'] = instance.price_per_seat
-        
+
+        # SÉCURITÉ : pas de téléphone du conducteur dans les listes publiques de trajets
+        driver_details = ret.get('driver_details')
+        if isinstance(driver_details, dict) and not self._can_see_driver_contact(instance):
+            driver_details['phone'] = None
+
         # Filtrer pour exclure les escales générées automatiquement (is_driver = False)
         if 'stopovers' in ret and isinstance(ret['stopovers'], list):
             ret['stopovers'] = [s for s in ret['stopovers'] if isinstance(s, dict) and s.get('is_driver', True)]
@@ -538,6 +600,14 @@ class RefundRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = RefundRequest
         fields = '__all__'
+        # SÉCURITÉ : champs gérés uniquement par le serveur (déduits de la réservation
+        # ou mis à jour par le circuit de virement FeexPay), jamais par le client.
+        read_only_fields = [
+            'passenger', 'driver', 'status', 'payment_mode',
+            'refund_reference', 'feexpay_reference',
+            'failure_reason', 'failure_code',
+            'processed_at', 'refunded_at', 'failed_at',
+        ]
 
 class TransactionSerializer(serializers.ModelSerializer):
     """

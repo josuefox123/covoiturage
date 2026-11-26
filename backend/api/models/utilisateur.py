@@ -5,6 +5,8 @@ from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 import uuid
 
+from api.private_media import private_storage
+
 class UserManager(BaseUserManager):
     def create_user(self, phone, password=None, **extra_fields):
         if not phone:
@@ -64,6 +66,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     archived_at = models.DateTimeField(blank=True, null=True)
     archived_by = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='archived_users')
 
+    # SÉCURITÉ : les jetons JWT émis avant cette date sont refusés. Renseigné quand le mot de
+    # passe d'un administrateur change, pour fermer toutes ses sessions (voir api/signals.py).
+    tokens_valid_after = models.DateTimeField(blank=True, null=True, editable=False)
+
     objects: UserManager = UserManager()  # type: ignore[assignment]
 
     USERNAME_FIELD = 'phone'
@@ -100,10 +106,11 @@ class Vehicle(models.Model):
     license_plate = models.CharField(max_length=50)
     driver_license_number = models.CharField(max_length=100, blank=True, null=True)
     license_expiration = models.DateField(blank=True, null=True)
-    driver_license_photo = models.ImageField(upload_to='licenses/', blank=True, null=True)
+    # SÉCURITÉ : pièces justificatives hors de /media/ public (URL signées, voir api/private_media.py)
+    driver_license_photo = models.ImageField(upload_to='licenses/', storage=private_storage, blank=True, null=True)
     insurance_number = models.CharField(max_length=100, blank=True, null=True)
     insurance_expiration = models.DateField(blank=True, null=True)
-    insurance_photo = models.ImageField(upload_to='insurances/', blank=True, null=True)
+    insurance_photo = models.ImageField(upload_to='insurances/', storage=private_storage, blank=True, null=True)
     is_verified = models.BooleanField(default=False)
 
     class Meta:
@@ -156,10 +163,11 @@ class VerificationRequest(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='verification_request')
-    selfie = models.ImageField(upload_to='verifications/selfies/')
-    selfie_id = models.ImageField(upload_to='verifications/selfie_ids/', blank=True, null=True)
-    id_front = models.ImageField(upload_to='verifications/id_fronts/')
-    id_back = models.ImageField(upload_to='verifications/id_backs/')
+    # SÉCURITÉ : pièces d'identité hors de /media/ public (URL signées, voir api/private_media.py)
+    selfie = models.ImageField(upload_to='verifications/selfies/', storage=private_storage)
+    selfie_id = models.ImageField(upload_to='verifications/selfie_ids/', storage=private_storage, blank=True, null=True)
+    id_front = models.ImageField(upload_to='verifications/id_fronts/', storage=private_storage)
+    id_back = models.ImageField(upload_to='verifications/id_backs/', storage=private_storage)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
