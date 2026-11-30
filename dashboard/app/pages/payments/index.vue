@@ -1,11 +1,14 @@
 <!--
 ==========================================================
 Fichier :
-index.vue
+index.vue (paiements)
 
 Description :
-Composant / Vue de l'application Dashboard Zemy.
-Listing des paiements.
+Paiements Mobile Money reçus (FeexPay) : liste complète, recherche
+(référence, nom, téléphone), statut, service (trajet ou colis), période,
+tri, sélection, rapport Excel / PDF du tableau et export comptable du
+serveur (.xlsx / .pdf). Consultation seulement : aucune action groupée
+sur des paiements.
 
 Projet :
 Zemy
@@ -13,7 +16,6 @@ Zemy
 -->
 <template>
   <div>
-    <!-- Toast Notification -->
     <ToastNotification
       :show="toast.show"
       :type="toast.type"
@@ -22,176 +24,227 @@ Zemy
       @close="toast.show = false"
     />
 
-    <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-5">
       <div>
-        <h1 class="text-2xl font-bold text-text">Paiements</h1>
-        <p class="text-sm text-textLight mt-0.5">{{ payments.length }} paiements enregistrés</p>
+        <h1 class="text-2xl sm:text-3xl text-text">Paiements</h1>
+        <p class="text-sm text-textMuted mt-0.5">{{ payments.length.toLocaleString('fr-FR') }} paiement{{ payments.length > 1 ? 's' : '' }} enregistré{{ payments.length > 1 ? 's' : '' }}</p>
       </div>
-      <div class="flex space-x-3">
-        <button @click="exportExcel" class="inline-flex items-center px-4 py-2.5 bg-green-600 text-white font-medium rounded-xl hover:bg-green-700 shadow-sm transition-colors">
-          <Icon name="ph:file-xls" class="w-5 h-5 mr-2" />
-          Export Excel
-        </button>
-        <button @click="exportPDF" class="inline-flex items-center px-4 py-2.5 bg-red-600 text-white font-medium rounded-xl hover:bg-red-700 shadow-sm transition-colors">
-          <Icon name="ph:file-pdf" class="w-5 h-5 mr-2" />
-          Export PDF
+      <div class="flex gap-2 self-start sm:self-auto">
+        <button class="btn-secondary" title="Export comptable généré par le serveur" @click="downloadBlob('/payments/export-excel/', 'paiements_zemy.xlsx')">
+          <Icon name="ph:file-xls" class="w-4 h-4" /> Export comptable
         </button>
       </div>
     </div>
 
-    <!-- Filtres -->
-    <div class="bg-card rounded-xl border border-border p-4 mb-6 shadow-sm flex flex-col sm:flex-row gap-4">
-      <div class="flex-1">
-        <label class="block text-xs font-semibold text-textLight uppercase tracking-wider mb-2">Rechercher</label>
-        <div class="relative">
-          <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <Icon name="ph:magnifying-glass" class="w-5 h-5 text-textMuted" />
-          </div>
-          <input
-            v-model="filters.search"
-            type="text"
-            placeholder="ID Transaction, Téléphone..."
-            class="pl-10 w-full px-3 py-2 bg-background border border-border rounded-lg text-sm focus:ring-2 focus:ring-primary/20"
-            @keyup.enter="fetchData"
-          >
-        </div>
-      </div>
-      <div>
-        <label class="block text-xs font-semibold text-textLight uppercase tracking-wider mb-2">Statut</label>
-        <select v-model="filters.status" class="w-full sm:w-48 px-3 py-2 bg-background border border-border rounded-lg text-sm focus:ring-2 focus:ring-primary/20" @change="fetchData">
-          <option value="">Tous les statuts</option>
-          <option value="SUCCESS">Succès (SUCCESS)</option>
-          <option value="PENDING">En attente (PENDING)</option>
-          <option value="FAILED">Échoué (FAILED)</option>
-          <option value="REFUNDED">Remboursé (REFUNDED)</option>
-        </select>
-      </div>
-      <div class="flex items-end">
-        <button @click="fetchData" class="w-full sm:w-auto px-4 py-2 bg-primary/10 text-primary font-medium rounded-lg hover:bg-primary/20 transition-colors">
-          Filtrer
-        </button>
+    <!-- Chiffres de la sélection affichée -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+      <div v-for="s in statCards" :key="s.label" class="bg-card rounded-card shadow-card p-4">
+        <p class="text-xs font-semibold text-textMuted">{{ s.label }}</p>
+        <p class="text-xl font-display tabular-nums mt-1" :class="s.class">{{ s.value }}</p>
       </div>
     </div>
 
-    <!-- Table -->
-    <div class="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
-      <div class="overflow-x-auto w-full">
-        <table class="w-full text-left text-sm whitespace-nowrap">
-          <thead class="bg-background/60 text-textLight">
-            <tr>
-              <th class="px-5 py-3 font-semibold">ID Transaction</th>
-              <th class="px-5 py-3 font-semibold">Date</th>
-              <th class="px-5 py-3 font-semibold">Utilisateur</th>
-              <th class="px-5 py-3 font-semibold">Service</th>
-              <th class="px-5 py-3 font-semibold text-right">Montant</th>
-              <th class="px-5 py-3 font-semibold text-center">Statut</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            <tr v-if="pending">
-              <td colspan="6" class="py-10 text-center text-textMuted">Chargement...</td>
-            </tr>
-            <tr v-else-if="payments.length === 0">
-              <td colspan="6" class="py-10 text-center text-textMuted">Aucun paiement trouvé.</td>
-            </tr>
-            <tr v-for="payment in payments" :key="payment.id" class="hover:bg-background/30 transition-colors">
-              <td class="px-5 py-4 font-mono text-xs text-text">{{ payment.transaction_id }}</td>
-              <td class="px-5 py-4 text-textLight">{{ new Date(payment.created_at).toLocaleString() }}</td>
-              <td class="px-5 py-4">
-                <p class="font-medium text-text">{{ payment.user?.full_name || 'N/A' }}</p>
-                <p class="text-xs text-textLight">{{ payment.user?.phone }}</p>
-              </td>
-              <td class="px-5 py-4">
-                <span v-if="payment.booking" class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-primary/10 text-primary text-xs font-medium rounded-lg">
-                  <Icon name="ph:car" class="w-3.5 h-3.5" /> Trajet
-                </span>
-                <span v-else-if="payment.parcel" class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-secondary/10 text-secondary text-xs font-medium rounded-lg">
-                  <Icon name="ph:package" class="w-3.5 h-3.5" /> Colis
-                </span>
-                <span v-else class="text-textLight">Autre</span>
-              </td>
-              <td class="px-5 py-4 text-right font-semibold text-text">{{ payment.amount }} FCFA</td>
-              <td class="px-5 py-4 text-center">
-                <span 
-                  class="px-2.5 py-1 text-xs font-medium rounded-full"
-                  :class="{
-                    'bg-success/10 text-success': payment.status === 'SUCCESS',
-                    'bg-warning/10 text-warningDark': payment.status === 'PENDING',
-                    'bg-error/10 text-error': payment.status === 'FAILED',
-                    'bg-textLight/10 text-textLight': payment.status === 'REFUNDED'
-                  }"
-                >
-                  {{ payment.status }}
-                </span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+    <div class="bg-card rounded-card shadow-card overflow-hidden">
+      <TableToolbar
+        :table="table"
+        search-placeholder="Référence, nom, téléphone…"
+        period-label="Date du paiement"
+        :loading="pending"
+        @export="exporter"
+        @refresh="fetchData"
+      >
+        <template #filters>
+          <select v-model="statusFilter" class="filter-select" :class="{ 'is-active': statusFilter !== 'all' }" aria-label="Statut">
+            <option value="all">Tous les statuts</option>
+            <option v-for="(s, key) in STATUTS" :key="key" :value="key">{{ s.label }}</option>
+          </select>
+          <select v-model="serviceFilter" class="filter-select" :class="{ 'is-active': serviceFilter !== 'all' }" aria-label="Service">
+            <option value="all">Trajets et colis</option>
+            <option value="ride">Trajets</option>
+            <option value="parcel">Colis</option>
+          </select>
+        </template>
+      </TableToolbar>
+
+      <TableGrid
+        :table="table"
+        :loading="pending"
+        :row-label="(p) => p.transaction_id"
+        empty-title="Aucun paiement"
+        empty-text="Les paiements Mobile Money apparaîtront ici."
+        empty-icon="ph:credit-card"
+        @row-click="(p) => (detail = p)"
+      >
+        <template #cell-reference="{ row }">
+          <span class="font-mono text-xs text-text">{{ row.transaction_id }}</span>
+        </template>
+        <template #cell-date="{ row }">
+          <p class="text-text whitespace-nowrap">{{ formatDate(row.created_at) }}</p>
+          <p class="text-xs text-textMuted">{{ heure(row.created_at) }}</p>
+        </template>
+        <template #cell-user="{ row }">
+          <p class="font-medium text-text truncate max-w-[180px]">{{ row.user_details?.full_name || 'Sans nom' }}</p>
+          <p class="text-xs text-textMuted">{{ row.user_details?.phone }}</p>
+        </template>
+        <template #cell-service="{ row }">
+          <span class="inline-flex items-center gap-1.5 text-sm font-medium" :class="row.parcel ? 'text-secondary' : 'text-primary'">
+            <Icon :name="row.parcel ? 'ph:package' : 'ph:car-profile'" class="w-4 h-4" />
+            {{ service(row) }}
+          </span>
+        </template>
+        <template #cell-amount="{ row }">
+          <span class="font-bold text-text tabular-nums whitespace-nowrap">{{ formatFcfa(row.amount) }}</span>
+        </template>
+        <template #cell-status="{ row }">
+          <TableBadge :tone="statut(row).tone">{{ statut(row).label }}</TableBadge>
+        </template>
+      </TableGrid>
+
+      <TablePagination :table="table" />
     </div>
+    <div class="h-20"></div>
+
+    <TableBulkBar :table="table" @export="exporter" />
+
+    <TableDrawer
+      :show="!!detail"
+      :title="detail ? formatFcfa(detail.amount) : ''"
+      :subtitle="detail ? `${service(detail)} · ${formatDate(detail.created_at, true)}` : ''"
+      icon="ph:credit-card-fill"
+      :badges="detail ? [{ label: statut(detail).label, tone: statut(detail).tone }] : []"
+      :sections="detailSections"
+      @close="detail = null"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
+import { useDataTable, type Column, type DrawerSection } from '~/composables/useDataTable'
+import { useTableExport } from '~/composables/useTableExport'
+import { formatDate, formatFcfa, formatNumber } from '~/utils/tableExport'
 
 const { fetchApi } = useApi()
+const { fetchAll } = useFetchAll()
 
 const payments = ref<any[]>([])
 const pending = ref(true)
-
+const statusFilter = ref('all')
+const serviceFilter = ref('all')
+const detail = ref<any | null>(null)
 const toast = reactive({ show: false, type: 'success' as any, title: '', message: '' })
-const filters = reactive({ search: '', status: '' })
 
 function showToast(type: string, title: string, msg = '') {
   toast.type = type; toast.title = title; toast.message = msg; toast.show = true
 }
 
+const STATUTS: Record<string, { label: string; tone: any }> = {
+  SUCCESS: { label: 'Réussi', tone: 'success' },
+  PENDING: { label: 'En attente', tone: 'warning' },
+  FAILED: { label: 'Échoué', tone: 'danger' },
+  CANCELLED: { label: 'Annulé', tone: 'neutral' },
+  REFUNDED: { label: 'Remboursé', tone: 'info' },
+}
+const statut = (p: any) => STATUTS[p.status] || { label: p.status, tone: 'neutral' }
+const service = (p: any) => (p.parcel ? 'Colis' : p.booking ? 'Trajet' : 'Autre')
+const heure = (d: string) => (d ? new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '')
+
+const columns: Column[] = [
+  { key: 'reference', label: 'Référence', sortable: true, value: (p) => p.transaction_id },
+  { key: 'date', label: 'Date', sortable: true, value: (p) => p.created_at, exportValue: (p) => formatDate(p.created_at, true) },
+  { key: 'user', label: 'Payé par', sortable: true, value: (p) => p.user_details?.full_name || p.user_details?.phone },
+  { key: 'phone', label: 'Téléphone', exportOnly: true, value: (p) => p.user_details?.phone },
+  { key: 'service', label: 'Service', sortable: true, value: service },
+  { key: 'amount', label: 'Montant (FCFA)', sortable: true, align: 'right', numeric: true, value: (p) => Number(p.amount) || 0, exportValue: (p) => formatNumber(p.amount) },
+  { key: 'status', label: 'Statut', sortable: true, value: (p) => statut(p).label },
+  { key: 'provider', label: 'Prestataire', exportOnly: true, value: (p) => p.provider },
+]
+
+const table = useDataTable({
+  rows: payments,
+  columns,
+  searchText: (p) => [p.transaction_id, p.user_details?.full_name, p.user_details?.phone, p.user_details?.email],
+  dateOf: (p) => p.created_at,
+  filter: computed(() => (p: any) =>
+    (statusFilter.value === 'all' || p.status === statusFilter.value)
+    && (serviceFilter.value === 'all' || (serviceFilter.value === 'parcel' ? !!p.parcel : !!p.booking))),
+  defaultSort: { key: 'date', dir: 'desc' },
+})
+
+const reussis = (rows: any[]) => rows.filter((p) => p.status === 'SUCCESS')
+const somme = (rows: any[]) => rows.reduce((n, p) => n + (Number(p.amount) || 0), 0)
+
+const statCards = computed(() => {
+  const rows = table.filtered.value
+  return [
+    { label: 'Encaissé (paiements réussis)', value: formatFcfa(somme(reussis(rows))), class: 'text-success' },
+    { label: 'Paiements réussis', value: reussis(rows).length.toLocaleString('fr-FR'), class: 'text-text' },
+    { label: 'En attente', value: rows.filter((p) => p.status === 'PENDING').length.toLocaleString('fr-FR'), class: 'text-warning-dark' },
+    { label: 'Échoués', value: rows.filter((p) => p.status === 'FAILED').length.toLocaleString('fr-FR'), class: 'text-error' },
+  ]
+})
+
+const exporter = useTableExport({
+  title: 'Paiements',
+  table,
+  periodName: 'Paiement',
+  filters: () => [
+    statusFilter.value !== 'all' && `Statut : ${STATUTS[statusFilter.value]?.label}`,
+    serviceFilter.value !== 'all' && `Service : ${serviceFilter.value === 'parcel' ? 'colis' : 'trajets'}`,
+  ],
+  totals: (rows) => [`${rows.length} paiement${rows.length > 1 ? 's' : ''}`, `Encaissé : ${formatFcfa(somme(reussis(rows)))}`],
+  onBlocked: () => showToast('warning', 'Rapport bloqué', 'Autorisez les fenêtres pop-up pour ce site, puis réessayez.'),
+})
+
+const detailSections = computed<DrawerSection[]>(() => {
+  const p = detail.value
+  if (!p) return []
+  const b = p.booking_details
+  return [
+    { title: 'Paiement', items: [
+      { label: 'Montant', value: formatFcfa(p.amount), strong: true },
+      { label: 'Statut', value: statut(p).label, tone: statut(p).tone },
+      { label: 'Référence', value: p.transaction_id, mono: true },
+      { label: 'Prestataire', value: p.provider },
+      { label: 'Date', value: formatDate(p.created_at, true) },
+      { label: 'Dernière vérification', value: p.last_verification_at ? formatDate(p.last_verification_at, true) : null },
+    ] },
+    { title: 'Payé par', items: [
+      { label: 'Nom', value: p.user_details?.full_name || '' },
+      { label: 'Téléphone', value: p.user_details?.phone },
+      { label: 'E-mail', value: p.user_details?.email || '' },
+    ] },
+    ...(b ? [{ title: 'Réservation', items: [
+      { label: 'Trajet', value: `${b.departure_location || b.ride_details?.departure_location} → ${b.arrival_location || b.ride_details?.arrival_location}` },
+      { label: 'Places', value: b.seats_booked },
+      { label: 'Commission Zemy', value: b.pricing_breakdown?.zemy_amount != null ? formatFcfa(b.pricing_breakdown.zemy_amount) : null },
+    ] }] : []),
+  ]
+})
+
 async function fetchData() {
   pending.value = true
   try {
-    let url = '/payments/?'
-    if (filters.search) url += `search=${encodeURIComponent(filters.search)}&`
-    if (filters.status) url += `status=${encodeURIComponent(filters.status)}&`
-    
-    const res = await fetchApi<any>(url)
-    payments.value = Array.isArray(res) ? res : res.results || []
-  } catch (e) {
+    payments.value = await fetchAll('/payments/')
+  } catch {
     showToast('error', 'Erreur', 'Impossible de charger les paiements.')
   } finally {
     pending.value = false
   }
 }
 
-function exportQuery() {
-  const query: Record<string, string> = {}
-  if (filters.search) query.search = filters.search
-  if (filters.status) query.status = filters.status
-  return query
-}
-
-function exportExcel() {
-  downloadBlob('/payments/export-excel/', 'paiements_zemy.xlsx')
-}
-
-function exportPDF() {
-  downloadBlob('/payments/export-pdf/', 'paiements_zemy.pdf')
-}
-
+/** Export comptable généré par le serveur (tous les paiements). */
 async function downloadBlob(endpoint: string, filename: string) {
   try {
-    showToast('success', 'Export', 'Génération en cours...')
-    // Passe par fetchApi : le jeton admin est envoyé et un 401 renvoie vers la connexion
-    const blob = await fetchApi<Blob>(endpoint, { query: exportQuery(), responseType: 'blob' })
-
+    showToast('info', 'Export comptable', 'Génération en cours…')
+    const blob = await fetchApi<Blob>(endpoint, { responseType: 'blob' })
     const objectUrl = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = objectUrl
     link.download = filename
     link.click()
     setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000)
-  } catch (e) {
+  } catch {
     showToast('error', 'Erreur', 'Impossible de générer l\'export.')
   }
 }

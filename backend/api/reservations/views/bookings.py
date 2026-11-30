@@ -26,6 +26,20 @@ class BookingViewSet(viewsets.ModelViewSet):
     queryset = Booking.objects.all()
     serializer_class = BookingSerializer
 
+    def perform_destroy(self, instance):
+        """
+        Suppression réservée aux administrateurs (passagers et conducteurs annulent),
+        et jamais pour une réservation payée ou réalisée : son historique est conservé.
+        """
+        from rest_framework.exceptions import PermissionDenied, ValidationError
+        from ...services.suppression import raison_refus_reservation
+        if not getattr(self.request.user, 'is_staff', False):
+            raise PermissionDenied("Annulez la réservation au lieu de la supprimer.")
+        raison = raison_refus_reservation(instance)
+        if raison:
+            raise ValidationError({"error": raison})
+        instance.delete()
+
     def get_queryset(self):
         user = self.request.user
         queryset = super().get_queryset().select_related('passenger', 'ride', 'ride__driver', 'ride__vehicle').prefetch_related('ride__driver__vehicles')

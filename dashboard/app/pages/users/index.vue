@@ -1,18 +1,21 @@
 <!--
 ==========================================================
 Fichier :
-index.vue
+index.vue (utilisateurs)
 
 Description :
-Composant / Vue de l'application Dashboard Zemy pour la gestion des utilisateurs (Actifs et Archives via onglets).
+Utilisateurs en trois onglets (actifs, archivés, administrateurs), liste
+complète : recherche, vérification, période (inscription ou archivage),
+tri, sélection, archivage / restauration / suppression définitive en
+groupe (votre propre compte et les comptes ayant un historique de
+paiement sont protégés), rapport Excel / PDF et fiche détaillée.
 
 Projet :
 Zemy
 ==========================================================
 -->
 <template>
-  <div>
-    <!-- Toast Notification -->
+  <div class="pb-24">
     <ToastNotification
       :show="toast.show"
       :type="toast.type"
@@ -21,45 +24,10 @@ Zemy
       @close="toast.show = false"
     />
 
-    <!-- Archive Modal -->
-    <ArchiveModal
-      :show="archiveModal.show"
-      :user="archiveModal.user"
-      @close="archiveModal.show = false"
-      @confirm="confirmArchive"
-    />
-
-    <!-- Restore Modal -->
-    <RestoreModal
-      :show="restoreModal.show"
-      :user="restoreModal.user"
-      @close="restoreModal.show = false"
-      @confirm="confirmRestore"
-    />
-
-    <!-- Permanent Delete Modal -->
-    <PermanentDeleteModal
-      :show="deleteModal.show"
-      :user="deleteModal.user"
-      @close="deleteModal.show = false"
-      @confirm="confirmPermanentDelete"
-    />
-
-    <!-- User Form Modal (Ajouter / Modifier) -->
-    <UserFormModal
-      :show="formModal.show"
-      :user="formModal.user"
-      @close="formModal.show = false"
-      @saved="onSaved"
-    />
-
-    <!-- User Detail Modal -->
-    <UserDetailModal
-      :show="detailModal.show"
-      :user="detailModal.user"
-      @close="detailModal.show = false"
-      @edit="openEditModal"
-    />
+    <ArchiveModal :show="archiveModal.show" :user="archiveModal.user" @close="archiveModal.show = false" @confirm="confirmArchive" />
+    <RestoreModal :show="restoreModal.show" :user="restoreModal.user" @close="restoreModal.show = false" @confirm="confirmRestore" />
+    <PermanentDeleteModal :show="deleteModal.show" :user="deleteModal.user" @close="deleteModal.show = false" @confirm="confirmPermanentDelete" />
+    <UserFormModal :show="formModal.show" :user="formModal.user" @close="formModal.show = false" @saved="onSaved" />
 
     <!-- Admin Creation Modal -->
     <div v-if="adminModal.show" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
@@ -96,399 +64,341 @@ Zemy
       </div>
     </div>
 
-    <!-- Page Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-5">
       <div>
-        <h1 class="text-2xl font-bold text-text">Utilisateurs</h1>
-        <p class="text-sm text-textLight mt-0.5">
-          {{ filteredUsers.length }} {{ activeTab === 'admins' ? 'administrateurs' : (activeTab === 'active' ? 'utilisateurs actifs' : 'utilisateurs archivés') }}
-        </p>
+        <h1 class="text-2xl sm:text-3xl text-text">Utilisateurs</h1>
+        <p class="text-sm text-textMuted mt-0.5">{{ subtitle }}</p>
       </div>
-      <button
-        v-if="activeTab === 'active'"
-        @click="openCreateModal"
-        class="inline-flex items-center px-4 py-2.5 bg-primary text-white font-medium rounded-xl hover:bg-primary-dark transition-colors shadow-sm shadow-primary/30"
-      >
-        <Icon name="ph:user-plus" class="w-5 h-5 mr-2" />
-        Ajouter un utilisateur
+      <button v-if="activeTab === 'active'" class="btn-primary self-start sm:self-auto" @click="openCreateModal">
+        <Icon name="ph:user-plus-bold" class="w-4 h-4" /> Ajouter un utilisateur
       </button>
-      <button
-        v-if="activeTab === 'admins'"
-        @click="openAdminModal"
-        class="inline-flex items-center px-4 py-2.5 bg-primary text-white font-medium rounded-xl hover:bg-primary-dark transition-colors shadow-sm shadow-primary/30"
-      >
-        <Icon name="ph:shield-plus" class="w-5 h-5 mr-2" />
-        Ajouter un administrateur
+      <button v-if="activeTab === 'admins'" class="btn-primary self-start sm:self-auto" @click="openAdminModal">
+        <Icon name="ph:shield-plus-bold" class="w-4 h-4" /> Ajouter un administrateur
       </button>
     </div>
 
-    <!-- Tabs -->
-    <div class="flex overflow-x-auto border-b border-border mb-6 whitespace-nowrap scrollbar-none">
+    <!-- Onglets -->
+    <div class="inline-flex bg-card rounded-xl p-1 shadow-card mb-5 overflow-x-auto max-w-full" role="tablist">
       <button
-        @click="activeTab = 'active'"
-        class="px-5 py-3 font-medium text-sm border-b-2 transition-all flex items-center gap-1.5 flex-shrink-0"
-        :class="activeTab === 'active' ? 'border-primary text-primary font-semibold' : 'border-transparent text-textLight hover:text-text'"
+        v-for="tab in TABS"
+        :key="tab.key"
+        role="tab"
+        :aria-selected="activeTab === tab.key"
+        class="h-9 px-4 rounded-lg text-sm font-semibold flex items-center gap-2 whitespace-nowrap transition-colors"
+        :class="activeTab === tab.key ? 'bg-primary text-white shadow-active' : 'text-textLight hover:text-primary'"
+        @click="activeTab = tab.key"
       >
-        <span class="w-2 h-2 rounded-full bg-success"></span>
-        Utilisateurs Actifs
-      </button>
-      <button
-        @click="activeTab = 'archived'"
-        class="px-5 py-3 font-medium text-sm border-b-2 transition-all flex items-center gap-1.5 flex-shrink-0"
-        :class="activeTab === 'archived' ? 'border-warning text-warning-dark font-semibold' : 'border-transparent text-textLight hover:text-text'"
-      >
-        <span class="w-2 h-2 rounded-full bg-warning"></span>
-        Archives
-      </button>
-      <button
-        @click="activeTab = 'admins'"
-        class="px-5 py-3 font-medium text-sm border-b-2 transition-all flex items-center gap-1.5 flex-shrink-0"
-        :class="activeTab === 'admins' ? 'border-primary text-primary font-semibold' : 'border-transparent text-textLight hover:text-text'"
-      >
-        <span class="w-2 h-2 rounded-full bg-primary"></span>
-        Administrateurs
+        <Icon :name="tab.icon" class="w-4 h-4" />
+        {{ tab.label }}
       </button>
     </div>
 
-    <!-- Search & Filters -->
-    <div class="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
-      <div class="p-4 border-b border-border flex flex-col sm:flex-row gap-3">
-        <div class="relative flex-1">
-          <Icon name="ph:magnifying-glass" class="absolute left-3 top-1/2 -translate-y-1/2 text-textMuted w-4 h-4" />
-          <input
-            v-model="search"
-            type="text"
-            :placeholder="activeTab === 'active' ? 'Rechercher par nom, téléphone ou email...' : 'Rechercher un utilisateur archivé par nom, téléphone, email ou raison...'"
-            class="w-full pl-9 pr-4 py-2.5 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-sm transition-all"
-          />
-        </div>
-        <select
-          v-if="activeTab === 'active'"
-          v-model="filterVerified"
-          class="border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-card text-text"
-        >
-          <option value="">Tous les statuts</option>
-          <option value="true">Vérifiés</option>
-          <option value="false">Non vérifiés</option>
-        </select>
-      </div>
+    <div class="bg-card rounded-card shadow-card overflow-hidden">
+      <TableToolbar
+        :table="table"
+        :search-placeholder="activeTab === 'archived' ? 'Nom, téléphone, e-mail, raison…' : 'Nom, téléphone ou e-mail…'"
+        :period-label="activeTab === 'archived' ? 'Date d\'archivage' : 'Date d\'inscription'"
+        :loading="pending"
+        @export="exporter"
+        @refresh="fetchUsers"
+      >
+        <template v-if="activeTab !== 'archived'" #filters>
+          <select v-model="filterVerified" class="filter-select" :class="{ 'is-active': filterVerified }" aria-label="Vérification">
+            <option value="">Vérifiés et non vérifiés</option>
+            <option value="true">Identité vérifiée</option>
+            <option value="false">Non vérifiés</option>
+          </select>
+        </template>
+      </TableToolbar>
 
-      <!-- Table -->
-      <div class="overflow-x-auto w-full">
-        <table class="w-full text-left text-sm whitespace-nowrap">
-          <!-- Table Header -->
-          <thead class="bg-background/60 text-textLight">
-            <tr v-if="activeTab === 'active' || activeTab === 'admins'">
-              <th class="px-5 py-3 font-semibold">Utilisateur</th>
-              <th class="px-5 py-3 font-semibold">Contact</th>
-              <th class="px-5 py-3 font-semibold">Statut</th>
-              <th class="px-5 py-3 font-semibold">Inscription</th>
-              <th class="px-5 py-3 font-semibold text-right">Actions</th>
-            </tr>
-            <tr v-else>
-              <th class="px-5 py-3 font-semibold">Photo</th>
-              <th class="px-5 py-3 font-semibold">Nom</th>
-              <th class="px-5 py-3 font-semibold">Email</th>
-              <th class="px-5 py-3 font-semibold">Téléphone</th>
-              <th class="px-5 py-3 font-semibold">Inscription</th>
-              <th class="px-5 py-3 font-semibold">Archivé le</th>
-              <th class="px-5 py-3 font-semibold">Archivé par</th>
-              <th class="px-5 py-3 font-semibold">Raison</th>
-              <th class="px-5 py-3 font-semibold text-right">Actions</th>
-            </tr>
-          </thead>
+      <TableGrid
+        :table="table"
+        :loading="pending"
+        :row-label="nom"
+        :empty-title="activeTab === 'archived' ? 'Aucun compte archivé' : 'Aucun utilisateur'"
+        :empty-text="activeTab === 'archived' ? 'Les comptes archivés apparaîtront ici.' : 'Les inscriptions apparaîtront ici.'"
+        empty-icon="ph:users-three"
+        @row-click="openDetail"
+      >
+        <template #cell-user="{ row }">
+          <div class="flex items-center gap-3 min-w-[180px]">
+            <div class="w-9 h-9 rounded-full flex items-center justify-center font-bold overflow-hidden flex-shrink-0" :class="row.is_archived ? 'bg-warning-light text-warning-dark' : 'bg-primary-light text-primary'">
+              <img v-if="row.avatar" :src="getMediaUrl(row.avatar)" alt="" class="w-full h-full object-cover">
+              <span v-else>{{ nom(row).charAt(0).toUpperCase() }}</span>
+            </div>
+            <div class="min-w-0">
+              <p class="font-semibold text-text truncate flex items-center gap-1.5">
+                {{ nom(row) }}
+                <span v-if="row.is_staff" class="text-[10px] font-bold text-primary bg-primary-light px-1.5 py-0.5 rounded-md">Admin</span>
+                <span v-if="row.id === meId" class="text-[10px] font-bold text-ink bg-accent-light px-1.5 py-0.5 rounded-md">Vous</span>
+              </p>
+              <p class="text-xs text-textMuted flex items-center gap-1">
+                <Icon name="ph:star-fill" class="w-3 h-3 text-accent" /> {{ row.rating != null ? row.rating : '–' }}
+              </p>
+            </div>
+          </div>
+        </template>
+        <template #cell-contact="{ row }">
+          <p class="font-medium text-text whitespace-nowrap">{{ row.phone }}</p>
+          <p class="text-xs text-textMuted truncate max-w-[200px]">{{ row.email || '—' }}</p>
+        </template>
+        <template #cell-verified="{ row }">
+          <TableBadge :tone="row.is_verified ? 'success' : 'warning'">{{ row.is_verified ? 'Vérifié' : 'Non vérifié' }}</TableBadge>
+        </template>
+        <template #cell-created="{ row }">
+          <span class="text-textLight whitespace-nowrap">{{ formatDate(row.created_at) }}</span>
+        </template>
+        <template #cell-archived="{ row }">
+          <p class="text-text whitespace-nowrap">{{ formatDate(row.archived_at) }}</p>
+          <p class="text-xs text-textMuted">par {{ row.archived_by_name || '—' }}</p>
+        </template>
+        <template #cell-reason="{ row }">
+          <span class="text-textLight line-clamp-2 max-w-[240px]" :title="row.archive_reason">{{ row.archive_reason || '—' }}</span>
+        </template>
+        <template #actions="{ row }">
+          <button class="row-action" title="Voir la fiche" @click="openDetail(row)"><Icon name="ph:eye" class="w-5 h-5" /></button>
+          <template v-if="activeTab !== 'archived'">
+            <button class="row-action" title="Modifier" @click="openEditModal(row)"><Icon name="ph:pencil-simple" class="w-5 h-5" /></button>
+            <button v-if="row.id !== meId" class="row-action row-action-warning" title="Archiver" @click="openArchiveModal(row)"><Icon name="ph:archive-box" class="w-5 h-5" /></button>
+          </template>
+          <template v-else>
+            <button class="row-action" title="Restaurer" @click="openRestoreModal(row)"><Icon name="ph:arrow-counter-clockwise" class="w-5 h-5" /></button>
+            <button class="row-action row-action-danger" title="Supprimer définitivement" @click="openDeleteModal(row)"><Icon name="ph:trash" class="w-5 h-5" /></button>
+          </template>
+        </template>
+      </TableGrid>
 
-          <!-- Table Body -->
-          <tbody class="divide-y divide-border">
-            <!-- Loader -->
-            <tr v-if="pending">
-              <td :colspan="activeTab === 'active' ? 5 : 9" class="py-16 text-center">
-                <div class="flex flex-col items-center space-y-3">
-                  <Icon name="ph:spinner-gap" class="w-8 h-8 text-primary animate-spin" />
-                  <p class="text-textMuted text-sm">Chargement des utilisateurs...</p>
-                </div>
-              </td>
-            </tr>
-
-            <!-- Empty state -->
-            <tr v-else-if="filteredUsers.length === 0">
-              <td :colspan="activeTab === 'active' ? 5 : 9" class="py-16 text-center">
-                <div class="flex flex-col items-center space-y-3">
-                  <div class="w-14 h-14 rounded-full bg-background flex items-center justify-center">
-                    <Icon :name="activeTab === 'active' ? 'ph:user-minus' : 'ph:archive-box'" class="w-7 h-7 text-textMuted" />
-                  </div>
-                  <p class="text-text font-medium">Aucun utilisateur trouvé</p>
-                  <p class="text-textMuted text-sm">Essayez de modifier vos filtres ou de faire une autre recherche</p>
-                </div>
-              </td>
-            </tr>
-
-            <!-- Rows -->
-            <template v-else>
-              <!-- Active & Admin Users Rows -->
-              <template v-if="activeTab === 'active' || activeTab === 'admins'">
-                <tr
-                  v-for="user in paginatedUsers"
-                  :key="user.id"
-                  class="hover:bg-background/30 transition-colors group"
-                >
-                  <td class="px-5 py-4">
-                    <div class="flex items-center space-x-3">
-                      <div class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold overflow-hidden flex-shrink-0">
-                        <img v-if="user.avatar" :src="getMediaUrl(user.avatar)" alt="" class="w-full h-full object-cover" />
-                        <span v-else>{{ (user.full_name || user.phone)?.charAt(0)?.toUpperCase() }}</span>
-                      </div>
-                      <div>
-                        <div class="flex items-center gap-1.5">
-                          <p class="font-semibold text-text">{{ user.full_name || 'Anonyme' }}</p>
-                          <span v-if="user.is_staff" class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-bold rounded-md bg-primary/10 text-primary border border-primary/20 uppercase tracking-wider">
-                            Admin
-                          </span>
-                        </div>
-                        <div class="flex items-center text-xs text-textMuted">
-                          <Icon name="ph:star-fill" class="text-warning mr-0.5 w-3 h-3" />
-                          {{ user.rating != null ? user.rating : '–' }}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-
-                  <td class="px-5 py-4">
-                    <p class="font-medium text-text">{{ user.phone }}</p>
-                    <p class="text-xs text-textLight">{{ user.email || '—' }}</p>
-                  </td>
-
-                  <td class="px-5 py-4">
-                    <div class="flex flex-col gap-1.5">
-                      <span class="inline-flex items-center px-2.5 py-1 text-xs font-medium rounded-full bg-success/15 text-success w-fit">
-                        <span class="w-1.5 h-1.5 rounded-full mr-1.5 bg-success animate-pulse"></span>
-                        Actif
-                      </span>
-                      <span
-                        class="inline-flex items-center px-2.5 py-1 text-xs font-medium rounded-full w-fit"
-                        :class="user.is_verified ? 'bg-primary/10 text-primary' : 'bg-warning/10 text-warning-dark'"
-                      >
-                        {{ user.is_verified ? 'Vérifié' : 'Non vérifié' }}
-                      </span>
-                    </div>
-                  </td>
-
-                  <td class="px-5 py-4 text-textLight text-sm">
-                    {{ user.created_at ? new Date(user.created_at).toLocaleDateString('fr-FR') : '—' }}
-                  </td>
-
-                  <td class="px-5 py-4">
-                    <div class="flex items-center justify-end space-x-2">
-                      <!-- Détails -->
-                      <button
-                        @click="openDetailModal(user)"
-                        class="p-2 bg-primary text-white shadow-sm hover:bg-primary-dark rounded-lg transition-colors flex items-center justify-center"
-                        title="Voir les détails"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                          <circle cx="12" cy="12" r="3" />
-                        </svg>
-                      </button>
-                      <!-- Modifier -->
-                      <button
-                        @click="openEditModal(user)"
-                        class="p-2 bg-secondary text-white shadow-sm hover:bg-secondary-dark rounded-lg transition-colors flex items-center justify-center"
-                        title="Modifier"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                        </svg>
-                      </button>
-                      <!-- Archiver -->
-                      <button
-                        @click="openArchiveModal(user)"
-                        class="p-2 bg-warning text-white shadow-sm hover:bg-warning-dark rounded-lg transition-colors flex items-center justify-center"
-                        title="Archiver"
-                      >
-                        <Icon name="ph:archive-box" class="w-5 h-5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              </template>
-
-              <!-- Archived Users Rows -->
-              <template v-else>
-                <tr
-                  v-for="user in paginatedUsers"
-                  :key="user.id"
-                  class="hover:bg-background/30 transition-colors group"
-                >
-                  <!-- Photo -->
-                  <td class="px-5 py-4">
-                    <div class="w-10 h-10 rounded-full bg-warning/10 flex items-center justify-center text-warning font-bold overflow-hidden flex-shrink-0">
-                      <img v-if="user.avatar" :src="getMediaUrl(user.avatar)" alt="" class="w-full h-full object-cover" />
-                      <span v-else>{{ (user.full_name || user.phone)?.charAt(0)?.toUpperCase() }}</span>
-                    </div>
-                  </td>
-
-                  <!-- Nom -->
-                  <td class="px-5 py-4 font-semibold text-text">
-                    {{ user.full_name || 'Anonyme' }}
-                  </td>
-
-                  <!-- Email -->
-                  <td class="px-5 py-4 text-textLight">
-                    {{ user.email || '—' }}
-                  </td>
-
-                  <!-- Téléphone -->
-                  <td class="px-5 py-4 font-medium text-text">
-                    {{ user.phone }}
-                  </td>
-
-                  <!-- Inscription -->
-                  <td class="px-5 py-4 text-textLight text-sm">
-                    {{ user.created_at ? new Date(user.created_at).toLocaleDateString('fr-FR') : '—' }}
-                  </td>
-
-                  <!-- Archivé le -->
-                  <td class="px-5 py-4 text-textLight text-sm font-medium text-warning-dark">
-                    {{ user.archived_at ? new Date(user.archived_at).toLocaleDateString('fr-FR') : '—' }}
-                  </td>
-
-                  <!-- Archivé par -->
-                  <td class="px-5 py-4 text-text">
-                    <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold rounded bg-background border border-border">
-                      {{ user.archived_by_name || 'Admin' }}
-                    </span>
-                  </td>
-
-                  <!-- Raison -->
-                  <td class="px-5 py-4 text-textLight max-w-xs truncate" :title="user.archive_reason">
-                    {{ user.archive_reason || '—' }}
-                  </td>
-
-                  <!-- Actions -->
-                  <td class="px-5 py-4">
-                    <div class="flex items-center justify-end space-x-2">
-                      <!-- Restaurer -->
-                      <button
-                        @click="openRestoreModal(user)"
-                        class="p-2 bg-success text-white shadow-sm hover:bg-success-dark rounded-lg transition-colors flex items-center justify-center"
-                        title="Restaurer l'utilisateur"
-                      >
-                        <Icon name="ph:arrow-counter-clockwise" class="w-5 h-5" />
-                      </button>
-                      <!-- Supprimer définitivement -->
-                      <button
-                        @click="openDeleteModal(user)"
-                        class="p-2 bg-error text-white shadow-sm hover:bg-red-700 rounded-lg transition-colors flex items-center justify-center"
-                        title="Supprimer définitivement"
-                      >
-                        <Icon name="ph:trash" class="w-5 h-5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              </template>
-            </template>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Footer -->
-      <div class="p-4 border-t border-border flex items-center justify-between text-sm text-textLight">
-        <span>Affichage de {{ paginatedUsers.length }} sur {{ filteredUsers.length }} résultat(s)</span>
-        <div class="flex items-center space-x-1">
-          <button
-            class="px-3 py-1.5 rounded-lg border border-border hover:bg-background disabled:opacity-40 transition-colors"
-            :disabled="page <= 1"
-            @click="page--"
-          >
-            <Icon name="ph:caret-left" class="w-4 h-4" />
-          </button>
-          <span class="px-3 py-1.5 text-text font-medium">Page {{ page }} / {{ totalPages || 1 }}</span>
-          <button
-            class="px-3 py-1.5 rounded-lg border border-border hover:bg-background disabled:opacity-40 transition-colors"
-            :disabled="page >= totalPages"
-            @click="page++"
-          >
-            <Icon name="ph:caret-right" class="w-4 h-4" />
-          </button>
-        </div>
-      </div>
+      <TablePagination :table="table" />
     </div>
+
+    <TableBulkBar :table="table" @export="exporter">
+      <template v-if="activeTab === 'active'">
+        <button class="bulk-btn bulk-btn-warning" @click="bulk = 'archive'"><Icon name="ph:archive-box" class="w-4 h-4" /> Archiver</button>
+      </template>
+      <template v-else-if="activeTab === 'archived'">
+        <button class="bulk-btn" @click="bulk = 'restore'"><Icon name="ph:arrow-counter-clockwise" class="w-4 h-4" /> Restaurer</button>
+        <button class="bulk-btn bulk-btn-danger" @click="bulk = 'delete'"><Icon name="ph:trash" class="w-4 h-4" /> Supprimer</button>
+      </template>
+    </TableBulkBar>
+
+    <TableBulkModal
+      :show="bulk === 'archive'"
+      title="Archiver les comptes sélectionnés ?"
+      description="Les comptes archivés ne peuvent plus se connecter. Vous pourrez les restaurer depuis l'onglet Archives."
+      confirm-label="Archiver"
+      tone="warning"
+      icon="ph:archive-box"
+      reason-label="Motif de l'archivage"
+      reason-placeholder="Ex. : comptes en double, fraude signalée…"
+      reason-required
+      :rows="table.selectedRows.value"
+      :item-label="nom"
+      :skip="(u) => u.id === meId ? 'votre propre compte' : null"
+      :action="(u, motif) => fetchApi(`/users/${u.id}/archive/`, { method: 'POST', body: { reason: motif } })"
+      @close="bulk = null"
+      @done="(r) => onBulkDone(r, 'archivé')"
+    />
+    <TableBulkModal
+      :show="bulk === 'restore'"
+      title="Restaurer les comptes sélectionnés ?"
+      description="Les comptes restaurés peuvent de nouveau se connecter à l'application."
+      confirm-label="Restaurer"
+      icon="ph:arrow-counter-clockwise"
+      :rows="table.selectedRows.value"
+      :item-label="nom"
+      :action="(u) => fetchApi(`/users/${u.id}/restore/`, { method: 'POST' })"
+      @close="bulk = null"
+      @done="(r) => onBulkDone(r, 'restauré')"
+    />
+    <TableBulkModal
+      :show="bulk === 'delete'"
+      title="Supprimer définitivement ces comptes ?"
+      description="Cette action est irréversible : le compte et ses données disparaissent. Les comptes qui ont un historique de paiement restent archivés pour la comptabilité."
+      confirm-label="Supprimer"
+      tone="danger"
+      icon="ph:trash"
+      require-text="SUPPRIMER"
+      :rows="table.selectedRows.value"
+      :item-label="nom"
+      :skip="(u) => u.id === meId ? 'votre propre compte' : null"
+      :action="(u) => fetchApi(`/users/${u.id}/permanent-delete/`, { method: 'DELETE' })"
+      @close="bulk = null"
+      @done="(r) => onBulkDone(r, 'supprimé')"
+    />
+
+    <TableDrawer
+      :show="!!detail"
+      :title="detail ? nom(detail) : ''"
+      :subtitle="detail?.phone"
+      :image="detail?.avatar ? getMediaUrl(detail.avatar) : undefined"
+      :initial="detail ? nom(detail).charAt(0).toUpperCase() : ''"
+      :badges="detailBadges"
+      :sections="detailSections"
+      @close="detail = null"
+    >
+      <template #actions>
+        <template v-if="detail && !detail.is_archived">
+          <button class="btn-secondary" @click="openEditModal(detail); detail = null"><Icon name="ph:pencil-simple" class="w-4 h-4" /> Modifier</button>
+          <button v-if="detail.id !== meId" class="btn-secondary" @click="openArchiveModal(detail); detail = null"><Icon name="ph:archive-box" class="w-4 h-4" /> Archiver</button>
+        </template>
+        <template v-else-if="detail">
+          <button class="btn-secondary" @click="openRestoreModal(detail); detail = null"><Icon name="ph:arrow-counter-clockwise" class="w-4 h-4" /> Restaurer</button>
+          <button class="btn-danger" @click="openDeleteModal(detail); detail = null"><Icon name="ph:trash" class="w-4 h-4" /> Supprimer</button>
+        </template>
+      </template>
+    </TableDrawer>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, reactive, watch } from 'vue'
+import { useDataTable, type Column, type DrawerSection } from '~/composables/useDataTable'
+import { useTableExport } from '~/composables/useTableExport'
+import { formatDate } from '~/utils/tableExport'
 
 const { fetchApi } = useApi()
+const { fetchAll } = useFetchAll()
+const { user: authUser } = useAuth()
+const meId = computed(() => authUser.value?.id)
 
-// --- State ---
-const activeTab = ref<'active' | 'archived' | 'admins'>('active')
+type Tab = 'active' | 'archived' | 'admins'
+const TABS: { key: Tab; label: string; icon: string }[] = [
+  { key: 'active', label: 'Utilisateurs actifs', icon: 'ph:users' },
+  { key: 'archived', label: 'Archives', icon: 'ph:archive-box' },
+  { key: 'admins', label: 'Administrateurs', icon: 'ph:shield-check' },
+]
+
+const activeTab = ref<Tab>('active')
 const users = ref<any[]>([])
 const pending = ref(true)
-const search = ref('')
 const filterVerified = ref('')
-const page = ref(1)
-const pageSize = ref(10)
+const bulk = ref<null | 'archive' | 'restore' | 'delete'>(null)
+const detail = ref<any | null>(null)
 
-// --- Modals ---
 const formModal = reactive({ show: false, user: null as any })
-const detailModal = reactive({ show: false, user: null as any })
 const archiveModal = reactive({ show: false, user: null as any })
 const restoreModal = reactive({ show: false, user: null as any })
 const deleteModal = reactive({ show: false, user: null as any })
-
 const adminModal = reactive({ show: false, loading: false })
 const adminForm = reactive({ full_name: '', email: '', phone: '' })
 
-// --- Toast ---
-const toast = reactive({
-  show: false,
-  type: 'success' as 'success' | 'error' | 'warning' | 'info',
-  title: '',
-  message: '',
-})
-
+const toast = reactive({ show: false, type: 'success' as 'success' | 'error' | 'warning' | 'info', title: '', message: '' })
 function showToast(type: typeof toast.type, title: string, message = '') {
-  toast.type = type
-  toast.title = title
-  toast.message = message
-  toast.show = true
+  toast.type = type; toast.title = title; toast.message = message; toast.show = true
 }
 
-// --- Computed ---
-const filteredUsers = computed(() => {
-  let list = users.value
-  if (search.value.trim()) {
-    const q = search.value.toLowerCase()
-    list = list.filter(u =>
-      u.full_name?.toLowerCase().includes(q) ||
-      u.phone?.toLowerCase().includes(q) ||
-      u.email?.toLowerCase().includes(q) ||
-      u.archive_reason?.toLowerCase().includes(q)
-    )
+const nom = (u: any) => u?.full_name || u?.phone || 'Sans nom'
+
+const subtitle = computed(() => {
+  const n = users.value.length
+  const [un, plusieurs] = activeTab.value === 'admins'
+    ? ['administrateur', 'administrateurs']
+    : activeTab.value === 'archived'
+      ? ['compte archivé', 'comptes archivés']
+      : ['utilisateur actif', 'utilisateurs actifs']
+  return `${n.toLocaleString('fr-FR')} ${n > 1 ? plusieurs : un}`
+})
+
+// --- Tableau ---
+const columns = computed<Column[]>(() => {
+  const base: Column[] = [
+    { key: 'user', label: 'Utilisateur', sortable: true, value: nom },
+    { key: 'contact', label: 'Téléphone', sortable: true, value: (u) => u.phone },
+    { key: 'email', label: 'E-mail', exportOnly: true, value: (u) => u.email },
+  ]
+  if (activeTab.value === 'archived') {
+    return [
+      ...base,
+      { key: 'archived', label: 'Archivé le', sortable: true, value: (u) => u.archived_at, exportValue: (u) => formatDate(u.archived_at, true) },
+      { key: 'archived_by', label: 'Archivé par', exportOnly: true, value: (u) => u.archived_by_name },
+      { key: 'reason', label: 'Motif', value: (u) => u.archive_reason },
+      { key: 'created', label: 'Inscription', sortable: true, value: (u) => u.created_at, exportValue: (u) => formatDate(u.created_at) },
+      { key: 'id', label: 'Identifiant', exportOnly: true },
+    ]
   }
-  if (activeTab.value === 'active' && filterVerified.value !== '') {
-    const v = filterVerified.value === 'true'
-    list = list.filter(u => u.is_verified === v)
+  return [
+    ...base,
+    { key: 'verified', label: 'Identité', sortable: true, value: (u) => (u.is_verified ? 'Vérifiée' : 'Non vérifiée') },
+    { key: 'created', label: 'Inscription', sortable: true, value: (u) => u.created_at, exportValue: (u) => formatDate(u.created_at) },
+    { key: 'rating', label: 'Note', exportOnly: true, numeric: true, value: (u) => u.rating },
+    { key: 'role', label: 'Rôle', exportOnly: true, value: (u) => (u.is_staff ? 'Administrateur' : 'Utilisateur') },
+    { key: 'id', label: 'Identifiant', exportOnly: true },
+  ]
+})
+
+const table = useDataTable({
+  rows: users,
+  columns,
+  searchText: (u) => [u.full_name, u.phone, u.email, u.archive_reason],
+  dateOf: (u) => (activeTab.value === 'archived' ? u.archived_at : u.created_at),
+  filter: computed(() => (u: any) => activeTab.value === 'archived' || filterVerified.value === '' || String(!!u.is_verified) === filterVerified.value),
+  defaultSort: { key: 'created', dir: 'desc' },
+})
+
+const exporter = useTableExport({
+  title: () => TABS.find((t) => t.key === activeTab.value)!.label,
+  table,
+  periodName: () => (activeTab.value === 'archived' ? 'Archivage' : 'Inscription'),
+  filters: () => [filterVerified.value && activeTab.value !== 'archived' && (filterVerified.value === 'true' ? 'Identité vérifiée' : 'Non vérifiés')],
+  onBlocked: () => showToast('warning', 'Rapport bloqué', 'Autorisez les fenêtres pop-up pour ce site, puis réessayez.'),
+})
+
+// --- Fiche ---
+const DOCUMENTS: Record<string, string> = { cgu: "Conditions d'utilisation", confidentialite: 'Confidentialité' }
+const detailBadges = computed(() => {
+  const u = detail.value
+  if (!u) return []
+  return [
+    u.is_archived ? { label: 'Archivé', tone: 'warning' as const } : { label: u.is_active ? 'Actif' : 'Désactivé', tone: (u.is_active ? 'success' : 'danger') as const },
+    { label: u.is_verified ? 'Identité vérifiée' : 'Non vérifié', tone: (u.is_verified ? 'info' : 'neutral') as const },
+    ...(u.is_staff ? [{ label: 'Administrateur', tone: 'primary' as const }] : []),
+  ]
+})
+const detailSections = computed<DrawerSection[]>(() => {
+  const u = detail.value
+  if (!u) return []
+  const sections: DrawerSection[] = [
+    { title: 'Compte', items: [
+      { label: 'Nom', value: u.full_name || '' },
+      { label: 'Téléphone', value: u.phone },
+      { label: 'E-mail', value: u.email || '' },
+      { label: 'Inscription', value: formatDate(u.created_at, true) },
+      { label: 'Note moyenne', value: u.rating != null ? `${u.rating} / 5` : '' },
+    ] },
+  ]
+  if (u.is_archived) {
+    sections.push({ title: 'Archivage', items: [
+      { label: 'Archivé le', value: formatDate(u.archived_at, true) },
+      { label: 'Par', value: u.archived_by_name || '' },
+      { label: 'Motif', value: u.archive_reason || '' },
+    ] })
   }
-  return list
+  if (Array.isArray(u.legal_consents)) {
+    sections.push({ title: 'Documents légaux acceptés', items: u.legal_consents.length
+      ? u.legal_consents.map((c: any) => ({ label: DOCUMENTS[c.document] || c.document, value: `le ${formatDate(c.accepted_at, true)}`, tone: 'success' as const }))
+      : [{ label: 'Statut', value: 'Pas encore acceptés', tone: 'warning' as const }] })
+  }
+  sections.push({ title: 'Référence', items: [{ label: 'Identifiant', value: u.id, mono: true }] })
+  return sections
 })
 
-const totalPages = computed(() => Math.ceil(filteredUsers.value.length / pageSize.value))
+function openDetail(u: any) {
+  detail.value = u
+}
 
-const paginatedUsers = computed(() => {
-  const start = (page.value - 1) * pageSize.value
-  const end = start + pageSize.value
-  return filteredUsers.value.slice(start, end)
-})
-
-watch([search, filterVerified, activeTab], () => {
-  page.value = 1
-})
+function onBulkDone({ succeeded, failed }: { succeeded: any[]; failed: any[] }, verbe: string) {
+  table.removeRows(succeeded.map((u) => u.id))
+  if (succeeded.length) {
+    const n = succeeded.length
+    showToast(failed.length ? 'warning' : 'success', `${n} compte${n > 1 ? 's' : ''} ${verbe}${n > 1 ? 's' : ''}`, failed.length ? `${failed.length} refusé${failed.length > 1 ? 's' : ''} : voir le détail.` : '')
+  }
+}
 
 watch(activeTab, () => {
+  table.clearSelection()
+  table.resetFilters()
+  filterVerified.value = ''
+  detail.value = null
   fetchUsers()
 })
 
@@ -496,16 +406,8 @@ watch(activeTab, () => {
 async function fetchUsers() {
   pending.value = true
   try {
-    let endpoint = '/users/'
-    if (activeTab.value === 'archived') {
-      endpoint = '/users/archived/'
-    } else if (activeTab.value === 'admins') {
-      endpoint = '/users/?is_staff=true'
-    } else {
-      endpoint = '/users/?is_staff=false'
-    }
-    const data = await fetchApi<any[]>(endpoint)
-    users.value = Array.isArray(data) ? data : (data as any).results || []
+    const endpoint = activeTab.value === 'archived' ? '/users/archived/' : activeTab.value === 'admins' ? '/users/?is_staff=true' : '/users/?is_staff=false'
+    users.value = await fetchAll(endpoint)
   } catch {
     showToast('error', 'Erreur de chargement', 'Impossible de récupérer les utilisateurs.')
   } finally {
@@ -513,7 +415,6 @@ async function fetchUsers() {
   }
 }
 
-// --- Modal handlers ---
 function openCreateModal() {
   formModal.user = null
   formModal.show = true
@@ -531,11 +432,7 @@ async function submitAdmin() {
   try {
     await fetchApi('/users/create-admin/', {
       method: 'POST',
-      body: {
-        full_name: adminForm.full_name,
-        email: adminForm.email,
-        phone: adminForm.phone
-      }
+      body: { full_name: adminForm.full_name, email: adminForm.email, phone: adminForm.phone },
     })
     showToast('success', 'Administrateur créé', `Le mot de passe a été envoyé à ${adminForm.email}.`)
     adminModal.show = false
@@ -548,14 +445,8 @@ async function submitAdmin() {
 }
 
 function openEditModal(user: any) {
-  detailModal.show = false
   formModal.user = user
   formModal.show = true
-}
-
-function openDetailModal(user: any) {
-  detailModal.user = user
-  detailModal.show = true
 }
 
 function openArchiveModal(user: any) {
@@ -567,14 +458,11 @@ async function confirmArchive(reason: string) {
   const user = archiveModal.user
   archiveModal.show = false
   try {
-    await fetchApi(`/users/${user.id}/archive/`, {
-      method: 'POST',
-      body: { reason }
-    })
-    users.value = users.value.filter(u => u.id !== user.id)
-    showToast('success', 'Utilisateur archivé', `${user.full_name || user.phone} a été archivé avec succès.`)
-  } catch {
-    showToast('error', 'Erreur d\'archivage', 'Une erreur est survenue lors de l\'archivage.')
+    await fetchApi(`/users/${user.id}/archive/`, { method: 'POST', body: { reason } })
+    table.removeRows([user.id])
+    showToast('success', 'Utilisateur archivé', `${nom(user)} a été archivé.`)
+  } catch (e: any) {
+    showToast('error', 'Archivage refusé', e?.data?.error || 'Une erreur est survenue lors de l\'archivage.')
   }
 }
 
@@ -588,8 +476,8 @@ async function confirmRestore() {
   restoreModal.show = false
   try {
     await fetchApi(`/users/${user.id}/restore/`, { method: 'POST' })
-    users.value = users.value.filter(u => u.id !== user.id)
-    showToast('success', 'Utilisateur restauré', `${user.full_name || user.phone} a été restauré avec succès.`)
+    table.removeRows([user.id])
+    showToast('success', 'Utilisateur restauré', `${nom(user)} peut de nouveau se connecter.`)
   } catch {
     showToast('error', 'Erreur de restauration', 'Une erreur est survenue lors de la restauration.')
   }
@@ -605,21 +493,21 @@ async function confirmPermanentDelete() {
   deleteModal.show = false
   try {
     await fetchApi(`/users/${user.id}/permanent-delete/`, { method: 'DELETE' })
-    users.value = users.value.filter(u => u.id !== user.id)
-    showToast('success', 'Utilisateur supprimé', `${user.full_name || user.phone} a été supprimé définitivement.`)
-  } catch {
-    showToast('error', 'Erreur de suppression', 'Une erreur est survenue lors de la suppression définitive.')
+    table.removeRows([user.id])
+    showToast('success', 'Utilisateur supprimé', `${nom(user)} a été supprimé définitivement.`)
+  } catch (e: any) {
+    showToast('error', 'Suppression refusée', e?.data?.error || 'Une erreur est survenue lors de la suppression définitive.')
   }
 }
 
 function onSaved(savedUser: any) {
-  const idx = users.value.findIndex(u => u.id === savedUser.id)
+  const idx = users.value.findIndex((u) => u.id === savedUser.id)
   if (idx !== -1) {
     users.value.splice(idx, 1, savedUser)
-    showToast('success', 'Utilisateur mis à jour', `${savedUser.full_name || savedUser.phone} a été modifié avec succès.`)
+    showToast('success', 'Utilisateur mis à jour', `${nom(savedUser)} a été modifié.`)
   } else {
     users.value.unshift(savedUser)
-    showToast('success', 'Utilisateur créé', `${savedUser.full_name || savedUser.phone} a été ajouté avec succès.`)
+    showToast('success', 'Utilisateur créé', `${nom(savedUser)} a été ajouté.`)
   }
   formModal.show = false
 }

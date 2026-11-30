@@ -72,6 +72,17 @@ class ParcelViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(ride_id=ride_id)
         return queryset
 
+    def perform_destroy(self, instance):
+        """Suppression réservée aux administrateurs, jamais pour un colis payé ou en livraison."""
+        from rest_framework.exceptions import PermissionDenied, ValidationError
+        from ..services.suppression import raison_refus_colis
+        if not getattr(self.request.user, 'is_staff', False):
+            raise PermissionDenied("Seule l'équipe Zemy peut supprimer un colis.")
+        raison = raison_refus_colis(instance)
+        if raison:
+            raise ValidationError({"error": raison})
+        instance.delete()
+
     def perform_create(self, serializer):
         from rest_framework.exceptions import ValidationError
         from ..models import FinancialSettings

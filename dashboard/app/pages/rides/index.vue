@@ -1,17 +1,20 @@
 <!--
 ==========================================================
 Fichier :
-index.vue
+index.vue (trajets)
 
 Description :
-Composant / Vue de l'application Dashboard Zemy.
+Liste complète des trajets : recherche (villes, conducteur, plaque),
+statut, période de départ (date et heure), tri par colonne, sélection,
+suppression en groupe (les trajets réservés ou payés sont protégés),
+rapport Excel / PDF et fiche détaillée au clic sur une ligne.
 
 Projet :
 Zemy
 ==========================================================
 -->
 <template>
-  <div>
+  <div class="pb-24">
     <ToastNotification
       :show="toast.show"
       :type="toast.type"
@@ -108,156 +111,163 @@ Zemy
       </div>
     </div>
 
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-      <h1 class="text-2xl font-bold text-text">Trajets</h1>
-      <button @click="openCreateModal" class="px-4 py-2 bg-primary text-white font-medium rounded-lg hover:bg-primary-dark transition-colors flex items-center w-fit">
-        <Icon name="ph:plus" class="mr-2" />
-        Ajouter
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-5">
+      <div>
+        <h1 class="text-2xl sm:text-3xl text-text">Trajets</h1>
+        <p class="text-sm text-textMuted mt-0.5">
+          {{ rides.length.toLocaleString('fr-FR') }} trajet{{ rides.length > 1 ? 's' : '' }} au total
+          <template v-if="!pending"> · {{ counts.active }} actif{{ counts.active > 1 ? 's' : '' }}</template>
+        </p>
+      </div>
+      <button class="btn-primary self-start sm:self-auto" @click="openCreateModal">
+        <Icon name="ph:plus-bold" class="w-4 h-4" />
+        Ajouter un trajet
       </button>
     </div>
 
-    <div class="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
-      <div class="p-4 border-b border-border flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-        <div class="flex space-x-2 w-full sm:w-auto">
-          <select v-model="statusFilter" class="border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 bg-card text-text w-full sm:w-auto">
+    <div class="bg-card rounded-card shadow-card overflow-hidden">
+      <TableToolbar
+        :table="table"
+        search-placeholder="Ville, conducteur, plaque…"
+        period-label="Date de départ"
+        :loading="pending"
+        @export="exporter"
+        @refresh="fetchData"
+      >
+        <template #filters>
+          <select v-model="statusFilter" class="filter-select" :class="{ 'is-active': statusFilter !== 'all' }" aria-label="Statut">
             <option value="all">Tous les statuts</option>
-            <option value="active">Actif</option>
-            <option value="archived">Archivé</option>
-            <option value="completed">Terminé</option>
-            <option value="cancelled">Annulé</option>
+            <option v-for="s in STATUTS" :key="s.key" :value="s.key">{{ s.label }} ({{ counts[s.key] }})</option>
           </select>
-        </div>
-        <div class="relative w-full sm:w-64">
-          <Icon name="ph:magnifying-glass" class="absolute left-3 top-1/2 -translate-y-1/2 text-textMuted" />
-          <input 
-            v-model="searchQuery"
-            type="text" 
-            placeholder="Rechercher une ville..." 
-            class="w-full pl-10 pr-4 py-2 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-sm bg-card text-text"
-          >
-        </div>
-      </div>
+        </template>
+      </TableToolbar>
 
-      <div class="overflow-x-auto w-full">
-        <table class="w-full text-left text-sm whitespace-nowrap">
-          <thead class="bg-background/50 text-textLight">
-            <tr>
-              <th class="px-6 py-3 font-semibold">Itinéraire</th>
-              <th class="px-6 py-3 font-semibold">Date & Heure</th>
-              <th class="px-6 py-3 font-semibold">Places</th>
-              <th class="px-6 py-3 font-semibold">Prix</th>
-              <th class="px-6 py-3 font-semibold">Statut</th>
-              <th class="px-6 py-3 font-semibold text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            <tr v-if="pending" class="text-center py-10">
-              <td colspan="6" class="py-10 text-textMuted">Chargement...</td>
-            </tr>
-            <tr v-else-if="filteredRides.length === 0" class="text-center py-10">
-              <td colspan="6" class="py-10 text-textMuted">Aucun trajet trouvé.</td>
-            </tr>
-            <tr v-for="ride in paginatedRides" :key="ride.id" class="hover:bg-background/30 transition-colors">
-              <td class="px-6 py-4">
-                <div class="flex items-center space-x-2">
-                  <div class="flex flex-col items-center mr-2">
-                    <div class="w-2 h-2 rounded-full bg-primary"></div>
-                    <div class="w-0.5 h-3 bg-border my-0.5"></div>
-                    <div class="w-2 h-2 rounded-full bg-secondary"></div>
-                  </div>
-                  <div>
-                    <p class="font-bold text-text">{{ ride.departure_location }}</p>
-                    <p class="font-bold text-text">{{ ride.arrival_location }}</p>
-                  </div>
-                </div>
-              </td>
-              <td class="px-6 py-4">
-                <p class="text-text font-medium">{{ new Date(ride.departure_date).toLocaleDateString('fr-FR') }}</p>
-                <p class="text-xs text-textLight">{{ ride.departure_time?.substring(0, 5) }}</p>
-              </td>
-              <td class="px-6 py-4">
-                <div class="flex items-center text-text">
-                  <Icon name="ph:users" class="mr-1 text-textMuted" />
-                  {{ ride.seats_available }} / {{ ride.total_seats }}
-                </div>
-              </td>
-              <td class="px-6 py-4">
-                <span class="font-bold text-primary">{{ ride.price_per_seat }} FCFA</span>
-              </td>
-              <td class="px-6 py-4">
-                <span 
-                  class="px-2.5 py-1 text-xs font-medium rounded-full"
-                  :class="{
-                    'bg-success/10 text-success': getDisplayStatus(ride) === 'Actif',
-                    'bg-warning/10 text-warningDark': getDisplayStatus(ride) === 'Archivé',
-                    'bg-textLight/10 text-textLight': getDisplayStatus(ride) === 'Terminé',
-                    'bg-error/10 text-error': getDisplayStatus(ride) === 'Annulé'
-                  }"
-                >
-                  {{ getDisplayStatus(ride) }}
-                </span>
-              </td>
-              <td class="px-6 py-4 text-right">
-                <div class="flex items-center justify-end space-x-2">
-                  <button @click="openEditModal(ride)" class="p-2 bg-secondary text-white shadow-sm hover:bg-secondary-dark rounded-lg transition-colors flex items-center justify-center" title="Modifier">
-                    <Icon name="ph:pencil-simple" class="w-5 h-5" />
-                  </button>
-                  <button @click="openDeleteModal(ride)" class="p-2 bg-error text-white shadow-sm hover:bg-red-700 rounded-lg transition-colors flex items-center justify-center" title="Supprimer">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M3 6h18" />
-                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                    </svg>
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      
-      <div class="p-4 border-t border-border flex items-center justify-between text-sm text-textLight">
-        <span>Affichage de {{ paginatedRides.length }} sur {{ filteredRides.length }} résultat(s)</span>
-        <div class="flex items-center space-x-1">
-          <button
-            class="px-3 py-1.5 rounded-lg border border-border hover:bg-background disabled:opacity-40 transition-colors"
-            :disabled="currentPage <= 1"
-            @click="currentPage--"
-          >
-            <Icon name="ph:caret-left" class="w-4 h-4" />
-          </button>
-          <span class="px-3 py-1.5 text-text font-medium">Page {{ currentPage }} / {{ totalPages || 1 }}</span>
-          <button
-            class="px-3 py-1.5 rounded-lg border border-border hover:bg-background disabled:opacity-40 transition-colors"
-            :disabled="currentPage >= totalPages"
-            @click="currentPage++"
-          >
-            <Icon name="ph:caret-right" class="w-4 h-4" />
-          </button>
-        </div>
-      </div>
+      <TableGrid
+        :table="table"
+        :loading="pending"
+        :row-label="routeLabel"
+        empty-title="Aucun trajet pour le moment"
+        empty-text="Les trajets publiés par les conducteurs apparaîtront ici."
+        empty-icon="ph:car-profile"
+        @row-click="openDetail"
+      >
+        <template #cell-route="{ row }">
+          <div class="flex items-center gap-3 min-w-[180px]">
+            <div class="flex flex-col items-center flex-shrink-0" aria-hidden="true">
+              <span class="w-2.5 h-2.5 rounded-full border-2 border-primary"></span>
+              <span class="w-0.5 h-3.5 bg-border"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-accent"></span>
+            </div>
+            <div class="min-w-0">
+              <p class="font-semibold text-text truncate max-w-[220px]">{{ ville(row.departure_location) }}</p>
+              <p class="font-semibold text-text truncate max-w-[220px]">{{ ville(row.arrival_location) }}</p>
+            </div>
+          </div>
+        </template>
+        <template #cell-driver="{ row }">
+          <div class="flex items-center gap-2.5 min-w-[150px]">
+            <span class="w-8 h-8 rounded-full bg-primary-light text-primary text-xs font-bold flex items-center justify-center flex-shrink-0">
+              {{ (row.driver_details?.full_name || row.driver_details?.phone || '?').charAt(0).toUpperCase() }}
+            </span>
+            <div class="min-w-0">
+              <p class="font-medium text-text truncate">{{ row.driver_details?.full_name || 'Sans nom' }}</p>
+              <p class="text-xs text-textMuted">{{ row.driver_details?.phone }}</p>
+            </div>
+          </div>
+        </template>
+        <template #cell-departure="{ row }">
+          <p class="font-medium text-text whitespace-nowrap">{{ formatDate(row.departure_date) }}</p>
+          <p class="text-xs text-textMuted">{{ row.departure_time?.slice(0, 5) }}</p>
+        </template>
+        <template #cell-seats="{ row }">
+          <div class="w-16" :title="`${reserved(row)} place(s) réservée(s) sur ${row.total_seats}`">
+            <p class="text-sm text-text tabular-nums"><span class="font-semibold">{{ reserved(row) }}</span> / {{ row.total_seats }}</p>
+            <div class="mt-1 h-1.5 rounded-full bg-background overflow-hidden">
+              <div class="h-full rounded-full bg-primary" :style="{ width: `${fill(row)}%` }"></div>
+            </div>
+          </div>
+        </template>
+        <template #cell-price="{ row }">
+          <span class="font-bold text-text tabular-nums whitespace-nowrap">{{ formatFcfa(row.price_per_seat) }}</span>
+        </template>
+        <template #cell-status="{ row }">
+          <TableBadge :tone="statut(row).tone">{{ statut(row).label }}</TableBadge>
+        </template>
+        <template #actions="{ row }">
+          <button class="row-action" title="Voir le détail" @click="openDetail(row)"><Icon name="ph:eye" class="w-5 h-5" /></button>
+          <button class="row-action" title="Modifier" @click="openEditModal(row)"><Icon name="ph:pencil-simple" class="w-5 h-5" /></button>
+          <button class="row-action row-action-danger" title="Supprimer" @click="openDeleteModal(row)"><Icon name="ph:trash" class="w-5 h-5" /></button>
+        </template>
+      </TableGrid>
+
+      <TablePagination :table="table" />
     </div>
+
+    <TableBulkBar :table="table" @export="exporter">
+      <button class="bulk-btn bulk-btn-danger" @click="bulkDelete.show = true">
+        <Icon name="ph:trash" class="w-4 h-4" /> Supprimer
+      </button>
+    </TableBulkBar>
+
+    <TableBulkModal
+      :show="bulkDelete.show"
+      title="Supprimer les trajets sélectionnés ?"
+      description="Les trajets supprimés disparaissent de l'application. Ceux qui ont des réservations, des colis payés ou des versements sont protégés et seront refusés."
+      confirm-label="Supprimer"
+      tone="danger"
+      icon="ph:trash"
+      require-text="SUPPRIMER"
+      :rows="table.selectedRows.value"
+      :item-label="routeLabel"
+      :skip="(r) => reserved(r) > 0 ? 'des places sont réservées' : null"
+      :action="(r) => fetchApi(`/rides/${r.id}/`, { method: 'DELETE' })"
+      @close="bulkDelete.show = false"
+      @done="onBulkDeleted"
+    />
+
+    <TableDrawer
+      :show="!!detail"
+      :title="detail ? routeLabel(detail) : ''"
+      :subtitle="detail ? `${formatDate(detail.departure_date)} à ${detail.departure_time?.slice(0, 5)}` : ''"
+      icon="ph:car-profile-fill"
+      :badges="detail ? [{ label: statut(detail).label, tone: statut(detail).tone }] : []"
+      :sections="detailSections"
+      @close="detail = null"
+    >
+      <p v-if="detail?.description" class="text-sm text-textLight bg-background rounded-2xl p-4">« {{ detail.description }} »</p>
+      <template #actions>
+        <button class="btn-secondary" @click="openEditModal(detail); detail = null">
+          <Icon name="ph:pencil-simple" class="w-4 h-4" /> Modifier
+        </button>
+        <button class="btn-danger" @click="openDeleteModal(detail); detail = null">
+          <Icon name="ph:trash" class="w-4 h-4" /> Supprimer
+        </button>
+      </template>
+    </TableDrawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, reactive, watch } from 'vue'
+import { ref, onMounted, computed, reactive } from 'vue'
+import { useDataTable, type Column, type DrawerSection } from '~/composables/useDataTable'
+import { useTableExport } from '~/composables/useTableExport'
+import { formatDate, formatFcfa, formatNumber, rideDate } from '~/utils/tableExport'
 
 const { fetchApi } = useApi()
+const { fetchAll } = useFetchAll()
+
 const rides = ref<any[]>([])
 const users = ref<any[]>([])
 const vehicles = ref<any[]>([])
 const pending = ref(true)
 const saving = ref(false)
 const statusFilter = ref('all')
-const searchQuery = ref('')
-const currentPage = ref(1)
-const pageSize = 10
 
 const toast = reactive({ show: false, type: 'success' as any, title: '', message: '' })
 const deleteModal = reactive({ show: false, ride: null as any })
 const formModal = reactive({ show: false, isEdit: false, rideId: null as any })
-
+const bulkDelete = reactive({ show: false })
+const detail = ref<any | null>(null)
 const formData = reactive({
   driver: '', vehicle: '', departure_location: '', arrival_location: '',
   departure_date: '', departure_time: '', price_per_seat: 0,
@@ -268,67 +278,132 @@ function showToast(type: string, title: string, msg = '') {
   toast.type = type; toast.title = title; toast.message = msg; toast.show = true
 }
 
-const getDisplayStatus = (ride: any) => {
-  if (ride.status === 'cancelled') return 'Annulé'
-  if (ride.status === 'completed') return 'Terminé'
-  const today = new Date()
-  today.setHours(0,0,0,0)
-  const rideDate = new Date(ride.departure_date)
-  rideDate.setHours(0,0,0,0)
-  if (rideDate < today) return 'Archivé'
-  return 'Actif'
+// --- Présentation ---
+/** « Étoile Rouge, Cotonou, Bénin » → « Étoile Rouge, Cotonou » */
+const ville = (lieu?: string) => (lieu || '—').replace(/,\s*Bénin$/i, '')
+const routeLabel = (r: any) => `${ville(r.departure_location)} → ${ville(r.arrival_location)}`
+const reserved = (r: any) => Math.max(0, (r.total_seats || 0) - (r.seats_available || 0))
+const fill = (r: any) => (r.total_seats ? Math.round((reserved(r) / r.total_seats) * 100) : 0)
+
+const STATUTS = [
+  { key: 'active', label: 'Actifs', tone: 'success' },
+  { key: 'past', label: 'Date passée', tone: 'warning' },
+  { key: 'completed', label: 'Terminés', tone: 'neutral' },
+  { key: 'cancelled', label: 'Annulés', tone: 'danger' },
+] as const
+
+function statutKey(r: any): typeof STATUTS[number]['key'] {
+  if (r.status === 'cancelled') return 'cancelled'
+  if (r.status === 'completed') return 'completed'
+  const d = rideDate(r.departure_date, r.departure_time)
+  if (d && d.getTime() < Date.now() - 6 * 3600 * 1000) return 'past'
+  return 'active'
+}
+const LIBELLES = { active: 'Actif', past: 'Date passée', completed: 'Terminé', cancelled: 'Annulé' } as const
+const statut = (r: any) => {
+  const key = statutKey(r)
+  return { key, label: LIBELLES[key], tone: STATUTS.find((s) => s.key === key)!.tone }
 }
 
-const filteredRides = computed(() => {
-  let list = rides.value
-
-  // Filtre par statut
-  if (statusFilter.value !== 'all') {
-    list = list.filter(ride => {
-      const status = getDisplayStatus(ride)
-      if (statusFilter.value === 'active') return status === 'Actif'
-      if (statusFilter.value === 'archived') return status === 'Archivé'
-      if (statusFilter.value === 'completed') return status === 'Terminé'
-      if (statusFilter.value === 'cancelled') return status === 'Annulé'
-      return true
-    })
-  }
-
-  // Filtre par recherche
-  if (searchQuery.value.trim()) {
-    const q = searchQuery.value.toLowerCase()
-    list = list.filter(r =>
-      r.departure_location?.toLowerCase().includes(q) ||
-      r.arrival_location?.toLowerCase().includes(q)
-    )
-  }
-
-  return list
+const counts = computed(() => {
+  const c: Record<string, number> = { active: 0, past: 0, completed: 0, cancelled: 0 }
+  rides.value.forEach((r) => { c[statutKey(r)]++ })
+  return c
 })
 
-const totalPages = computed(() => Math.ceil(filteredRides.value.length / pageSize))
+// --- Tableau ---
+const columns: Column[] = [
+  { key: 'route', label: 'Itinéraire', sortable: true, value: routeLabel },
+  { key: 'driver', label: 'Conducteur', sortable: true, value: (r) => r.driver_details?.full_name || r.driver_details?.phone || '' },
+  { key: 'departure', label: 'Départ', sortable: true, value: (r) => rideDate(r.departure_date, r.departure_time), exportValue: (r) => `${formatDate(r.departure_date)} ${r.departure_time?.slice(0, 5) || ''}` },
+  { key: 'seats', label: 'Réservées', sortable: true, value: reserved, exportValue: (r) => `${reserved(r)} / ${r.total_seats}` },
+  { key: 'price', label: 'Prix / place (FCFA)', sortable: true, align: 'right', numeric: true, value: (r) => Number(r.price_per_seat) || 0, exportValue: (r) => formatNumber(r.price_per_seat) },
+  { key: 'status', label: 'Statut', sortable: true, value: (r) => statut(r).label },
+  { key: 'driver_phone', label: 'Téléphone conducteur', exportOnly: true, value: (r) => r.driver_details?.phone },
+  { key: 'vehicle', label: 'Véhicule', exportOnly: true, value: (r) => r.vehicle_details ? `${r.vehicle_details.brand_model || ''} ${r.vehicle_details.license_plate || ''}`.trim() : '' },
+  { key: 'driver_payout', label: 'Gain conducteur / place (FCFA)', exportOnly: true, numeric: true, value: (r) => Number(r.driver_payout) || 0, exportValue: (r) => formatNumber(r.driver_payout) },
+  { key: 'commission', label: 'Commission Zemy / place (FCFA)', exportOnly: true, numeric: true, value: (r) => Number(r.zemy_commission) || 0, exportValue: (r) => formatNumber(r.zemy_commission) },
+  { key: 'id', label: 'Identifiant', exportOnly: true, value: (r) => r.id },
+]
 
-const paginatedRides = computed(() => {
-  const start = (currentPage.value - 1) * pageSize
-  return filteredRides.value.slice(start, start + pageSize)
+const table = useDataTable({
+  rows: rides,
+  columns,
+  searchText: (r) => [r.departure_location, r.arrival_location, r.driver_details?.full_name, r.driver_details?.phone, r.vehicle_details?.license_plate, r.vehicle_details?.brand_model, r.description],
+  dateOf: (r) => rideDate(r.departure_date, r.departure_time),
+  filter: computed(() => (r: any) => statusFilter.value === 'all' || statutKey(r) === statusFilter.value),
+  defaultSort: { key: 'departure', dir: 'desc' },
 })
 
-watch([statusFilter, searchQuery], () => {
-  currentPage.value = 1
+const exporter = useTableExport({
+  title: 'Trajets',
+  table,
+  periodName: 'Départ',
+  filters: () => [statusFilter.value !== 'all' && `Statut : ${STATUTS.find((s) => s.key === statusFilter.value)?.label}`],
+  totals: (rows) => [`${rows.length} trajet${rows.length > 1 ? 's' : ''}`, `${rows.reduce((n, r) => n + reserved(r), 0)} places réservées`],
+  onBlocked: () => showToast('warning', 'Rapport bloqué', 'Autorisez les fenêtres pop-up pour ce site, puis réessayez.'),
 })
 
+const detailSections = computed<DrawerSection[]>(() => {
+  const r = detail.value
+  if (!r) return []
+  const v = r.vehicle_details
+  const oui = (b: boolean) => (b ? 'Oui' : 'Non')
+  return [
+    { title: 'Itinéraire', items: [
+      { label: 'Départ', value: r.departure_location },
+      { label: 'Arrivée', value: r.arrival_location },
+      { label: 'Distance', value: r.distance_km ? `${formatNumber(r.distance_km)} km` : null },
+      { label: 'Durée estimée', value: r.duration_min ? `${r.duration_min} min` : null },
+    ] },
+    { title: 'Places et prix', items: [
+      { label: 'Places réservées', value: `${reserved(r)} sur ${r.total_seats}`, strong: true },
+      { label: 'Prix payé par place', value: formatFcfa(r.price_per_seat), strong: true },
+      { label: 'Gain du conducteur / place', value: formatFcfa(r.driver_payout) },
+      { label: 'Commission Zemy / place', value: formatFcfa(r.zemy_commission) },
+      { label: 'Réservation automatique', value: oui(r.auto_accept) },
+      { label: 'Colis acceptés', value: r.accepts_parcels ? `Oui (${r.parcels_available ?? 0} / ${r.max_parcels ?? 0} libres)` : 'Non' },
+    ] },
+    { title: 'Conducteur', items: [
+      { label: 'Nom', value: r.driver_details?.full_name },
+      { label: 'Téléphone', value: r.driver_details?.phone },
+      { label: 'Note', value: r.driver_details?.rating != null ? `${r.driver_details.rating} / 5` : null },
+      { label: 'Identité vérifiée', value: r.driver_details?.is_verified ? 'Oui' : 'Non', tone: r.driver_details?.is_verified ? 'success' : 'warning' },
+    ] },
+    { title: 'Véhicule', items: v ? [
+      { label: 'Modèle', value: v.brand_model },
+      { label: 'Couleur', value: v.color },
+      { label: 'Plaque', value: v.license_plate, mono: true },
+      { label: 'Type', value: v.vehicle_type },
+    ] : [{ label: 'Véhicule', value: 'Non renseigné' }] },
+    { title: 'Préférences', items: [
+      { label: 'Musique', value: oui(r.music) },
+      { label: 'Climatisation', value: oui(r.air_conditioner) },
+      { label: 'Bagages', value: oui(r.luggage_allowed) },
+      { label: 'Fumeur', value: oui(r.smoking) },
+    ] },
+    { title: 'Référence', items: [{ label: 'Identifiant', value: r.id, mono: true }] },
+  ]
+})
+
+function openDetail(r: any) {
+  detail.value = r
+}
+
+function onBulkDeleted({ succeeded, failed }: { succeeded: any[]; failed: any[] }) {
+  table.removeRows(succeeded.map((r) => r.id))
+  if (succeeded.length) showToast(failed.length ? 'warning' : 'success', `${succeeded.length} trajet${succeeded.length > 1 ? 's' : ''} supprimé${succeeded.length > 1 ? 's' : ''}`, failed.length ? `${failed.length} refusé${failed.length > 1 ? 's' : ''} : voir le détail.` : '')
+}
+
+// --- Données ---
 async function fetchData() {
   pending.value = true
   try {
-    const [rRes, uRes, vRes] = await Promise.all([
-      fetchApi<any>('/rides/'),
-      fetchApi<any>('/users/'),
-      fetchApi<any>('/vehicles/')
-    ])
-    rides.value = Array.isArray(rRes) ? rRes : rRes.results || []
-    users.value = Array.isArray(uRes) ? uRes : uRes.results || []
-    vehicles.value = Array.isArray(vRes) ? vRes : vRes.results || []
-  } catch (err) {
+    const [r, u, v] = await Promise.all([fetchAll('/rides/'), fetchAll('/users/'), fetchAll('/vehicles/')])
+    rides.value = r
+    users.value = u
+    vehicles.value = v
+  } catch {
     showToast('error', 'Erreur', 'Impossible de charger les trajets.')
   } finally {
     pending.value = false
@@ -350,8 +425,8 @@ function openEditModal(r: any) {
   formModal.isEdit = true
   formModal.rideId = r.id
   Object.assign(formData, {
-    driver: r.driver, vehicle: r.vehicle || '', departure_location: r.departure_location, 
-    arrival_location: r.arrival_location, departure_date: r.departure_date, 
+    driver: r.driver, vehicle: r.vehicle || '', departure_location: r.departure_location,
+    arrival_location: r.arrival_location, departure_date: r.departure_date,
     departure_time: r.departure_time, price_per_seat: r.price_per_seat,
     total_seats: r.total_seats, seats_available: r.seats_available, status: r.status,
     description: r.description || ''
@@ -379,7 +454,7 @@ async function saveRide() {
     }
     formModal.show = false
   } catch (e: any) {
-    showToast('error', 'Erreur', e.message || 'Erreur lors de la sauvegarde.')
+    showToast('error', 'Erreur', e?.data?.error || e.message || 'Erreur lors de la sauvegarde.')
   } finally {
     saving.value = false
   }
@@ -390,10 +465,10 @@ async function confirmDelete() {
   deleteModal.show = false
   try {
     await fetchApi(`/rides/${r.id}/`, { method: 'DELETE' })
-    rides.value = rides.value.filter(item => item.id !== r.id)
+    table.removeRows([r.id])
     showToast('success', 'Trajet supprimé')
-  } catch (e) {
-    showToast('error', 'Erreur', 'Impossible de supprimer ce trajet.')
+  } catch (e: any) {
+    showToast('error', 'Suppression refusée', e?.data?.error || 'Impossible de supprimer ce trajet.')
   }
 }
 

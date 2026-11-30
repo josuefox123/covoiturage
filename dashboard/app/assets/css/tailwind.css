@@ -47,6 +47,39 @@
   }
 }
 
+@layer components {
+  /* Tableaux : listes de filtres, boutons d'action d'une ligne, bouton principal */
+  .filter-select {
+    @apply h-10 pl-3 pr-8 rounded-xl border border-border bg-card text-sm font-semibold text-textLight cursor-pointer;
+    @apply focus:outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary/50;
+  }
+  .filter-select.is-active {
+    @apply border-primary/40 bg-primary-light text-primary;
+  }
+  .row-action {
+    @apply w-8 h-8 inline-flex items-center justify-center rounded-lg text-textLight transition-colors;
+    @apply hover:bg-primary-light hover:text-primary;
+  }
+  .row-action-danger {
+    @apply hover:bg-error-light hover:text-error;
+  }
+  .row-action-warning {
+    @apply hover:bg-warning-light hover:text-warning-dark;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-primary text-white text-sm font-bold shadow-active transition-colors;
+    @apply hover:bg-primary-dark disabled:opacity-60;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-card border border-border text-text text-sm font-semibold transition-colors;
+    @apply hover:border-primary/40 hover:text-primary;
+  }
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-error text-white text-sm font-bold transition-colors;
+    @apply hover:bg-error/90;
+  }
+}
+
 @layer utilities {
   /* Grands chiffres et titres d'accroche */
   .font-display {

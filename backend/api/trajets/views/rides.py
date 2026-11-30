@@ -288,7 +288,13 @@ class RideViewSet(RideActionsMixin, viewsets.ModelViewSet):
         
         if active_bookings or (instance.total_seats and instance.seats_available < instance.total_seats):
             raise ValidationError({"error": "Impossible de supprimer ce trajet : des passagers ont déjà réservé."})
-            
+
+        # Historique de paiement (réservations payées, colis payés, versements) : à conserver
+        from ...services.suppression import raison_refus_trajet
+        raison = raison_refus_trajet(instance)
+        if raison:
+            raise ValidationError({"error": raison})
+
         instance.delete()
 
     def create(self, request, *args, **kwargs):

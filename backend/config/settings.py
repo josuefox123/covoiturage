@@ -313,7 +313,8 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    # 20 par page ; ?page_size= jusqu'à 100 (app) ou 500 (administrateurs)
+    'DEFAULT_PAGINATION_CLASS': 'api.pagination.ZemyPagination',
     'PAGE_SIZE': 20,
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     # Supervision : remontee Slack des erreurs serveur de l'API

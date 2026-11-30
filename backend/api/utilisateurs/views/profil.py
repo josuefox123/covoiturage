@@ -152,6 +152,10 @@ class UserViewSet(viewsets.ModelViewSet):
     def archive(self, request, pk=None):
         user = self.get_object()
         reason = request.data.get('reason', '')
+        if user.pk == request.user.pk:
+            return Response({"error": "Vous ne pouvez pas archiver votre propre compte."}, status=status.HTTP_400_BAD_REQUEST)
+        if user.is_superuser and not request.user.is_superuser:
+            return Response({"error": "Seul un super-administrateur peut archiver ce compte."}, status=status.HTTP_403_FORBIDDEN)
         
         with transaction.atomic():
             user.is_archived = True
@@ -200,6 +204,10 @@ class UserViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['delete'], url_path='permanent-delete', permission_classes=[permissions.IsAdminUser])
     def permanent_delete(self, request, pk=None):
         user = self.get_object()
+        from ...services.suppression import raison_refus_suppression_utilisateur
+        raison = raison_refus_suppression_utilisateur(user, request.user)
+        if raison:
+            return Response({"error": raison}, status=status.HTTP_400_BAD_REQUEST)
         full_name = getattr(user, 'full_name', 'Anonyme') or 'Anonyme'
         phone = getattr(user, 'phone', 'N/A')
         email = getattr(user, 'email', 'N/A')
