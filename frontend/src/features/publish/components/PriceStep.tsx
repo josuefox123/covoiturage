@@ -63,6 +63,29 @@ const formatDistance = (distance: number) => {
   })} km`;
 };
 
+/**
+ * Minimum / conseillé / maximum. Le serveur arrondit les trois à la centaine :
+ * sur un trajet court (100 F), ils deviennent identiques. On recalcule alors
+ * une vraie fourchette d'environ ±20 %, arrondie à un pas adapté au prix
+ * (25 F sous 1 000 F, 50 F sous 5 000 F, 100 F au-delà).
+ */
+function fourchetteConseillee(s: { suggested_price?: number | string; min_price?: number | string; max_price?: number | string }) {
+  const conseille = Number(s.suggested_price || 0);
+  const pas = conseille < 1000 ? 25 : conseille < 5000 ? 50 : 100;
+  const arrondi = (v: number) => Math.max(pas, Math.round(v / pas) * pas);
+  let min = Number(s.min_price || 0);
+  let max = Number(s.max_price || 0);
+  if (!(min > 0 && min < conseille)) min = arrondi(conseille * 0.8);
+  if (!(max > conseille)) max = arrondi(conseille * 1.2);
+  if (min >= conseille) min = Math.max(pas, conseille - pas);
+  if (max <= conseille) max = conseille + pas;
+  return [
+    { label: 'Minimum', val: min },
+    { label: 'Conseillé', val: conseille },
+    { label: 'Maximum', val: max },
+  ];
+}
+
 export function PriceStep({
   price,
   priceLoading,
@@ -403,22 +426,7 @@ export function PriceStep({
           </Text>
 
           <View style={styles.suggestBtnRow}>
-            {[
-              {
-                label: 'Minimum',
-                val: Number(priceSuggestion.min_price || 0),
-              },
-              {
-                label: 'Conseillé',
-                val: Number(
-                  priceSuggestion.suggested_price || 0
-                ),
-              },
-              {
-                label: 'Maximum',
-                val: Number(priceSuggestion.max_price || 0),
-              },
-            ].map(item => {
+            {fourchetteConseillee(priceSuggestion).map(item => {
               const active = price === String(item.val);
 
               return (

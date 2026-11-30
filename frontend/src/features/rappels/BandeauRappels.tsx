@@ -41,6 +41,8 @@ const ICONES: Record<string, keyof typeof Ionicons.glyphMap> = {
   depart: 'car',
   demandes: 'notifications',
   conduite: 'navigate',
+  paye: 'cash',
+  annule: 'close-circle',
 };
 
 function iconeDe(rappel: Rappel): keyof typeof Ionicons.glyphMap {

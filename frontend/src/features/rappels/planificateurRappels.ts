@@ -104,3 +104,23 @@ export async function synchroniserRappels(rappels: Rappel[]): Promise<void> {
     console.log('[Rappels] Programmation impossible :', e);
   }
 }
+
+/** Notification immédiate (passager qui paie ou annule), hors rappels programmés. */
+export async function notifierMaintenant(titre: string, corps: string, donnees: Record<string, string>): Promise<void> {
+  if (!Notifications?.scheduleNotificationAsync) return;
+  try {
+    await preparerCanal();
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: titre,
+        body: corps,
+        data: donnees,
+        sound: 'default',
+        ...(Platform.OS === 'android' ? { channelId: CANAL } : {}),
+      },
+      trigger: null,
+    });
+  } catch (e) {
+    console.log('[Rappels] Notification immédiate impossible :', e);
+  }
+}

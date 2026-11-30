@@ -95,29 +95,31 @@ export function BoutonReservation({
       );
 
     case 'pay':
+      // Payer : bouton principal large ; Annuler : bouton compact et discret à côté.
       return (
-        <View style={{ flexDirection: 'row', gap: 12, flex: 1 }}>
+        <View style={styles.ligneDouble}>
           {wrap(
             bookingLoading ? <ActivityIndicator color={C.white} /> : (
               <View style={styles.rowC}>
-                <Ionicons name="card" size={17} color={C.white} />
-                <Text style={styles.bookBtnTxt} adjustsFontSizeToFit numberOfLines={1}>{rideAction.label}</Text>
+                <Ionicons name="card" size={18} color={C.white} />
+                <Text style={styles.bookBtnTxt} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{rideAction.label}</Text>
               </View>
             ),
             onRetryPayment, {}, bookingLoading
           )}
-          {wrap(
-            bookingLoading ? <ActivityIndicator color={C.white} /> : (
-              <View style={styles.rowC}>
-                <Ionicons name="close-circle" size={17} color={C.white} />
-                <Text style={styles.bookBtnTxt} adjustsFontSizeToFit numberOfLines={1}>Annuler</Text>
-              </View>
-            ),
-            onCancel, { backgroundColor: C.error }, bookingLoading
-          )}
+          <TouchableOpacity
+            style={[styles.annulerCompact, bookingLoading && { opacity: 0.6 }]}
+            onPress={onCancel}
+            disabled={bookingLoading}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Annuler la réservation"
+          >
+            <Ionicons name="close" size={20} color={C.error} />
+            <Text style={styles.annulerTexte}>Annuler</Text>
+          </TouchableOpacity>
         </View>
       );
-
     case 'payment_processing':
       return (
         <View style={[styles.bookBtn, { backgroundColor: C.warning }]}>
@@ -157,6 +159,28 @@ const styles = StyleSheet.create({
     ...SHlg
   },
   bookBtnTxt: { fontSize: 15, fontWeight: '800', color: C.white, textAlign: 'center' },
+  ligneDouble: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 8,
+  },
+  annulerCompact: {
+    width: 68,
+    minHeight: 52,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: '#F7C5C5',
+    backgroundColor: '#FFF1F1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 1,
+  },
+  annulerTexte: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: C.error,
+  },
   rowC: {
     flexDirection: 'row',
     alignItems: 'center',

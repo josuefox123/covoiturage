@@ -522,6 +522,7 @@ export default function RideDetailScreen() {
         myBooking={myBooking}
         paddingBottom={insets.bottom}
         onOpenChat={openChat}
+        masquerPrix={rideAction.action === 'pay'}
       >
         <BoutonReservation
           rideAction={rideAction}

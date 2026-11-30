@@ -38,6 +38,12 @@ interface BookingData {
   dropoff_location_extra?: string;
 }
 
+/** « Togba|||Supermarché mes glaces » → « Togba · Supermarché mes glaces » */
+function lieuLisible(lieu?: string | null): string {
+  if (!lieu) return '';
+  return lieu.split('|||').map((p) => p.trim()).filter(Boolean).join(' · ');
+}
+
 export default function BookingRequestModal() {
   const { user, token, authFetch } = useAuth();
   const [visible, setVisible] = useState(false);
@@ -45,6 +51,8 @@ export default function BookingRequestModal() {
   const [loading, setLoading] = useState(false);
   const [timeLeft, setTimeLeft] = useState<string>('72h 00m');
   const [pricePerSeatInput, setPricePerSeatInput] = useState<string>('');
+  // « Proposer un autre prix » : affiche le champ de supplément quand le passager n'a demandé aucune option
+  const [proposerPrix, setProposerPrix] = useState(false);
   
   const [queue, setQueue] = useState<BookingData[]>([]);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
@@ -198,6 +206,10 @@ export default function BookingRequestModal() {
     activeBookingId.current = null;
   };
 
+  useEffect(() => {
+    setProposerPrix(false);
+  }, [booking?.id]);
+
   // Répondre à la demande (Accept / Reject)
   const handleResponse = async (statusType: 'accept' | 'reject', customPrice?: number) => {
     if (!booking) return;
@@ -305,6 +317,10 @@ export default function BookingRequestModal() {
 
   if (!visible || !booking) return null;
 
+  const optionDemandee = !!(booking.pickup_location_extra || booking.dropoff_location_extra
+    || (booking.pickup_surcharge || 0) + (booking.dropoff_surcharge || 0) > 0);
+  const afficherSupplement = optionDemandee || proposerPrix;
+
   const driverPrice = booking.pricing_breakdown?.driver_price ?? 
     (booking.total_amount ? (booking.total_amount > 50000 ? Math.round(booking.total_amount / booking.seats_booked) : booking.total_amount) : 100);
 
@@ -345,14 +361,14 @@ export default function BookingRequestModal() {
                 <View style={styles.trajectoryRow}>
                   <Ionicons name="radio-button-on" size={20} color="#2563EB" />
                   <Text style={styles.locationText} numberOfLines={2}>
-                    {booking.departure_location}
+                    {lieuLisible(booking.departure_location)}
                   </Text>
                 </View>
                 <View style={styles.trajectoryLine} />
                 <View style={styles.trajectoryRow}>
                   <Ionicons name="location" size={20} color="#FF3B30" />
                   <Text style={styles.locationText} numberOfLines={2}>
-                    {booking.arrival_location}
+                    {lieuLisible(booking.arrival_location)}
                   </Text>
                 </View>
               </View>
@@ -400,49 +416,53 @@ export default function BookingRequestModal() {
                 </View>
               )}
 
-              {/* Détails places & prix */}
+              {/* Détails places & prix (le supplément n'apparaît que si le passager a demandé une option
+                  ou si le conducteur veut proposer un autre prix) */}
               <View style={styles.detailsRow}>
-                <View style={styles.detailBox}>
-                  <Text style={styles.detailLabel}>Places</Text>
+                <View style={[styles.detailBox, { flex: 0.8 }]}>
+                  <Text style={styles.detailLabel} numberOfLines={1}>Places</Text>
                   <Text style={styles.detailValue}>{booking.seats_booked}</Text>
                 </View>
-                <View style={[styles.detailBox, { flex: 2, alignItems: 'center' }]}>
-                  <Text style={styles.detailLabel}>Transport (FCFA)</Text>
-                  <Text style={[styles.detailValue, { color: '#475569', fontWeight: '800', marginTop: 6 }]}>
-                    {formatNumber(driverPrice)}
-                  </Text>
+                <View style={[styles.detailBox, { flex: 1.4 }]}>
+                  <Text style={styles.detailLabel} numberOfLines={1}>Transport</Text>
+                  <Text style={styles.detailValue} numberOfLines={1} adjustsFontSizeToFit>{formatPrice(driverPrice, 'F')}</Text>
                 </View>
-                <View style={[styles.detailBox, { flex: 2.2, alignItems: 'center' }]}>
-                  <Text style={styles.detailLabel}>Surcoût Option</Text>
-                  <TextInput
-                    style={{
-                      fontSize: 16,
-                      fontWeight: '800',
-                      color: '#D97706',
-                      textAlign: 'center',
-                      borderWidth: 1.5,
-                      borderColor: '#F59E0B',
-                      borderRadius: 10,
-                      paddingHorizontal: 12,
-                      paddingVertical: 4,
-                      minWidth: 90,
-                      marginTop: 4,
-                      backgroundColor: '#FFFBEB'
-                    }}
-                    keyboardType="numeric"
-                    value={pricePerSeatInput}
-                    onChangeText={setPricePerSeatInput}
-                  />
-                </View>
+                {afficherSupplement && (
+                  <View style={[styles.detailBox, { flex: 1.6 }]}>
+                    <Text style={styles.detailLabel} numberOfLines={1}>{optionDemandee ? 'Option' : 'Supplément'}</Text>
+                    <TextInput
+                      style={styles.supplementInput}
+                      keyboardType="numeric"
+                      value={pricePerSeatInput}
+                      onChangeText={setPricePerSeatInput}
+                      accessibilityLabel="Supplément en FCFA"
+                    />
+                  </View>
+                )}
               </View>
 
-              <View style={{ marginTop: 12, alignItems: 'center' }}>
-                <Text style={{ fontSize: 13, color: '#1E293B', fontWeight: '700' }}>
-                  Total proposé : {formatPrice((driverPrice * booking.seats_booked) + (parseInt(pricePerSeatInput) || 0))}
+              {optionDemandee && (
+                <Text style={styles.optionTexte} numberOfLines={3}>
+                  Option demandée : {[booking.pickup_location_extra && `prise en charge ${lieuLisible(booking.pickup_location_extra)}`, booking.dropoff_location_extra && `dépose ${lieuLisible(booking.dropoff_location_extra)}`].filter(Boolean).join(', ') || 'prise en charge ou dépose personnalisée'}
                 </Text>
-                <Text style={{ fontSize: 11, color: '#D97706', fontWeight: '700', fontStyle: 'italic', marginTop: 4, textAlign: 'center', paddingHorizontal: 16 }}>
-                  (Modifiez le surcoût de l'option ci-dessus pour proposer votre tarif final de trajet personnalisé au passager)
+              )}
+
+              <View style={{ marginTop: 12, alignItems: 'center', width: '100%' }}>
+                <Text style={styles.totalTexte}>
+                  Total proposé : {formatPrice((driverPrice * booking.seats_booked) + (afficherSupplement ? (parseInt(pricePerSeatInput) || 0) : 0))}
                 </Text>
+                {afficherSupplement ? (
+                  <Text style={styles.aideTexte}>
+                    {optionDemandee
+                      ? "Ajustez le prix de l'option si besoin avant d'accepter."
+                      : "Ce supplément s'ajoute au prix du trajet proposé au passager."}
+                  </Text>
+                ) : (
+                  <TouchableOpacity onPress={() => setProposerPrix(true)} style={styles.lienPrix} accessibilityRole="button">
+                    <Ionicons name="pricetag-outline" size={14} color="#2563EB" />
+                    <Text style={styles.lienPrixTexte}>Proposer un autre prix</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </View>
 
@@ -580,26 +600,77 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     width: '100%',
     marginTop: 16,
-    gap: 12,
+    gap: 8,
   },
   detailBox: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: '#F1F5F9',
     borderRadius: 12,
-    padding: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   detailLabel: {
-    fontSize: 11,
-    color: '#6B7280',
+    fontSize: 12,
+    color: '#64748B',
     fontWeight: '600',
-    textTransform: 'uppercase',
   },
   detailValue: {
     fontSize: 18,
     fontWeight: '800',
     color: '#1F2937',
-    marginTop: 2,
+    marginTop: 4,
+  },
+  supplementInput: {
+    alignSelf: 'stretch',
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#B45309',
+    textAlign: 'center',
+    borderWidth: 1.5,
+    borderColor: '#F59E0B',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    marginTop: 4,
+    backgroundColor: '#FFFBEB',
+  },
+  optionTexte: {
+    marginTop: 10,
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#92400E',
+    textAlign: 'center',
+    paddingHorizontal: 8,
+  },
+  totalTexte: {
+    fontSize: 14,
+    color: '#1E293B',
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  aideTexte: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#64748B',
+    marginTop: 4,
+    textAlign: 'center',
+    paddingHorizontal: 12,
+  },
+  lienPrix: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+  },
+  lienPrixTexte: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#2563EB',
   },
   detailValuePrice: {
     fontSize: 16,

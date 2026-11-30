@@ -15,6 +15,8 @@ interface PiedDePageTrajetProps {
   paddingBottom: number;
   onOpenChat: () => void;
   children: React.ReactNode; // Le BoutonReservation
+  /** Masque le prix (le bouton « Payer … FCFA » l'affiche déjà) pour laisser la place aux boutons. */
+  masquerPrix?: boolean;
 }
 
 /**
@@ -31,6 +33,7 @@ export function PiedDePageTrajet({
   paddingBottom,
   onOpenChat,
   children,
+  masquerPrix = false,
 }: PiedDePageTrajetProps) {
   const handleChat = () => {
     if (isOwnRide) {
@@ -47,6 +50,7 @@ export function PiedDePageTrajet({
   return (
     <View style={[styles.footer, { paddingBottom: Math.max(16, paddingBottom + 8) }]}>
       {/* Prix */}
+      {!masquerPrix && (
       <View style={{ minWidth: 90, paddingRight: 4 }}>
         <Text numberOfLines={1} adjustsFontSizeToFit>
           <Text style={{ fontSize: 20, fontWeight: '900', color: C.text }}>
@@ -58,6 +62,7 @@ export function PiedDePageTrajet({
           par place
         </Text>
       </View>
+      )}
 
       {/* Bouton Chat */}
       <TouchableOpacity
