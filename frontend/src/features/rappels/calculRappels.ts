@@ -10,7 +10,9 @@
  * Règles alignées sur le backend :
  * - une réservation « pending_payment » non payée est supprimée 30 min après
  *   sa création (departure_check.py) : c'est l'échéance affichée ;
- * - une demande « pending_driver » attend la réponse du conducteur jusqu'au départ.
+ * - une demande « pending_driver » attend la réponse du conducteur jusqu'au départ ;
+ * - aucun rappel pour un trajet terminé, annulé ou dont l'heure de départ est
+ *   passée (même si la réservation est restée « en attente » côté serveur).
  *
  * Fonctions pures : aucun appel réseau ici (voir RappelsContext).
  *
@@ -116,6 +118,11 @@ function rappelsPassager(bookings: any[], maintenant: number): Rappel[] {
     const depart = dateDepart(ride);
     const route = `/ride/${ride.id}`;
     const donnees = { ride_id: String(ride.id), booking_id: String(b.id) };
+
+    // Trajet terminé, annulé ou déjà parti : plus rien à payer ni à répondre.
+    const trajetPasse = ride.status === 'cancelled' || ride.status === 'completed'
+      || (depart !== null && depart.getTime() <= maintenant);
+    if (trajetPasse) continue;
 
     if (b.status === 'pending_payment' && (b.payment_status || 'pending') === 'pending') {
       const cree = Date.parse(b.created_at);

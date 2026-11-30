@@ -11,6 +11,8 @@
  * - important (offre, départ dans moins de 3 h) : carte blanche, repère jaune ;
  * - information (départ dans les 24 h) : carte blanche, repère bleu.
  *
+ * Chaque rappel a une croix « Masquer » : il disparaît jusqu'à son échéance.
+ *
  * Projet : Zemy
  * ==============================================================
  */
@@ -65,7 +67,22 @@ function PointUrgent() {
   return <Animated.View style={[styles.point, { opacity: opacite }]} />;
 }
 
-function CarteRappel({ rappel, maintenant, compacte }: { rappel: Rappel; maintenant: number; compacte?: boolean }) {
+/** Croix pour masquer un rappel (zone de toucher élargie). */
+function BoutonMasquer({ onPress, clair }: { onPress: () => void; clair?: boolean }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={12}
+      accessibilityRole="button"
+      accessibilityLabel="Masquer ce rappel"
+      style={({ pressed }) => [styles.masquer, clair && styles.masquerClair, pressed && styles.presse]}
+    >
+      <Ionicons name="close" size={16} color={clair ? 'rgba(255,255,255,0.85)' : C.gris} />
+    </Pressable>
+  );
+}
+
+function CarteRappel({ rappel, maintenant, compacte, onMasquer }: { rappel: Rappel; maintenant: number; compacte?: boolean; onMasquer: () => void }) {
   const router = useRouter();
   const urgent = rappel.urgence === 'critique';
   const restant = rappel.echeance !== undefined ? rappel.echeance - maintenant : undefined;
@@ -74,67 +91,72 @@ function CarteRappel({ rappel, maintenant, compacte }: { rappel: Rappel; mainten
     : null;
   const ouvrir = () => router.push(rappel.action.route as any);
 
+  // La croix est à côté de la zone cliquable, jamais dedans (pas de bouton dans un bouton).
   if (compacte) {
     return (
-      <Pressable
-        onPress={ouvrir}
-        accessibilityRole="button"
-        accessibilityLabel={`${rappel.titre}. ${compteur || ''}`}
-        style={({ pressed }) => [styles.compacte, pressed && styles.presse]}
-      >
+      <View style={styles.compacte}>
         <View style={[styles.repere, { backgroundColor: urgent ? C.rouge : rappel.urgence === 'haute' ? C.jaune : C.bleu }]} />
-        <Ionicons name={iconeDe(rappel)} size={18} color={C.encre} />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.compacteTitre} numberOfLines={1}>{rappel.titre}</Text>
-          {compteur ? <Text style={styles.compacteCompteur}>{compteur}</Text> : null}
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={C.gris} />
-      </Pressable>
+        <Pressable
+          onPress={ouvrir}
+          accessibilityRole="button"
+          accessibilityLabel={`${rappel.titre}. ${compteur || ''}`}
+          style={({ pressed }) => [styles.compacteZone, pressed && styles.presse]}
+        >
+          <Ionicons name={iconeDe(rappel)} size={18} color={C.encre} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.compacteTitre} numberOfLines={1}>{rappel.titre}</Text>
+            {compteur ? <Text style={styles.compacteCompteur}>{compteur}</Text> : null}
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={C.gris} />
+        </Pressable>
+        <BoutonMasquer onPress={onMasquer} />
+      </View>
     );
   }
 
   return (
-    <Pressable
-      onPress={ouvrir}
-      accessibilityRole="button"
-      accessibilityLabel={`${rappel.titre}. ${rappel.message} ${compteur || ''}`}
-      style={({ pressed }) => [
-        styles.carte,
-        urgent ? styles.carteUrgente : styles.carteClaire,
-        pressed && styles.presse,
-      ]}
-    >
+    <View style={[styles.carte, urgent ? styles.carteUrgente : styles.carteClaire]}>
       {!urgent && (
         <View style={[styles.bandeLaterale, { backgroundColor: rappel.urgence === 'haute' ? C.jaune : C.bleu }]} />
       )}
-      <View style={styles.ligneHaut}>
-        <View style={[styles.pastille, urgent ? styles.pastilleUrgente : styles.pastilleClaire]}>
-          <Ionicons name={iconeDe(rappel)} size={18} color={urgent ? C.encre : C.bleu} />
-        </View>
-        <Text style={[styles.titre, urgent && styles.texteBlanc]} numberOfLines={2}>{rappel.titre}</Text>
-        {urgent && <PointUrgent />}
-      </View>
-
-      <Text style={[styles.message, urgent && styles.messageUrgent]} numberOfLines={3}>{rappel.message}</Text>
-
-      <View style={styles.ligneBas}>
-        {compteur ? (
-          <View style={[styles.compteur, urgent ? styles.compteurUrgent : styles.compteurClair]}>
-            <Ionicons name="time" size={14} color={C.encre} />
-            <Text style={styles.compteurTexte}>{compteur}</Text>
+      <Pressable
+        onPress={ouvrir}
+        accessibilityRole="button"
+        accessibilityLabel={`${rappel.titre}. ${rappel.message} ${compteur || ''}`}
+        style={({ pressed }) => [pressed && styles.presse]}
+      >
+        <View style={styles.ligneHaut}>
+          <View style={[styles.pastille, urgent ? styles.pastilleUrgente : styles.pastilleClaire]}>
+            <Ionicons name={iconeDe(rappel)} size={18} color={urgent ? C.encre : C.bleu} />
           </View>
-        ) : <View />}
-        <View style={[styles.bouton, urgent ? styles.boutonUrgent : styles.boutonClair]}>
-          <Text style={[styles.boutonTexte, urgent ? { color: C.encre } : { color: C.blanc }]}>{rappel.action.libelle}</Text>
-          <Ionicons name="arrow-forward" size={16} color={urgent ? C.encre : C.blanc} />
+          <Text style={[styles.titre, urgent && styles.texteBlanc]} numberOfLines={2}>{rappel.titre}</Text>
+          {urgent && <PointUrgent />}
         </View>
+
+        <Text style={[styles.message, urgent && styles.messageUrgent]} numberOfLines={3}>{rappel.message}</Text>
+
+        <View style={styles.ligneBas}>
+          {compteur ? (
+            <View style={[styles.compteur, urgent ? styles.compteurUrgent : styles.compteurClair]}>
+              <Ionicons name="time" size={14} color={C.encre} />
+              <Text style={styles.compteurTexte}>{compteur}</Text>
+            </View>
+          ) : <View />}
+          <View style={[styles.bouton, urgent ? styles.boutonUrgent : styles.boutonClair]}>
+            <Text style={[styles.boutonTexte, urgent ? { color: C.encre } : { color: C.blanc }]}>{rappel.action.libelle}</Text>
+            <Ionicons name="arrow-forward" size={16} color={urgent ? C.encre : C.blanc} />
+          </View>
+        </View>
+      </Pressable>
+      <View style={styles.coinMasquer}>
+        <BoutonMasquer onPress={onMasquer} clair={urgent} />
       </View>
-    </Pressable>
+    </View>
   );
 }
 
 export default function BandeauRappels() {
-  const { rappels } = useRappels();
+  const { rappels, masquer } = useRappels();
   const [maintenant, setMaintenant] = useState(Date.now());
   const [deplie, setDeplie] = useState(false);
   const apparition = useRef(new Animated.Value(0)).current;
@@ -166,7 +188,7 @@ export default function BandeauRappels() {
         { opacity: apparition, transform: [{ translateY: apparition.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }] },
       ]}
     >
-      <CarteRappel rappel={principal} maintenant={maintenant} />
+      <CarteRappel rappel={principal} maintenant={maintenant} onMasquer={() => masquer(principal)} />
       {autres.length > 0 && (
         <>
           <Pressable
@@ -176,12 +198,12 @@ export default function BandeauRappels() {
             style={styles.autres}
           >
             <Text style={styles.autresTexte}>
-              {deplie ? 'Masquer' : `${autres.length} autre${autres.length > 1 ? 's' : ''} rappel${autres.length > 1 ? 's' : ''}`}
+              {deplie ? 'Réduire' : `${autres.length} autre${autres.length > 1 ? 's' : ''} rappel${autres.length > 1 ? 's' : ''}`}
             </Text>
             <Ionicons name={deplie ? 'chevron-up' : 'chevron-down'} size={16} color={C.bleu} />
           </Pressable>
           {deplie && autres.slice(0, 5).map((r) => (
-            <CarteRappel key={r.cle} rappel={r} maintenant={maintenant} compacte />
+            <CarteRappel key={r.cle} rappel={r} maintenant={maintenant} compacte onMasquer={() => masquer(r)} />
           ))}
         </>
       )}
@@ -190,6 +212,16 @@ export default function BandeauRappels() {
 }
 
 const styles = StyleSheet.create({
+  masquer: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  masquerClair: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
   conteneur: {
     marginBottom: 16,
     gap: 8,
@@ -222,6 +254,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    paddingRight: 30, // place de la croix
+  },
+  coinMasquer: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
   },
   pastille: {
     width: 34,
@@ -322,9 +360,9 @@ const styles = StyleSheet.create({
   compacte: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 6,
     paddingVertical: 12,
-    paddingHorizontal: 14,
+    paddingRight: 8,
     paddingLeft: 18,
     borderRadius: 12,
     backgroundColor: C.blanc,
@@ -338,6 +376,12 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: 4,
+  },
+  compacteZone: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   compacteTitre: {
     fontSize: 14,

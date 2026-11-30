@@ -9,6 +9,8 @@
  *   et toutes les 2 minutes tant qu'elle est ouverte ;
  * - calcule les rappels (calculRappels.ts) ;
  * - programme les notifications locales correspondantes ;
+ * - laisse l'utilisateur masquer un rappel (croix du bandeau) : il disparaît
+ *   jusqu'à son échéance et ses notifications sont annulées ;
  * - annule tout à la déconnexion.
  *
  * Projet : Zemy
@@ -19,6 +21,7 @@ import { AppState } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { calculerRappels, rappelsVisibles, Rappel } from './calculRappels';
 import { annulerRappels, synchroniserRappels } from './planificateurRappels';
+import { ecrireMasques, finMasquage, lireMasques, RappelsMasques, sansMasques } from './rappelsMasques';
 
 const INTERVALLE_MS = 2 * 60 * 1000;
 
@@ -27,9 +30,11 @@ interface RappelsValeur {
   rappels: Rappel[];
   /** Recharge les réservations (après un paiement, une réponse...). */
   rafraichir: () => Promise<void>;
+  /** Masque un rappel jusqu'à son échéance (et annule ses notifications). */
+  masquer: (rappel: Rappel) => void;
 }
 
-const RappelsContext = createContext<RappelsValeur>({ rappels: [], rafraichir: async () => {} });
+const RappelsContext = createContext<RappelsValeur>({ rappels: [], rafraichir: async () => {}, masquer: () => {} });
 
 const enListe = (d: any): any[] => (Array.isArray(d) ? d : Array.isArray(d?.results) ? d.results : []);
 
@@ -40,6 +45,8 @@ export function RappelsProvider({ children }: { children: React.ReactNode }) {
   const [horloge, setHorloge] = useState(Date.now());
   const enCours = useRef(false);
   const dernieres = useRef<{ passager: any[]; conducteur: any[] }>({ passager: [], conducteur: [] });
+  const [masques, setMasques] = useState<RappelsMasques>({});
+  const masquesRef = useRef<RappelsMasques>({});
 
   const rafraichir = useCallback(async () => {
     if (!userId || enCours.current) return;
@@ -55,7 +62,8 @@ export function RappelsProvider({ children }: { children: React.ReactNode }) {
       const calcules = calculerRappels(dernieres.current.passager, dernieres.current.conducteur);
       setTous(calcules);
       setHorloge(Date.now());
-      if (passager || conducteur) await synchroniserRappels(calcules);
+      // Pas de notification pour un rappel que l'utilisateur a masqué.
+      if (passager || conducteur) await synchroniserRappels(sansMasques(calcules, masquesRef.current));
     } finally {
       enCours.current = false;
     }
@@ -65,12 +73,31 @@ export function RappelsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!userId) {
       dernieres.current = { passager: [], conducteur: [] };
+      masquesRef.current = {};
+      setMasques({});
       setTous([]);
       annulerRappels();
       return;
     }
-    rafraichir();
+    let actif = true;
+    // Rappels masqués de ce compte d'abord, pour ne pas reprogrammer leurs notifications.
+    lireMasques(userId).then((m) => {
+      if (!actif) return;
+      masquesRef.current = m;
+      setMasques(m);
+      rafraichir();
+    });
+    return () => { actif = false; };
   }, [userId, rafraichir]);
+
+  const masquer = useCallback((rappel: Rappel) => {
+    if (!userId) return;
+    const suivants = { ...masquesRef.current, [rappel.cle]: finMasquage(rappel) };
+    masquesRef.current = suivants;
+    setMasques(suivants);
+    ecrireMasques(userId, suivants);
+    synchroniserRappels(sansMasques(tous, suivants)).catch(() => {});
+  }, [userId, tous]);
 
   // Retour dans l'application + rafraîchissement régulier tant qu'elle est ouverte
   useEffect(() => {
@@ -92,8 +119,8 @@ export function RappelsProvider({ children }: { children: React.ReactNode }) {
   }, [userId, rafraichir]);
 
   const valeur = useMemo(
-    () => ({ rappels: rappelsVisibles(tous, horloge), rafraichir }),
-    [tous, horloge, rafraichir],
+    () => ({ rappels: rappelsVisibles(sansMasques(tous, masques, horloge), horloge), rafraichir, masquer }),
+    [tous, masques, horloge, rafraichir, masquer],
   );
 
   return <RappelsContext.Provider value={valeur}>{children}</RappelsContext.Provider>;
