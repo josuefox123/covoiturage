@@ -64,6 +64,9 @@ class ParcelViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         user = self.request.user
+        if not user.is_authenticated:
+            # Visiteur sans compte : aucun colis (avant : erreur 500)
+            return queryset.none()
         if not getattr(user, 'is_staff', False):
             queryset = queryset.filter(Q(sender_user=user) | Q(ride__driver=user))
             

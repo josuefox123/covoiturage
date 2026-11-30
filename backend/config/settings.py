@@ -140,6 +140,8 @@ else:
 
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
+    # Jamais de page de diagnostic Django en production, même si DJANGO_DEBUG=True sur le serveur
+    'api.middleware_securite.MasquerPagesDebugMiddleware',
     'api.middleware.HostOverrideMiddleware',
     # Supervision : capture des exceptions, des reponses 5xx et des requetes lentes
     'api.monitoring.middleware.ErrorMonitoringMiddleware',

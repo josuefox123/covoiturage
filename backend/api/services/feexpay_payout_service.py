@@ -28,6 +28,7 @@ SPÉCIFICATIONS FEEXPAY V2 :
 Projet : Zemy
 """
 import re
+import unicodedata
 import uuid
 import logging
 import requests
@@ -40,18 +41,23 @@ logger = logging.getLogger(__name__)
 
 def normalize_phone_number(phone: str) -> str:
     """
-    Normalise le numéro pour l'API FeexPay (ex: 22997000000).
-    Supprime espaces, tirets et le préfixe '+'.
-    Si le numéro béninois est sur 8 ou 10 chiffres (sans indicatif),
-    ajoute le préfixe 229 requis par FeexPay.
+    Numéro au format attendu par FeexPay pour le Bénin : 229 + 10 chiffres
+    commençant par 01 (ex. 2290166000000, documentation FeexPay V2).
+    - 0166000000 (10 chiffres)       → 2290166000000
+    - 66000000 (ancien format, 8)    → 2290166000000
+    - 22966000000 (229 + 8 chiffres) → 2290166000000
+    - +229 01 66 00 00 00            → 2290166000000
+    Les autres formats sont renvoyés tels quels (chiffres seulement).
     """
     if not phone:
         return ""
     digits = re.sub(r'\D', '', str(phone))
-    if len(digits) in (8, 10):
-        # 8 chiffres = ancien format Bénin (ex: 97000000)
-        # 10 chiffres = nouveau plan de numérotation Bénin (ex: 0197000000)
+    if len(digits) == 10 and digits.startswith('01'):
         return f"229{digits}"
+    if len(digits) == 8:
+        return f"22901{digits}"
+    if len(digits) == 11 and digits.startswith('229'):
+        return f"22901{digits[3:]}"
     return digits
 
 
@@ -64,6 +70,18 @@ def normalize_network(operator: str) -> str:
         'celtiis': 'CELTIIS',
     }
     return mapping.get(op, 'MTN')
+
+
+def clean_motif(motif: str) -> str:
+    """
+    Motif accepté par FeexPay : « sans caractères spéciaux ». On garde les
+    lettres sans accent, les chiffres et les espaces (« ZMY-PAYOUT-AB12 »
+    devient « ZMYPAYOUTAB12 »), 100 caractères au plus.
+    """
+    texte = unicodedata.normalize('NFKD', str(motif or '')).encode('ascii', 'ignore').decode('ascii')
+    texte = re.sub(r'[^A-Za-z0-9 ]+', '', texte)
+    texte = re.sub(r'\s+', ' ', texte).strip()
+    return (texte or 'Zemy')[:100]
 
 
 class FeexPayPayoutResult:
@@ -100,6 +118,10 @@ class FeexPayPayoutService:
     """
 
     DEFAULT_PAYOUT_URL = "https://api-v2.feexpay.me/api/payouts/public/transfer/global"
+    # Celtiis Bénin n'est pas accepté par l'adresse « global » (MTN et MOOV seulement)
+    CELTIIS_PATH = "celtiis_bj"
+    CELTIIS_NETWORK = "CELTIIS BJ"
+    MIN_AMOUNT = 50
     DEFAULT_STATUS_URL = "https://api-v2.feexpay.me/api/payouts/status/public/"
 
     @classmethod
@@ -141,11 +163,11 @@ class FeexPayPayoutService:
                 error_code="PAYOUT_NOT_CONFIGURED"
             )
 
-        if not amount or int(amount) <= 0:
+        if not amount or int(amount) < cls.MIN_AMOUNT:
             return FeexPayPayoutResult(
                 success=False,
                 status='FAILED',
-                error="Le montant du virement doit être strictement supérieur à 0.",
+                error=f"Le montant minimum d'un virement est de {cls.MIN_AMOUNT} FCFA.",
                 error_code="INVALID_AMOUNT"
             )
 
@@ -161,13 +183,17 @@ class FeexPayPayoutService:
         network = normalize_network(operator)
         shop = getattr(settings, 'FEEXPAY_MERCHANT_ID', '')
         payout_url = getattr(settings, 'FEEXPAY_PAYOUT_URL', cls.DEFAULT_PAYOUT_URL) or cls.DEFAULT_PAYOUT_URL
+        if network == 'CELTIIS':
+            # Adresse dédiée : …/api/payouts/public/celtiis_bj, réseau « CELTIIS BJ »
+            payout_url = payout_url.rstrip('/').rsplit('/payouts/public/', 1)[0] + f"/payouts/public/{cls.CELTIIS_PATH}"
+            network = cls.CELTIIS_NETWORK
 
         payload = {
             "shop": str(shop),
             "amount": int(amount),
             "phoneNumber": clean_phone,
             "network": network,
-            "motif": str(motif)[:100],
+            "motif": clean_motif(motif),
         }
 
         # Masquer les données sensibles dans les logs

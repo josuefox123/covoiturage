@@ -239,8 +239,10 @@ class TestDriverEarningService(TestCase):
     def test_13_feexpay_phone_normalization(self):
         """TEST 13 : Normalisation du numéro béninois (229...) pour FeexPay."""
         from api.services.feexpay_payout_service import normalize_phone_number
-        self.assertEqual(normalize_phone_number('+229 97 00 00 01'), '22997000001')
-        self.assertEqual(normalize_phone_number('97000001'), '22997000001')
+        # Documentation FeexPay V2 (payout Bénin) : 229 + 10 chiffres commençant par 01.
+        # Les anciens numéros à 8 chiffres prennent donc le préfixe 01.
+        self.assertEqual(normalize_phone_number('+229 97 00 00 01'), '2290197000001')
+        self.assertEqual(normalize_phone_number('97000001'), '2290197000001')
         self.assertEqual(normalize_phone_number('0197000001'), '2290197000001')
         self.assertEqual(normalize_phone_number('+2290197000001'), '2290197000001')
 

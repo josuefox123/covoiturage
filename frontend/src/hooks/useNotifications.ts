@@ -299,6 +299,8 @@ export function useNotifications() {
                 router.push(`/chat/${data.conversation_id}`);
               } else if (data?.screen === 'trips' && data?.booking_id) {
                 router.push(`/(tabs)/trips`);
+              } else if (typeof data?.type === 'string' && data.type.startsWith('payout_')) {
+                router.push('/(tabs)/earnings');
               } else if (data?.screen === 'rides' && data?.ride_id) {
                 // Il n'existe pas d'onglet « rides » : on ouvre la gestion du trajet concerné.
                 router.push(`/ride-management/${data.ride_id}`);
@@ -386,7 +388,11 @@ export function useNotifications() {
               }
             }
 
-            if (dataObj?.type === 'booking_accepted_passenger') {
+            if (typeof dataObj?.type === 'string' && dataObj.type.startsWith('payout_')) {
+              // Retrait : l'écran des gains affiche déjà le résultat et l'historique se met à jour.
+              // Pas de fenêtre par-dessus la fenêtre de retrait (deux fenêtres superposées sur Android).
+              DeviceEventEmitter.emit('refreshPayouts');
+            } else if (dataObj?.type === 'booking_accepted_passenger') {
               // Ne pas afficher d'alerte pop-up bloquante OUI/NON globale ici.
               // La synthèse vocale TTS (déjà déclenchée au-dessus) et le bandeau de push standard suffisent.
               DeviceEventEmitter.emit('refreshRideDetails');

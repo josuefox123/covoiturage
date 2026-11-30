@@ -16,6 +16,7 @@ Workflow :
   processing → failed (echec FeexPay)
 """
 import logging
+from ...services.messages_retrait import message_echec_retrait
 from django.db import transaction
 from django.db.models import Sum, Q
 from django.utils import timezone
@@ -189,7 +190,9 @@ class DriverClaimPayoutView(APIView):
                 'payout_reference': payout_reference,
                 'amount': payout.amount,
                 'status': 'failed',
-                'error': payout.failure_reason or "Échec de l'envoi Mobile Money. Le montant reste disponible sur votre solde.",
+                # Phrase claire pour le conducteur ; le motif technique reste dans failure_reason (dashboard)
+                'error': message_echec_retrait(payout.failure_code, payout.failure_reason),
+                'error_code': payout.failure_code,
             }, status=status.HTTP_400_BAD_REQUEST)
 
         return Response({
@@ -315,7 +318,8 @@ class DriverPayoutsListView(APIView):
                 'status': p.status,
                 'payment_mode': p.payment_mode,
                 'feexpay_reference': p.feexpay_reference,
-                'failure_reason': p.failure_reason,
+                # Phrase claire (le motif technique de FeexPay reste réservé au dashboard)
+                'failure_reason': message_echec_retrait(p.failure_code, p.failure_reason) if p.status == 'failed' else None,
                 'requested_at': p.requested_at.isoformat() if p.requested_at else None,
                 'processed_at': p.processed_at.isoformat() if p.processed_at else None,
                 'paid_at': p.paid_at.isoformat() if p.paid_at else None,
@@ -349,7 +353,7 @@ class DriverPayoutDetailView(APIView):
             'status': payout.status,
             'payment_mode': payout.payment_mode,
             'feexpay_reference': payout.feexpay_reference,
-            'failure_reason': payout.failure_reason,
+            'failure_reason': message_echec_retrait(payout.failure_code, payout.failure_reason) if payout.status == 'failed' else None,
             'failure_code': payout.failure_code,
             'admin_note': payout.admin_note,
             'requested_at': payout.requested_at.isoformat() if payout.requested_at else None,

@@ -22,6 +22,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
+import HistoriqueRetraits from '../../src/features/gains/HistoriqueRetraits';
+import { messageRetraitClair } from '../../src/features/gains/messagesRetrait';
 
 const THEME = {
   primary: '#2563EB',
@@ -284,7 +286,8 @@ function WithdrawModal({
       Animated.timing(fadeAnim, { toValue: 1, duration: 350, useNativeDriver: true }).start();
     } catch (e: any) {
       setStep('form');
-      setError(e.message || 'Une erreur est survenue lors de la demande.');
+      // Jamais de message technique de l'opérateur : une phrase claire pour le conducteur
+      setError(messageRetraitClair(e?.data?.error || e?.message, e?.data?.error_code));
     } finally {
       setIsSubmitting(false);
     }
@@ -638,6 +641,7 @@ export default function EarningsScreen() {
   const [error, setError] = useState('');
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [activeFilter, setActiveFilter] = useState<'all' | 'available' | 'paid'>('all');
+  const [retraitsVersion, setRetraitsVersion] = useState(0);
 
   const isMountedRef = useRef(true);
 
@@ -853,6 +857,9 @@ export default function EarningsScreen() {
           </View>
         </View>
 
+        {/* Mes retraits (avec l'explication claire d'un retrait échoué) */}
+        <HistoriqueRetraits actualisation={retraitsVersion} />
+
         {/* HISTORIQUE DES TRANSACTIONS */}
         <View style={styles.historySection}>
           <View style={styles.historySectionHeader}>
@@ -917,7 +924,11 @@ export default function EarningsScreen() {
       <WithdrawModal
         visible={showWithdraw}
         availableBalance={available}
-        onClose={() => setShowWithdraw(false)}
+        onClose={() => {
+          setShowWithdraw(false);
+          setRetraitsVersion((v) => v + 1);
+          loadEarnings(true);
+        }}
         onSuccess={() => {
           setShowWithdraw(false);
           loadEarnings(true);

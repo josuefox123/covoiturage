@@ -8,8 +8,9 @@ from django.views.decorators.csrf import csrf_exempt
 from django.utils import timezone
 from django.conf import settings
 from datetime import timedelta
-import random
+import hmac
 import logging
+import secrets
 from drf_spectacular.utils import extend_schema, OpenApiParameter
 from ...throttles import LoginThrottle, OTPThrottle, ResetPasswordThrottle
 
@@ -168,7 +169,8 @@ def send_reset_code(request):
     
     PasswordResetOTP.objects.filter(email__iexact=email).delete()
     
-    code = str(random.randint(100000, 999999))
+    # Code imprévisible : module secrets (random n'est pas fait pour la sécurité)
+    code = f"{secrets.randbelow(900000) + 100000}"
     PasswordResetOTP.objects.create(email=email.lower(), code=code)
     
     try:
@@ -181,6 +183,7 @@ def send_reset_code(request):
 @extend_schema(request=dict, responses={200: dict, 400: dict}, tags=['Authentification'])
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
+@throttle_classes([OTPThrottle])
 @csrf_exempt
 def verify_reset_code(request):
     """
@@ -195,9 +198,11 @@ def verify_reset_code(request):
     email = email.strip()
     otp = PasswordResetOTP.objects.filter(email__iexact=email).first()
     if not otp:
-        return Response({'error': "Aucun code n'a été demandé pour cette adresse email."}, status=status.HTTP_400_BAD_REQUEST)
+        # Message neutre : ne révèle pas si un compte existe pour cette adresse
+        return Response({'error': "Code de validation incorrect ou expiré. Demandez un nouveau code."}, status=status.HTTP_400_BAD_REQUEST)
     
-    if otp.is_verified:
+    # « Déjà vérifié » seulement si c'est bien le bon code qui est redonné
+    if otp.is_verified and hmac.compare_digest(str(otp.code), str(code).strip()):
         return Response({'message': "Code déjà vérifié avec succès."}, status=status.HTTP_200_OK)
         
     if otp.attempts >= 5:
@@ -206,7 +211,7 @@ def verify_reset_code(request):
     if timezone.now() - otp.created_at > timedelta(minutes=10):
         return Response({'error': "Le code de validation a expiré. Veuillez en demander un nouveau."}, status=status.HTTP_400_BAD_REQUEST)
         
-    if otp.code != code:
+    if not hmac.compare_digest(str(otp.code), str(code).strip()):
         otp.attempts += 1
         otp.save()
         remaining = 5 - otp.attempts
@@ -221,6 +226,7 @@ def verify_reset_code(request):
 @extend_schema(request=dict, responses={200: dict, 400: dict, 404: dict}, tags=['Authentification'])
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
+@throttle_classes([OTPThrottle])
 @csrf_exempt
 def reset_password(request):
     """
@@ -237,18 +243,33 @@ def reset_password(request):
     otp = PasswordResetOTP.objects.filter(email__iexact=email).first()
     if not otp or not otp.is_verified:
         return Response({'error': "Veuillez d'abord vérifier le code de validation OTP."}, status=status.HTTP_400_BAD_REQUEST)
-        
+
+    # SÉCURITÉ : le code doit être redonné et correspondre. Sans ce contrôle, n'importe qui
+    # connaissant l'e-mail pouvait changer le mot de passe pendant les 10 minutes qui
+    # suivaient la vérification faite par le vrai propriétaire du compte.
+    if not hmac.compare_digest(str(otp.code), str(code).strip()):
+        return Response({'error': "Code de validation incorrect."}, status=status.HTTP_400_BAD_REQUEST)
+
     if timezone.now() - otp.created_at > timedelta(minutes=10):
         return Response({'error': "Le code de validation a expiré. Veuillez recommencer la procédure."}, status=status.HTTP_400_BAD_REQUEST)
-        
+
     user = User.objects.filter(email__iexact=email).first()
     if not user:
         return Response({'error': "Utilisateur introuvable."}, status=status.HTTP_404_NOT_FOUND)
-        
+
+    # Mêmes règles de mot de passe qu'au changement de mot de passe
+    try:
+        validate_password(password, user=user)
+    except DjangoValidationError as exc:
+        return Response({'error': ' '.join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+
     user.set_password(password)
     user.save()
     otp.delete()
-    
+    # Mot de passe oublié : toutes les sessions ouvertes sont fermées (un éventuel intrus est déconnecté)
+    from ...signals import close_all_sessions
+    close_all_sessions(user)
+
     return Response({'message': "Votre mot de passe a été modifié avec succès."}, status=status.HTTP_200_OK)
 
 @extend_schema(request=dict, responses={200: dict, 400: dict}, tags=['Authentification'])

@@ -8,6 +8,13 @@ class PopularPlaceViewSet(viewsets.ModelViewSet):
     serializer_class = PopularPlaceSerializer
     permission_classes = [permissions.AllowAny]
 
+    def get_permissions(self):
+        # Lecture libre (recherche d'adresses dans l'app) ; création, modification et
+        # suppression réservées aux administrateurs (avant : ouvertes à tous, même sans compte).
+        if self.action in ('list', 'retrieve'):
+            return [permissions.AllowAny()]
+        return [permissions.IsAdminUser()]
+
     def get_queryset(self):
         queryset = super().get_queryset()
         query_params = getattr(self.request, 'query_params', None) or getattr(self.request, 'GET', {})

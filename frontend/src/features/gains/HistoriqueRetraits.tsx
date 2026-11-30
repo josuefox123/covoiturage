@@ -1,0 +1,144 @@
+/**
+ * ==============================================================
+ * Fichier : HistoriqueRetraits.tsx
+ *
+ * Description :
+ * « Mes retraits » sur l'écran des gains : chaque demande de retrait Mobile
+ * Money avec son montant, sa date, son statut et, en cas d'échec, une
+ * explication simple (jamais un message technique de l'opérateur).
+ * Données : GET /driver/payouts/ (retraits du conducteur connecté).
+ *
+ * Projet : Zemy
+ * ==============================================================
+ */
+import React, { useCallback, useEffect, useState } from 'react';
+import { DeviceEventEmitter, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../../context/AuthContext';
+import { formatPrice } from '../../utils/money';
+import { messageRetraitClair } from './messagesRetrait';
+
+interface Retrait {
+  id: string;
+  amount: number;
+  operator: string;
+  phone_number: string;
+  status: 'pending' | 'processing' | 'paid' | 'failed' | 'cancelled';
+  failure_reason?: string | null;
+  failure_code?: string | null;
+  requested_at?: string | null;
+}
+
+const STATUTS: Record<Retrait['status'], { libelle: string; couleur: string; fond: string; icone: keyof typeof Ionicons.glyphMap }> = {
+  pending: { libelle: 'En attente', couleur: '#8A6400', fond: '#FFF4CC', icone: 'time' },
+  processing: { libelle: 'En cours', couleur: '#1D4ED8', fond: '#DBEAFE', icone: 'sync' },
+  paid: { libelle: 'Reçu', couleur: '#047857', fond: '#D1FAE5', icone: 'checkmark-circle' },
+  failed: { libelle: 'Échoué', couleur: '#B91C1C', fond: '#FEE2E2', icone: 'close-circle' },
+  cancelled: { libelle: 'Annulé', couleur: '#475569', fond: '#F1F5F9', icone: 'remove-circle' },
+};
+
+const OPERATEURS: Record<string, string> = { mtn: 'MTN MoMo', moov: 'Moov Money', celtiis: 'Celtiis Cash' };
+
+function dateCourte(iso?: string | null) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })} à ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function numeroMasque(n?: string) {
+  const chiffres = (n || '').replace(/\D/g, '');
+  return chiffres.length >= 4 ? `•• ${chiffres.slice(-4)}` : n || '';
+}
+
+export default function HistoriqueRetraits({ actualisation }: { actualisation: number }) {
+  const { authFetch } = useAuth();
+  const [retraits, setRetraits] = useState<Retrait[]>([]);
+  const [charge, setCharge] = useState(false);
+  const [tout, setTout] = useState(false);
+
+  const charger = useCallback(async () => {
+    try {
+      const res = await authFetch('/driver/payouts/');
+      setRetraits(Array.isArray(res?.payouts) ? res.payouts : []);
+    } catch {
+      // l'écran des gains affiche déjà une erreur de chargement si besoin
+    } finally {
+      setCharge(true);
+    }
+  }, [authFetch]);
+
+  useEffect(() => {
+    charger();
+  }, [charger, actualisation]);
+
+  // Une notification de retrait (réussi ou échoué) vient d'arriver : on recharge.
+  useEffect(() => {
+    const abonnement = DeviceEventEmitter.addListener('refreshPayouts', charger);
+    return () => abonnement.remove();
+  }, [charger]);
+
+  if (!charge || retraits.length === 0) return null;
+  const visibles = tout ? retraits : retraits.slice(0, 5);
+
+  return (
+    <View style={styles.section}>
+      <Text style={styles.titre}>Mes retraits</Text>
+      {visibles.map((r) => {
+        const s = STATUTS[r.status] || STATUTS.pending;
+        return (
+          <View key={r.id} style={styles.carte}>
+            <View style={styles.ligne}>
+              <View style={[styles.icone, { backgroundColor: s.fond }]}>
+                <Ionicons name={s.icone} size={18} color={s.couleur} />
+              </View>
+              <View style={styles.centre}>
+                <Text style={styles.montant}>{formatPrice(r.amount)}</Text>
+                <Text style={styles.detail} numberOfLines={1}>
+                  {OPERATEURS[r.operator] || r.operator} {numeroMasque(r.phone_number)} · {dateCourte(r.requested_at)}
+                </Text>
+              </View>
+              <View style={[styles.badge, { backgroundColor: s.fond }]}>
+                <Text style={[styles.badgeTexte, { color: s.couleur }]}>{s.libelle}</Text>
+              </View>
+            </View>
+            {r.status === 'failed' && (
+              <View style={styles.explication}>
+                <Text style={styles.explicationTexte}>{messageRetraitClair(r.failure_reason, r.failure_code)}</Text>
+              </View>
+            )}
+          </View>
+        );
+      })}
+      {retraits.length > 5 && (
+        <TouchableOpacity onPress={() => setTout(!tout)} style={styles.plus} accessibilityRole="button">
+          <Text style={styles.plusTexte}>{tout ? 'Voir moins' : `Voir les ${retraits.length} retraits`}</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { marginHorizontal: 16, marginTop: 20 },
+  titre: { fontSize: 17, fontWeight: '800', color: '#13203B', marginBottom: 10 },
+  carte: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  ligne: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  icone: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  centre: { flex: 1, minWidth: 0 },
+  montant: { fontSize: 16, fontWeight: '800', color: '#13203B' },
+  detail: { fontSize: 12, color: '#667089', marginTop: 2 },
+  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  badgeTexte: { fontSize: 12, fontWeight: '700' },
+  explication: { marginTop: 10, padding: 10, borderRadius: 12, backgroundColor: '#FEF2F2' },
+  explicationTexte: { fontSize: 13, lineHeight: 19, color: '#7F1D1D' },
+  plus: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12 },
+  plusTexte: { fontSize: 14, fontWeight: '700', color: '#2563EB' },
+});
