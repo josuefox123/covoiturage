@@ -29,6 +29,8 @@ import { CustomAlert } from '../utils/CustomAlert';
 import * as Speech from 'expo-speech';
 import NetInfo from '@react-native-community/netinfo';
 import { usePathname, useSegments, useRouter } from 'expo-router';
+import { useSuiviDirect, Participant, distanceMetres } from '../features/suivi-direct/useSuiviDirect';
+import PanneauQuiEstOu from '../features/suivi-direct/PanneauQuiEstOu';
 
 // ============================================================
 // CONSTANTS & CONFIGURATION
@@ -322,6 +324,10 @@ export default function LiveRideModal() {
   // Trajet dans la fenêtre live mais pas encore confirmé par le conducteur
   const [pendingConfirmationRide, setPendingConfirmationRide] = useState<Ride | null>(null);
   const [confirmingDeparture, setConfirmingDeparture] = useState(false);
+  // Suivi en direct (qui est où)
+  const [partagePosition, setPartagePosition] = useState(true);
+  const [hauteurBas, setHauteurBas] = useState(0);
+  const suiviFonctionneRef = useRef(false);
 
   // ============================================================
   // ANIMATIONS
@@ -477,10 +483,10 @@ export default function LiveRideModal() {
         // Check destination proximity
         checkProximityAndSpeak(newPos);
 
-        // Update driver position
+        // Ancienne mise à jour du conducteur (si le suivi en direct n'est pas disponible)
         const latestActiveRide = activeRideRef.current;
         const latestIsDriver = isDriverRef.current;
-        if (latestIsDriver && latestActiveRide?.status === 'started') {
+        if (latestIsDriver && latestActiveRide?.status === 'started' && !suiviFonctionneRef.current) {
           updateDriverPosition(newPos);
         }
       }
@@ -693,17 +699,15 @@ export default function LiveRideModal() {
           setVisible(true);
           await geocodeRide(currentRide, bookingObj);
           
-          if (currentRide.status === 'started') {
-            await startTracking();
-            if (!hasSpokenStartRef.current) {
-              const message = asDriver
-                ? "Votre trajet a commencé. Zemy vous souhaite une excellente route. Restez attentif."
-                : "Votre trajet vient de démarrer avec votre conducteur. Zemy vous souhaite un agréable voyage.";
-              speakText(message);
-              hasSpokenStartRef.current = true;
-            }
-          } else {
-            stopTracking();
+          // Positions partagées dès que le trajet est en direct : avant le départ,
+          // le conducteur voit où attendent ses passagers et inversement.
+          await startTracking();
+          if (currentRide.status === 'started' && !hasSpokenStartRef.current) {
+            const message = asDriver
+              ? "Votre trajet a commencé. Zemy vous souhaite une excellente route. Restez attentif."
+              : "Votre trajet vient de démarrer avec votre conducteur. Zemy vous souhaite un agréable voyage.";
+            speakText(message);
+            hasSpokenStartRef.current = true;
           }
         } else {
           if (prevRide && (prevRide.driver_latitude !== currentRide.driver_latitude || 
@@ -942,22 +946,6 @@ export default function LiveRideModal() {
     }
   }, [mapReady, isDriver, sendToMap]);
 
-  // Sync driver position with map (passenger view)
-  useEffect(() => {
-    if (!mapReady || !activeRide || isDriver) return;
-    
-    const driverLat = Number(activeRide.driver_latitude);
-    const driverLon = Number(activeRide.driver_longitude);
-    
-    if (driverLat && driverLon) {
-      sendToMap({
-        type: 'updateDriverPosition',
-        lat: driverLat,
-        lon: driverLon,
-      });
-    }
-  }, [activeRide, mapReady, isDriver, sendToMap]);
-
   // Sync departure marker
   useEffect(() => {
     if (!mapReady || !departCoords) return;
@@ -1033,6 +1021,84 @@ export default function LiveRideModal() {
     const minutes = String(etaDate.getMinutes()).padStart(2, '0');
     return `${hours}:${minutes}`;
   }, []);
+
+  // ============================================================
+  // SUIVI EN DIRECT : QUI EST OÙ
+  // ============================================================
+
+  const maPosition = useMemo(() => (location ? {
+    lat: location.lat,
+    lon: location.lon,
+    cap: trackingState.heading,
+    vitesse: trackingState.speed,
+    precision: trackingState.accuracy,
+  } : null), [location, trackingState.heading, trackingState.speed, trackingState.accuracy]);
+
+  const { participants, derniereMaj, enLigne: suiviEnLigne } = useSuiviDirect({
+    rideId: activeRide?.id,
+    actif: !!activeRide,
+    maPosition,
+    partager: isDriver || partagePosition,
+  });
+  suiviFonctionneRef.current = derniereMaj !== null && participants.length > 0;
+  const conducteurEnDirect = participants.some((p) => p.role === 'conducteur' && !p.moi && !!p.position);
+
+  useEffect(() => {
+    if (!mapReady || participants.length === 0) return;
+    // Un passager à bord, tout près du véhicule, est représenté par le conducteur
+    // (« 2 à bord ») au lieu d'une bulle qui recouvrirait la sienne.
+    const conducteur = participants.find((p) => p.role === 'conducteur');
+    const posConducteur = conducteur?.moi && location ? { lat: location.lat, lng: location.lon } : conducteur?.position;
+    const dansLeVehicule = (p: Participant) => !!(p.a_bord && p.position && posConducteur
+      && distanceMetres({ lat: p.position.lat, lng: p.position.lng }, posConducteur) < 150);
+    const nbABord = participants.filter((p) => p.role === 'passager' && dansLeVehicule(p)).length;
+    sendToMap({
+      type: 'participants',
+      liste: participants
+        .filter((p) => !p.moi && p.position && !dansLeVehicule(p))
+        .map((p) => ({
+          id: p.id,
+          role: p.role,
+          nom: p.nom,
+          initiales: p.initiales,
+          avatar: p.avatar || null,
+          couleur: p.couleur,
+          lat: p.position!.lat,
+          lng: p.position!.lng,
+          cap: p.position!.cap ?? null,
+          ancien: p.position!.age_secondes > 120,
+          aBord: !!p.a_bord,
+          nbABord: p.role === 'conducteur' ? nbABord : 0,
+        })),
+      // Le conducteur voit où monter chaque passager pas encore à bord
+      montees: isDriver
+        ? participants
+            .filter((p) => p.role === 'passager' && !p.a_bord && p.point_montee)
+            .map((p) => ({ id: p.id, initiales: p.initiales, couleur: p.couleur, lat: p.point_montee!.lat, lng: p.point_montee!.lng }))
+        : [],
+    });
+  }, [participants, mapReady, isDriver, sendToMap, location]);
+
+  // Sync driver position with map (passenger view)
+  useEffect(() => {
+    if (!mapReady || !activeRide || isDriver || conducteurEnDirect) return;
+    
+    const driverLat = Number(activeRide.driver_latitude);
+    const driverLon = Number(activeRide.driver_longitude);
+    
+    if (driverLat && driverLon) {
+      sendToMap({
+        type: 'updateDriverPosition',
+        lat: driverLat,
+        lon: driverLon,
+      });
+    }
+  }, [activeRide, mapReady, isDriver, sendToMap, conducteurEnDirect]);
+
+  const voirParticipant = useCallback((p: Participant) => {
+    const pos = p.moi && location ? { lat: location.lat, lng: location.lon } : p.position;
+    if (pos) sendToMap({ type: 'focus', lat: pos.lat, lng: pos.lng });
+  }, [location, sendToMap]);
 
   // ============================================================
   // GOOGLE MAPS HTML
@@ -1117,6 +1183,20 @@ export default function LiveRideModal() {
       border: 3px solid white;
       box-shadow: 0 2px 6px rgba(0,0,0,0.3);
     }
+    /* Personnes du trajet (suivi en direct) */
+    .pm { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; pointer-events: none; z-index: 900; }
+    .pm-halo { position: absolute; top: 2px; width: 44px; height: 44px; border-radius: 50%; animation: pmHalo 2.2s infinite ease-out; opacity: .5; }
+    @keyframes pmHalo { 0% { transform: scale(.8); opacity: .55; } 100% { transform: scale(1.9); opacity: 0; } }
+    .pm-bulle { position: relative; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; color: #fff; font: 800 15px -apple-system, Roboto, sans-serif; box-shadow: 0 4px 10px rgba(15,23,42,.35); }
+    .pm-bulle img { width: 100%; height: 100%; object-fit: cover; }
+    .pm-voiture { position: absolute; right: -6px; bottom: 14px; width: 20px; height: 20px; border-radius: 50%; background: #10B981; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; }
+    .pm-pointe { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 9px solid #fff; margin-top: -1px; filter: drop-shadow(0 2px 1px rgba(0,0,0,.2)); }
+    .pm-nom { margin-top: 3px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #fff; color: #0F172A; font: 700 11px -apple-system, Roboto, sans-serif; padding: 2px 7px; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+    .pm.ancien .pm-bulle { filter: grayscale(1); opacity: .65; }
+    .pm.ancien .pm-halo { display: none; }
+    .montee { position: absolute; transform: translate(-50%, -100%); display: flex; align-items: center; gap: 3px; background: #fff; border: 2px solid #64748B; border-radius: 10px; padding: 2px 6px; font: 800 11px -apple-system, Roboto, sans-serif; color: #0F172A; box-shadow: 0 2px 6px rgba(0,0,0,.25); pointer-events: none; white-space: nowrap; }
+    .montee::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -5px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; }
+
     .stopover-pin {
       width: 24px;
       height: 24px;
@@ -1318,8 +1398,162 @@ export default function LiveRideModal() {
       });
     }
 
+    // ── Suivi en direct : une bulle par personne, déplacée en douceur ──
+    var personnes = {};
+    var montees = {};
+    var premierCadrage = false;
+
+    function overlayPosition(div, decalY) {
+      var o = new google.maps.OverlayView();
+      o.pos = null;
+      o.onAdd = function() { this.getPanes().overlayMouseTarget.appendChild(div); };
+      o.draw = function() {
+        if (!this.pos || !this.getProjection()) return;
+        var pt = this.getProjection().fromLatLngToDivPixel(new google.maps.LatLng(this.pos.lat, this.pos.lng));
+        if (pt) { div.style.left = pt.x + 'px'; div.style.top = (pt.y + (decalY || 0)) + 'px'; }
+      };
+      o.onRemove = function() { if (div.parentNode) div.parentNode.removeChild(div); };
+      o.allerA = function(cible) {
+        var self = this;
+        if (!self.pos) { self.pos = cible; self.draw(); return; }
+        var depart = { lat: self.pos.lat, lng: self.pos.lng };
+        var debut = null;
+        if (self.raf) cancelAnimationFrame(self.raf);
+        function pas(t) {
+          if (debut === null) debut = t;
+          var k = Math.min(1, (t - debut) / 900);
+          self.pos = { lat: depart.lat + (cible.lat - depart.lat) * k, lng: depart.lng + (cible.lng - depart.lng) * k };
+          self.draw();
+          if (k < 1) self.raf = requestAnimationFrame(pas);
+        }
+        self.raf = requestAnimationFrame(pas);
+      };
+      o.setMap(map);
+      return o;
+    }
+
+    function creerPersonne() {
+      var div = document.createElement('div');
+      div.className = 'pm';
+      var halo = document.createElement('div'); halo.className = 'pm-halo';
+      var bulle = document.createElement('div'); bulle.className = 'pm-bulle';
+      var pointe = document.createElement('div'); pointe.className = 'pm-pointe';
+      var nom = document.createElement('div'); nom.className = 'pm-nom';
+      div.appendChild(halo); div.appendChild(bulle); div.appendChild(pointe); div.appendChild(nom);
+      var o = overlayPosition(div, 0);
+      o.div = div; o.halo = halo; o.bulle = bulle; o.nom = nom; o.pointe = pointe;
+      return o;
+    }
+
+    function habillerPersonne(o, p) {
+      o.div.className = 'pm' + (p.ancien ? ' ancien' : '');
+      o.bulle.style.background = p.couleur;
+      o.halo.style.background = p.couleur;
+      if (o.cleContenu !== (p.avatar || '') + '|' + p.initiales) {
+        o.cleContenu = (p.avatar || '') + '|' + p.initiales;
+        while (o.bulle.firstChild) o.bulle.removeChild(o.bulle.firstChild);
+        if (p.avatar) {
+          var img = document.createElement('img');
+          img.onerror = function() { while (o.bulle.firstChild) o.bulle.removeChild(o.bulle.firstChild); o.bulle.textContent = p.initiales; };
+          img.src = p.avatar;
+          o.bulle.appendChild(img);
+        } else {
+          o.bulle.textContent = p.initiales;
+        }
+      }
+      if (p.role === 'conducteur' && !o.voiture) {
+        o.voiture = document.createElement('div');
+        o.voiture.className = 'pm-voiture';
+        o.voiture.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="#fff"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11v6a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/></svg>';
+        o.div.appendChild(o.voiture);
+      }
+      o.nom.textContent = p.role === 'conducteur'
+        ? (p.nom.split(' ')[0] + ' · conducteur' + (p.nbABord ? ' · ' + p.nbABord + ' à bord' : ''))
+        : (p.nom + (p.aBord ? ' · à bord' : ''));
+    }
+
+    function pointsVisibles() {
+      var pts = [];
+      if (lastUserPos) pts.push(lastUserPos);
+      Object.keys(personnes).forEach(function(id) { if (personnes[id].cible) pts.push(personnes[id].cible); });
+      Object.keys(montees).forEach(function(id) { if (montees[id].pos) pts.push(montees[id].pos); });
+      return pts;
+    }
+
+    function toutVoir(force) {
+      var pts = pointsVisibles();
+      if (pts.length === 0) return;
+      if (pts.length === 1) { map.panTo(pts[0]); if (force) map.setZoom(16); return; }
+      if (!force) {
+        var b = map.getBounds();
+        if (b && pts.every(function(p) { return b.contains(p); })) return;
+      }
+      var bounds = new google.maps.LatLngBounds();
+      pts.forEach(function(p) { bounds.extend(p); });
+      map.setTilt(0);
+      map.setHeading(0);
+      map.fitBounds(bounds, { top: 150, right: 80, bottom: window.margeBas || 320, left: 60 });
+      google.maps.event.addListenerOnce(map, 'idle', function() { if (map.getZoom() > 17) map.setZoom(17); });
+    }
+
     window.handleMessage = function(msg) {
-      if (msg.type === 'initRole') {
+      if (msg.type === 'participants') {
+        var vus = {};
+        (msg.liste || []).forEach(function(p) {
+          vus[p.id] = true;
+          var o = personnes[p.id] || (personnes[p.id] = creerPersonne());
+          habillerPersonne(o, p);
+          o.cible = { lat: p.lat, lng: p.lng };
+          o.allerA(o.cible);
+          if (p.role === 'conducteur') {
+            // Le conducteur est affiché par sa bulle : on retire l'ancien marqueur
+            if (driverMarker) { driverMarker.setMap(null); driverMarker = null; }
+            lastDriverHeading = (p.cap !== null && p.cap !== undefined) ? p.cap : (lastDriverPos ? calculateHeading(lastDriverPos, o.cible) : 0);
+            lastDriverPos = o.cible;
+          }
+        });
+        Object.keys(personnes).forEach(function(id) {
+          if (!vus[id]) { personnes[id].setMap(null); delete personnes[id]; }
+        });
+        var vuesMontee = {};
+        (msg.montees || []).forEach(function(m) {
+          vuesMontee[m.id] = true;
+          var o = montees[m.id];
+          if (!o) {
+            var div = document.createElement('div');
+            div.className = 'montee';
+            o = overlayPosition(div, 0);
+            o.div = div;
+            montees[m.id] = o;
+          }
+          o.div.style.borderColor = m.couleur;
+          o.div.style.color = m.couleur;
+          o.div.textContent = '\u2691 ' + m.initiales;
+          o.pos = { lat: m.lat, lng: m.lng };
+          o.draw();
+        });
+        Object.keys(montees).forEach(function(id) {
+          if (!vuesMontee[id]) { montees[id].setMap(null); delete montees[id]; }
+        });
+        if (!isDriverRole && autoCenter) {
+          toutVoir(!premierCadrage);
+          premierCadrage = true;
+        }
+
+      } else if (msg.type === 'focus') {
+        autoCenter = false;
+        map.setTilt(0);
+        map.panTo({ lat: msg.lat, lng: msg.lng });
+        map.setZoom(17);
+
+      } else if (msg.type === 'voirTout') {
+        autoCenter = !isDriverRole;
+        toutVoir(true);
+
+      } else if (msg.type === 'margeBas') {
+        window.margeBas = msg.valeur;
+
+      } else if (msg.type === 'initRole') {
         isDriverRole = msg.isDriver;
 
       } else if (msg.type === 'setView') {
@@ -1328,6 +1562,7 @@ export default function LiveRideModal() {
 
       } else if (msg.type === 'recenter') {
         autoCenter = true;
+        if (!isDriverRole && Object.keys(personnes).length > 0) { toutVoir(true); return; }
         var targetPos = lastUserPos;
         var targetHeading = lastUserHeading;
         
@@ -1363,8 +1598,10 @@ export default function LiveRideModal() {
           var shouldFollow = false;
           if (isDriverRole) {
             shouldFollow = true;
-          } else if (!driverMarker) {
+          } else if (!driverMarker && Object.keys(personnes).length === 0) {
             shouldFollow = true;
+          } else if (!isDriverRole && Object.keys(personnes).length > 0) {
+            toutVoir(false);
           }
 
           if (shouldFollow) {
@@ -1707,7 +1944,7 @@ export default function LiveRideModal() {
 
           {/* Speedometer */}
           {mapReady && (
-            <View style={[styles.speedometerContainer, { bottom: Math.max(120, insets.bottom + 104) }]}>
+            <View style={[styles.speedometerContainer, { bottom: Math.max(16, insets.bottom + 8) + (hauteurBas || 92) + 12 }]}>
               <Text style={styles.speedValue}>{trackingState.speed}</Text>
               <Text style={styles.speedUnit}>km/h</Text>
             </View>
@@ -1715,7 +1952,7 @@ export default function LiveRideModal() {
 
           {/* Ride Actions */}
           {mapReady && (
-            <View style={[styles.rideControlFabContainer, { bottom: Math.max(120, insets.bottom + 104) }]}>
+            <View style={[styles.rideControlFabContainer, { bottom: Math.max(16, insets.bottom + 8) + (hauteurBas || 92) + 12 }]}>
               {activeRide.status === 'active' && isDriver ? (
                 <TouchableOpacity style={styles.startFab} onPress={handleStartRide} activeOpacity={0.8}>
                   <Ionicons name="play" size={20} color={theme.colors.white} />
@@ -1734,13 +1971,34 @@ export default function LiveRideModal() {
             </View>
           )}
 
-          {/* Bottom Panel */}
+          {/* Bas de l'écran : qui est où + arrivée */}
           {mapReady && (
-            <Animated.View 
+            <View
+              style={[styles.basEcran, { bottom: Math.max(16, insets.bottom + 8) }]}
+              onLayout={(e) => {
+                const h = Math.round(e.nativeEvent.layout.height);
+                setHauteurBas(h);
+                sendToMap({ type: 'margeBas', valeur: h + 40 });
+              }}
+            >
+              {participants.length > 0 && (
+                <PanneauQuiEstOu
+                  participants={participants}
+                  maPosition={maPosition}
+                  estConducteur={isDriver}
+                  partager={partagePosition}
+                  onPartager={setPartagePosition}
+                  onVoir={voirParticipant}
+                  onToutVoir={() => sendToMap({ type: 'voirTout' })}
+                  enLigne={suiviEnLigne}
+                  derniereMaj={derniereMaj}
+                />
+              )}
+            <Animated.View
               style={[
-                styles.bottomNavPanel, 
-                { 
-                  bottom: Math.max(24, insets.bottom + 12),
+                styles.bottomNavPanel,
+                styles.bottomNavPanelEmpile,
+                {
                   transform: [{
                     translateY: slideAnim.interpolate({
                       inputRange: [0, 1],
@@ -1780,6 +2038,7 @@ export default function LiveRideModal() {
                 <Ionicons name="warning-outline" size={22} color={theme.colors.error} />
               </TouchableOpacity>
             </Animated.View>
+            </View>
           )}
         </View>
       </Modal>
@@ -1991,6 +2250,19 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#6B7280',
     fontWeight: '600',
+  },
+  basEcran: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    zIndex: 10,
+    gap: 10,
+  },
+  bottomNavPanelEmpile: {
+    position: 'relative',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   bottomNavPanel: {
     position: 'absolute',

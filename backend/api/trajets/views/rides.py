@@ -11,10 +11,11 @@ from ...models import Ride
 from ...models.utilisateur import Vehicle
 from ...serializers import RideSerializer
 from .ride_actions import RideActionsMixin
+from .suivi_direct import SuiviDirectMixin
 from ...controllers.rides.ride_publication_controller import RidePublicationController
 from .helpers import get_query_params
 
-class RideViewSet(RideActionsMixin, viewsets.ModelViewSet):
+class RideViewSet(RideActionsMixin, SuiviDirectMixin, viewsets.ModelViewSet):
     """
     ViewSet principal pour la gestion des trajets.
     

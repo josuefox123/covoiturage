@@ -3,7 +3,7 @@ Zemy ? models/__init__.py
 Re-exporte tous les modeles pour compatibilite backward avec les imports existants.
 """
 from .utilisateur import UserManager, User, Vehicle, UserPreference, VerificationRequest, PasswordResetOTP
-from .trajet import RideSeries, Ride, RideLeg, RideWaypoint, DirectionsCache, SearchAlert
+from .trajet import RideSeries, Ride, RideLeg, RideWaypoint, DirectionsCache, SearchAlert, PositionDirect
 from .reservation import Booking
 from .messagerie import Conversation, Message, ModerationLog
 from .notification import Notification

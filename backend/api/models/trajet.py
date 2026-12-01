@@ -373,3 +373,30 @@ class SearchAlert(models.Model):
     def __str__(self):
         return f"Alerte {self.passenger} : {self.departure_location} -> {self.arrival_location} ({self.desired_date})"
 
+
+
+class PositionDirect(models.Model):
+    """
+    Dernière position connue d'une personne pendant un trajet (suivi en direct).
+
+    Une ligne par personne et par trajet, mise à jour toutes les quelques secondes
+    par l'application. Visible uniquement par le conducteur et les passagers payés
+    du trajet, et seulement pendant le trajet ; effacée quand le trajet se termine.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    ride = models.ForeignKey(Ride, on_delete=models.CASCADE, related_name='positions_direct')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='positions_direct')
+    latitude = models.FloatField()
+    longitude = models.FloatField()
+    cap = models.FloatField(null=True, blank=True, help_text="Direction en degrés (0 = nord)")
+    vitesse = models.FloatField(null=True, blank=True, help_text="Vitesse en km/h")
+    precision = models.FloatField(null=True, blank=True, help_text="Précision en mètres")
+    mis_a_jour = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Position en direct"
+        verbose_name_plural = "Positions en direct"
+        constraints = [models.UniqueConstraint(fields=['ride', 'user'], name='position_direct_unique_par_trajet')]
+
+    def __str__(self):
+        return f"Position {self.user_id} sur {self.ride_id}"

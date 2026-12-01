@@ -55,6 +55,7 @@ class RideActionsMixin:
             
         ride.status = 'cancelled'
         ride.save()
+        ride.positions_direct.all().delete()
         
         bookings = ride.bookings.filter(status__in=['pending', 'confirmed'])
         for booking in bookings:
@@ -115,6 +116,8 @@ class RideActionsMixin:
 
         ride.status = 'completed'
         ride.save()
+        # Trajet fini : on efface les positions partagées pendant le trajet
+        ride.positions_direct.all().delete()
 
         # Seules les réservations confirmées ou en cours deviennent « terminées » (les demandes
         # non payées ne sont pas transformées en trajets réalisés).
