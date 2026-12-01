@@ -37,6 +37,8 @@ interface BadgeContextValue {
   notifCount: number;
   tripCount: number;
   messageCount: number;
+  /** Réponses du support client non lues (bulle d'aide de l'accueil). */
+  supportCount: number;
   refresh: () => void;
 }
 
@@ -44,6 +46,7 @@ const BadgeContext = createContext<BadgeContextValue>({
   notifCount: 0,
   tripCount: 0,
   messageCount: 0,
+  supportCount: 0,
   refresh: () => {},
 });
 
@@ -55,6 +58,7 @@ export function BadgeProvider({ children }: { children: React.ReactNode }) {
   const [notifCount, setNotifCount] = useState(0);
   const [tripCount, setTripCount] = useState(0);
   const [messageCount, setMessageCount] = useState(0);
+  const [supportCount, setSupportCount] = useState(0);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
@@ -104,11 +108,12 @@ export function BadgeProvider({ children }: { children: React.ReactNode }) {
       const convsList: any[] = Array.isArray(convsData)
         ? convsData
         : convsData?.results || [];
-      const unreadMsgs = convsList.reduce(
-        (acc: number, c: any) => acc + (c.unread_count || 0),
-        0
-      );
-      setMessageCount(unreadMsgs);
+      // L'onglet Messages ne liste pas le support : ses non-lus vont sur la bulle d'aide
+      const nonLus = (support: boolean) => convsList
+        .filter((c: any) => (c.conversation_type === 'support') === support)
+        .reduce((acc: number, c: any) => acc + (c.unread_count || 0), 0);
+      setMessageCount(nonLus(false));
+      setSupportCount(nonLus(true));
     } catch (_e) {
       // Silencieux – pas de spam d'erreurs en arrière-plan
     }
@@ -120,6 +125,7 @@ export function BadgeProvider({ children }: { children: React.ReactNode }) {
       setNotifCount(0);
       setTripCount(0);
       setMessageCount(0);
+      setSupportCount(0);
       return;
     }
 
@@ -152,7 +158,7 @@ export function BadgeProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <BadgeContext.Provider
-      value={{ notifCount, tripCount, messageCount, refresh: fetchBadges }}
+      value={{ notifCount, tripCount, messageCount, supportCount, refresh: fetchBadges }}
     >
       {children}
     </BadgeContext.Provider>

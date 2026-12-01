@@ -1,16 +1,16 @@
 /**
  * ==============================================================
- * Fichier :
- * [id].tsx
+ * Fichier : chat/[id].tsx
  *
  * Description :
- * Composant ou logique de l'application Zemy.
+ * Discussion entre passager et conducteur d'un trajet : messages texte
+ * et partage de position uniquement (pas de photo). Temps réel par
+ * WebSocket, avec relecture régulière pour ne rien manquer.
  *
- * Projet :
- * Zemy
+ * Projet : Zemy
  * ==============================================================
  */
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   StyleSheet, Text, View, FlatList, TextInput,
   TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator,
@@ -24,6 +24,10 @@ import { useAuth } from '../../src/context/AuthContext';
 import { WebSocketService, buildWsUrl, WSMessage } from '../../src/services/websocketService';
 import { API_URL } from '../../src/services/api';
 import { getMediaUrl } from '../../src/utils/media';
+import { CustomAlert } from '../../src/utils/CustomAlert';
+import { avecJours, BarreSaisie, BulleMessage, ElementDiscussion, MessageAffiche, SeparateurJour } from '../../src/features/messagerie/Discussion';
+import FenetrePosition from '../../src/features/messagerie/FenetrePosition';
+import { PositionPartagee } from '../../src/features/messagerie/position';
 
 /**
  * Composant ChatScreen.
@@ -49,6 +53,7 @@ export default function ChatScreen() {
   const [wsConnected, setWsConnected] = useState(false);
   const [partnerTyping, setPartnerTyping] = useState(false);
   const [sending, setSending] = useState(false);
+  const [choixPosition, setChoixPosition] = useState(false);
 
 
   // Numéro de téléphone regex Bénin
@@ -142,7 +147,7 @@ export default function ChatScreen() {
 
   // ── Polling de repli (HTTP REST) si le WebSocket est déconnecté ─────────
   useEffect(() => {
-    if (!id || wsConnected) return;
+    if (!id) return;
 
     const interval = setInterval(async () => {
       try {
@@ -165,7 +170,7 @@ export default function ChatScreen() {
       } catch (error) {
         console.error('[Chat] Erreur lors du polling de messages:', error);
       }
-    }, 4000);
+    }, wsConnected ? 12000 : 4000);
 
     return () => clearInterval(interval);
   }, [id, wsConnected, authFetch]);
@@ -216,7 +221,7 @@ export default function ChatScreen() {
           method: 'POST',
           body: JSON.stringify({ conversation: id, content }),
         });
-        setMessages(prev => [...prev, newMsg]);
+        setMessages(prev => (prev.some(m => m.id === newMsg?.id) ? prev : [...prev, newMsg]));
         setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 300);
       } catch (error) {
         console.error('[Chat] Erreur envoi REST:', error);
@@ -227,6 +232,32 @@ export default function ChatScreen() {
     }
   };
 
+
+  // ── Envoi de la position (comme WhatsApp) ───────────────────────────
+  const envoyerPosition = async (position: PositionPartagee) => {
+    setChoixPosition(false);
+    setSending(true);
+    try {
+      const nouveau = await authFetch('/messages/', {
+        method: 'POST',
+        body: JSON.stringify({
+          conversation: id,
+          message_type: 'location',
+          content: position.adresse || 'Position partagée',
+          location_lat: Number(position.lat.toFixed(6)),
+          location_lng: Number(position.lng.toFixed(6)),
+        }),
+      });
+      if (nouveau?.id) {
+        setMessages(prev => (prev.some(m => m.id === nouveau.id) ? prev : [...prev, nouveau]));
+        setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 200);
+      }
+    } catch (e: any) {
+      CustomAlert.alert('Position non envoyée', e?.message || 'Vérifiez votre connexion puis réessayez.');
+    } finally {
+      setSending(false);
+    }
+  };
 
   // ── Rendu des messages ────────────────────────────────────────────────
   const isSystemMessage = (item: any) => item.content?.startsWith('Bienvenue dans votre espace') || item.content?.startsWith('🤝');
@@ -239,39 +270,39 @@ export default function ChatScreen() {
   const rideInfo = conversation?.ride_details || null;
   const isPassenger = conversation?.ride_details?.driver !== user?.id && conversation?.ride_details?.driver_details?.id !== user?.id;
 
-  const renderMessage = useCallback(({ item }: { item: any }) => {
-    if (isSystemMessage(item)) {
+  // Messages du serveur → bulles (séparateurs de jour, messages groupés)
+  const elements = useMemo(() => {
+    const monId = String(user?.id || '');
+    const affiches: (MessageAffiche & { systeme?: boolean })[] = messages
+      .filter((m: any) => m && m.id)
+      .map((m: any) => ({
+        id: String(m.id),
+        type: m.message_type || 'text',
+        contenu: m.content || '',
+        creeLe: m.created_at,
+        estMoi: monId !== '' && String(m.sender_details?.id || m.sender) === monId,
+        lu: !!m.is_read,
+        lat: m.location_lat,
+        lng: m.location_lng,
+        fichier: getMediaUrl(m.attachment_url) || null,
+        systeme: isSystemMessage(m),
+      }));
+    return avecJours(affiches);
+  }, [messages, user?.id]);
+
+  const renderMessage = useCallback(({ item }: { item: ElementDiscussion }) => {
+    if (item.genre === 'jour') return <SeparateurJour libelle={item.libelle} />;
+    if ((item.message as any).systeme) {
       return (
         <View style={styles.systemMsgContainer}>
           <View style={styles.systemMsgBubble}>
-            <Text style={styles.systemMsgText}>{item.content}</Text>
+            <Text style={styles.systemMsgText}>{item.message.contenu}</Text>
           </View>
         </View>
       );
     }
-
-    const isMe = item.sender === user?.id || item.sender_details?.id === user?.id;
-    const time = new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-    return (
-      <View style={[styles.messageRow, isMe ? styles.myRow : styles.otherRow]}>
-        {!isMe && (
-          <View style={styles.avatarMini}>
-            <Text style={styles.avatarMiniText}>{partnerInitials}</Text>
-          </View>
-        )}
-        <View style={[styles.bubble, isMe ? styles.myBubble : styles.otherBubble]}>
-          <Text style={[styles.messageText, isMe ? styles.myText : styles.otherText]}>{item.content}</Text>
-          <View style={styles.messageMeta}>
-            <Text style={[styles.timeText, isMe ? styles.myTime : styles.otherTime]}>{time}</Text>
-            {isMe && item.is_read && (
-              <Ionicons name="checkmark-done" size={12} color="rgba(255,255,255,0.8)" />
-            )}
-          </View>
-        </View>
-      </View>
-    );
-  }, [user, partnerInitials]);
+    return <BulleMessage m={item.message} suiteDuPrecedent={item.suiteDuPrecedent} />;
+  }, []);
 
   if (loading || !conversation) {
     return (
@@ -355,21 +386,11 @@ export default function ChatScreen() {
         keyboardVerticalOffset={0}
         style={{ flex: 1 }}
       >
-        {/* Bannière anti-numéro */}
-        {showWarning && (
-          <View style={styles.warningBanner}>
-            <Ionicons name="warning" size={18} color={theme.colors.warningDark} />
-            <Text style={styles.warningText}>
-              Sécurité : Ne partagez pas de numéro de téléphone. Ce message sera bloqué.
-            </Text>
-          </View>
-        )}
-
         <FlatList
           ref={flatListRef}
-          data={messages}
+          data={elements}
           renderItem={renderMessage}
-          keyExtractor={(item) => item.id.toString()}
+          keyExtractor={(item) => item.id}
           contentContainerStyle={styles.messagesList}
           showsVerticalScrollIndicator={false}
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
@@ -380,8 +401,8 @@ export default function ChatScreen() {
           ListEmptyComponent={
             <View style={styles.emptyChat}>
               <Ionicons name="chatbubbles-outline" size={40} color={theme.colors.textMuted} />
-              <Text style={styles.emptyChatText}>Aucun message pour l'instant.</Text>
-              <Text style={styles.emptyChatSub}>Commencez la discussion !</Text>
+              <Text style={styles.emptyChatText}>Aucun message pour l’instant</Text>
+              <Text style={styles.emptyChatSub}>Écrivez au conducteur ou envoyez votre position pour qu’il vous retrouve.</Text>
             </View>
           }
           ListFooterComponent={
@@ -394,7 +415,7 @@ export default function ChatScreen() {
                   <Text style={styles.typingDots}>···</Text>
                 </View>
               </View>
-            ) : null
+            ) : undefined
           }
         />
 
@@ -428,38 +449,26 @@ export default function ChatScreen() {
             )}
           </View>
         ) : (
-          /* Input Bar standard */
-          <View style={[styles.inputContainer, { paddingBottom: Math.max(theme.spacing.md, insets.bottom) }]}>
-            <TextInput
-              style={styles.textInput}
-              placeholder="Écrivez votre message..."
-              placeholderTextColor={theme.colors.textMuted}
-              value={inputText}
-              onChangeText={handleInputChange}
-              multiline
-            />
-            <TouchableOpacity
-              style={[styles.sendButton, (!inputText.trim() || sending) && styles.disabledSend]}
-              onPress={handleSend}
-              disabled={!inputText.trim() || sending}
-              activeOpacity={0.8}
-            >
-              {sending ? (
-                <ActivityIndicator size="small" color={theme.colors.white} />
-              ) : (
-                <Ionicons name="send" size={18} color={theme.colors.white} />
-              )}
-            </TouchableOpacity>
-          </View>
+          /* Barre de saisie : texte + position */
+          <BarreSaisie
+            valeur={inputText}
+            onChange={handleInputChange}
+            onEnvoyer={handleSend}
+            envoiEnCours={sending}
+            paddingBas={Math.max(10, insets.bottom)}
+            boutonGauche={{ icone: 'location', libelle: 'Envoyer ma position', onPress: () => setChoixPosition(true) }}
+            avertissement={showWarning ? 'Pour votre sécurité, ne partagez pas de numéro de téléphone : ce message ne sera pas envoyé.' : null}
+          />
         )}
       </KeyboardAvoidingView>
 
+      <FenetrePosition visible={choixPosition} onFermer={() => setChoixPosition(false)} onEnvoyer={envoyerPosition} />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
+  container: { flex: 1, backgroundColor: '#EEF2F7' },
   header: {
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.sm,
@@ -491,7 +500,7 @@ const styles = StyleSheet.create({
   },
   warningText: { fontSize: 11, color: theme.colors.warningDark, fontWeight: '600', flex: 1 },
   // Messages
-  messagesList: { padding: theme.spacing.lg, gap: theme.spacing.md, paddingBottom: 16 },
+  messagesList: { paddingVertical: 10, paddingBottom: 16, flexGrow: 1 },
   systemMsgContainer: { alignItems: 'center', marginVertical: theme.spacing.md },
   systemMsgBubble: {
     backgroundColor: theme.colors.primaryLight, borderRadius: theme.borderRadius.lg,
@@ -568,7 +577,7 @@ const styles = StyleSheet.create({
   // Empty
   emptyChat: { alignItems: 'center', justifyContent: 'center', paddingTop: 60, gap: 8 },
   emptyChatText: { ...theme.typography.bodyLarge, color: theme.colors.text, fontWeight: '600' },
-  emptyChatSub: { ...theme.typography.bodyMedium, color: theme.colors.textMuted },
+  emptyChatSub: { ...theme.typography.bodyMedium, color: theme.colors.textMuted, textAlign: 'center', paddingHorizontal: 32 },
   // Input
   inputContainer: {
     flexDirection: 'row', alignItems: 'center',

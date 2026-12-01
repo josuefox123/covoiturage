@@ -422,11 +422,29 @@ class MessageViewSet(viewsets.ModelViewSet):
         conv = msg.conversation
         conv.save()  # triggers updated_at
 
+        # Diffuser tout de suite le message aux participants connectés (position, photo…),
+        # comme les messages texte envoyés par le canal temps réel.
+        try:
+            import json
+            from asgiref.sync import async_to_sync
+            from django.core.serializers.json import DjangoJSONEncoder
+            from channels.layers import get_channel_layer
+            couche = get_channel_layer()
+            if couche is not None:
+                async_to_sync(couche.group_send)(
+                    f"chat_{conv.id}",
+                    {'type': 'chat_message', 'message': json.loads(json.dumps(
+                        MessageSerializer(msg, context=self.get_serializer_context()).data, cls=DjangoJSONEncoder))},
+                )
+        except Exception as e:
+            logger.warning(f"[CHAT] Diffusion temps réel impossible pour le message {msg.id}: {e}")
+
         # Envoyer une notification push au destinataire
         recipient = conv.participant_2 if conv.participant_1 == self.request.user else conv.participant_1
         if recipient and recipient != self.request.user:
             sender_name = getattr(self.request.user, 'full_name', None) or getattr(self.request.user, 'phone', 'Un utilisateur')
-            content_preview = msg.content if msg.message_type == 'text' else f"[{msg.message_type.capitalize()}]"
+            apercus = {'image': '📷 Photo', 'location': '📍 Position partagée', 'audio': '🎤 Message vocal', 'file': '📎 Fichier'}
+            content_preview = msg.content if msg.message_type == 'text' else apercus.get(msg.message_type, 'Nouveau message')
             create_and_send_notification(
                 user=recipient,
                 title=f"Nouveau message de {sender_name}",

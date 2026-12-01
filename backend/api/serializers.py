@@ -397,6 +397,53 @@ class MessageSerializer(serializers.ModelSerializer):
                   'location_lat', 'location_lng', 'is_read', 'is_urgent', 'created_at', 'moderation_status']
         read_only_fields = ['sender', 'is_read', 'moderation_status']
 
+    # Photos acceptées au support (extensions d'image uniquement, 10 Mo au plus)
+    EXTENSIONS_IMAGE = {'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'gif'}
+    TAILLE_MAX_IMAGE = 10 * 1024 * 1024
+
+    def validate(self, attrs):
+        """
+        Règles d'envoi :
+        - seul un participant de la conversation (ou l'équipe Zemy) peut y écrire ;
+        - entre utilisateurs (conversation de trajet) : texte et position uniquement ;
+        - une position doit avoir des coordonnées valides ;
+        - une photo doit être une vraie image de 10 Mo au plus.
+        """
+        attrs = super().validate(attrs)
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        conversation = attrs.get('conversation')
+        type_message = attrs.get('message_type', 'text')
+
+        if conversation and user and not getattr(user, 'is_staff', False):
+            if user not in (conversation.participant_1, conversation.participant_2):
+                raise serializers.ValidationError({'conversation': "Vous ne faites pas partie de cette conversation."})
+
+        if conversation and conversation.conversation_type == 'ride' and type_message not in ('text', 'location'):
+            raise serializers.ValidationError({'message_type': "Dans cette discussion, vous pouvez envoyer des messages et votre position."})
+
+        if type_message == 'location':
+            lat, lng = attrs.get('location_lat'), attrs.get('location_lng')
+            if lat is None or lng is None or not (-90 <= lat <= 90) or not (-180 <= lng <= 180):
+                raise serializers.ValidationError({'location': "Position invalide."})
+
+        fichier = attrs.get('attachment')
+        if type_message == 'image':
+            if not fichier:
+                raise serializers.ValidationError({'attachment': "Aucune photo reçue."})
+            # L'extension décide de la façon dont le fichier est servi : elle doit être celle d'une image
+            extension = (getattr(fichier, 'name', '') or '').rsplit('.', 1)[-1].lower()
+            if extension not in self.EXTENSIONS_IMAGE:
+                raise serializers.ValidationError({'attachment': "Seules les photos peuvent être envoyées."})
+            if getattr(fichier, 'size', 0) > self.TAILLE_MAX_IMAGE:
+                raise serializers.ValidationError({'attachment': "La photo est trop lourde (10 Mo au maximum)."})
+        elif fichier:
+            # Jamais de page web ou de script stocké sur le serveur sous couvert de pièce jointe
+            extension = (getattr(fichier, 'name', '') or '').rsplit('.', 1)[-1].lower()
+            if extension in {'html', 'htm', 'svg', 'js', 'xhtml', 'xml', 'php', 'exe', 'sh', 'bat'}:
+                raise serializers.ValidationError({'attachment': "Ce type de fichier n'est pas accepté."})
+        return attrs
+
     def create(self, validated_data):
         from .services.moderation_service import MessageModerator
         from .models import ModerationLog

@@ -177,12 +177,26 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
         try:
             conversation = Conversation.objects.get(id=self.conversation_id)
+            # Même modération que les messages envoyés par l'API (numéros de téléphone, etc.)
+            from ..services.moderation_service import MessageModerator
+            from ..models import ModerationLog
+            original = content
+            resultat = MessageModerator.analyze_and_filter(content)
+            if resultat.get('status') in ('modified', 'blocked'):
+                content = resultat.get('filtered_content', content)
             message = Message.objects.create(
                 conversation=conversation,
                 sender=self.user,
                 content=content,
                 message_type='text',
             )
+            if resultat.get('status') in ('modified', 'blocked'):
+                ModerationLog.objects.create(
+                    message=message, sender=self.user,
+                    original_content=original,
+                    modified_content=content, action_taken=resultat['status'],
+                    detected_types=resultat.get('detected', []),
+                )
             # Mettre à jour le updated_at de la conversation
             conversation.save()
 

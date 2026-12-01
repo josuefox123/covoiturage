@@ -28,6 +28,38 @@ import { useAuth } from '../../src/context/AuthContext';
 import ConversationCard from '../../src/components/chat/ConversationCard';
 import MessageEmptyState from '../../src/components/chat/MessageEmptyState';
 import MessageSkeleton from '../../src/components/chat/MessageSkeleton';
+import { useBadges } from '../../src/context/BadgeContext';
+
+/** Conversation épinglée en haut de la liste : le support client, toujours joignable. */
+function LigneSupport({ nonLus, onPress }: { nonLus: number; onPress: () => void }) {
+  return (
+    <TouchableOpacity
+      style={styles.supportLigne}
+      onPress={onPress}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={nonLus > 0 ? `Support Zemy, ${nonLus} réponse${nonLus > 1 ? 's' : ''} non lue${nonLus > 1 ? 's' : ''}` : 'Support Zemy : écrire au support'}
+    >
+      <View style={styles.supportAvatar}>
+        <Ionicons name="headset" size={22} color="#FFFFFF" />
+      </View>
+      <View style={{ flex: 1 }}>
+        <View style={styles.supportHaut}>
+          <Text style={styles.supportNom}>Support Zemy</Text>
+          <Ionicons name="pin" size={13} color="#94A3B8" />
+        </View>
+        <Text style={[styles.supportTexte, nonLus > 0 && styles.supportTexteNonLu]} numberOfLines={1}>
+          {nonLus > 0 ? 'Le support vous a répondu' : 'Une question ? Écrivez-nous, photo ou position à l’appui'}
+        </Text>
+      </View>
+      {nonLus > 0 && (
+        <View style={styles.supportPastille}>
+          <Text style={styles.supportPastilleTexte}>{nonLus > 9 ? '9+' : nonLus}</Text>
+        </View>
+      )}
+    </TouchableOpacity>
+  );
+}
 
 type FilterType = 'Tous' | 'Non lus';
 
@@ -43,6 +75,7 @@ export default function MessagesScreen() {
   const [activeFilter, setActiveFilter] = useState<FilterType>('Tous');
 
   const scrollRef = useRef<any>(null);
+  const { supportCount } = useBadges();
   const navigation = useNavigation();
 
   // Récupération des conversations
@@ -270,6 +303,11 @@ export default function MessagesScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
+          ListHeaderComponent={
+            !searchQuery.trim() && activeFilter === 'Tous'
+              ? <LigneSupport nonLus={supportCount} onPress={() => router.push('/support_chat')} />
+              : undefined
+          }
           refreshing={loading && conversations.length > 0}
           onRefresh={() => fetchConversations(false)}
           initialNumToRender={12}
@@ -297,6 +335,18 @@ export default function MessagesScreen() {
 }
 
 const styles = StyleSheet.create({
+  supportLigne: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingHorizontal: 16, paddingVertical: 12, backgroundColor: '#F5F8FF',
+    borderBottomWidth: 1, borderBottomColor: '#E8EEFB',
+  },
+  supportAvatar: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#2563EB', alignItems: 'center', justifyContent: 'center' },
+  supportHaut: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  supportNom: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+  supportTexte: { fontSize: 14, color: '#64748B', marginTop: 2 },
+  supportTexteNonLu: { color: '#0F172A', fontWeight: '700' },
+  supportPastille: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: '#2563EB', alignItems: 'center', justifyContent: 'center' },
+  supportPastilleTexte: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
