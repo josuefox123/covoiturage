@@ -69,6 +69,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     # SÉCURITÉ : les jetons JWT émis avant cette date sont refusés. Renseigné quand le mot de
     # passe d'un administrateur change, pour fermer toutes ses sessions (voir api/signals.py).
     tokens_valid_after = models.DateTimeField(blank=True, null=True, editable=False)
+    # Compte créé avec un mot de passe provisoire : il doit être changé à la première connexion
+    doit_changer_mot_de_passe = models.BooleanField(default=False)
 
     objects: UserManager = UserManager()  # type: ignore[assignment]
 

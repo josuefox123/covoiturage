@@ -11,6 +11,21 @@
 
     <h1 class="text-2xl font-bold text-text mb-8">Mon Profil</h1>
 
+    <div
+      v-if="authUser?.doit_changer_mot_de_passe"
+      class="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-warning-light px-4 py-3"
+      role="alert"
+    >
+      <Icon name="ph:lock-key-bold" class="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+      <div>
+        <p class="text-sm font-bold text-amber-900">Choisissez votre propre mot de passe</p>
+        <p class="text-sm text-amber-900/90 mt-0.5">
+          Ce compte utilise un mot de passe provisoire. Pour le protéger, remplacez-le dans « Sécurité » ci-dessous :
+          le reste du dashboard s'ouvrira ensuite, après une nouvelle connexion.
+        </p>
+      </div>
+    </div>
+
     <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
       <!-- Informations Personnelles -->
       <div class="bg-card rounded-xl border border-border overflow-hidden shadow-sm">

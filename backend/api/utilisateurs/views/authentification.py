@@ -139,6 +139,7 @@ def login_user(request):
         user_data = UserSerializer(user).data
         user_data['is_staff'] = getattr(user, 'is_staff', False)
         user_data['is_superuser'] = getattr(user, 'is_superuser', False)
+        user_data['doit_changer_mot_de_passe'] = bool(getattr(user, 'doit_changer_mot_de_passe', False))
         return Response({
             'refresh': str(refresh),
             'access': str(refresh.access_token),
@@ -264,6 +265,7 @@ def reset_password(request):
         return Response({'error': ' '.join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
 
     user.set_password(password)
+    user.doit_changer_mot_de_passe = False
     user.save()
     otp.delete()
     # Mot de passe oublié : toutes les sessions ouvertes sont fermées (un éventuel intrus est déconnecté)
@@ -298,6 +300,7 @@ def change_password(request):
         return Response({"error": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
 
     user.set_password(new_password)
+    user.doit_changer_mot_de_passe = False
     user.save()
 
     # Pour un administrateur, toutes les sessions (y compris celle-ci) sont fermées par
@@ -352,5 +355,6 @@ def get_current_user(request):
     user_data = UserSerializer(request.user).data
     user_data['is_staff'] = getattr(request.user, 'is_staff', False)
     user_data['is_superuser'] = getattr(request.user, 'is_superuser', False)
+    user_data['doit_changer_mot_de_passe'] = bool(getattr(request.user, 'doit_changer_mot_de_passe', False))
     return Response(user_data, status=status.HTTP_200_OK)
 

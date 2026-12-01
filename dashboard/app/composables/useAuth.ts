@@ -27,6 +27,8 @@ export interface AdminUser {
   phone?: string
   is_staff: boolean
   is_superuser?: boolean
+  /** Mot de passe provisoire : il doit être changé avant d'utiliser le dashboard. */
+  doit_changer_mot_de_passe?: boolean
   [key: string]: unknown
 }
 

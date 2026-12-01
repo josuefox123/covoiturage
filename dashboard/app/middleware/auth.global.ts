@@ -34,7 +34,13 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (STATIC_PUBLIC_PATHS.has(path)) return
 
   const status = await auth.ensureSession()
-  if (status === 'ok') return
+  if (status === 'ok') {
+    // Compte au mot de passe provisoire : on choisit d'abord son propre mot de passe
+    if (auth.user.value?.doit_changer_mot_de_passe && path !== '/profile') {
+      return navigateTo({ path: '/profile', query: { premiere: '1' } }, { replace: true })
+    }
+    return
+  }
 
   const query: Record<string, string> = { redirect: to.fullPath }
   if (status !== 'missing') query.reason = status
