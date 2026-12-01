@@ -43,10 +43,13 @@ console.log('[ZEMY MOBILE] API Target URL:', API_URL);
 
 export class ApiError extends Error {
   status?: number;
-  constructor(message: string, status?: number) {
+  /** Corps JSON de la réponse d'erreur (ex. payout_id d'un retrait refusé). */
+  data?: any;
+  constructor(message: string, status?: number, data?: any) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -82,7 +85,8 @@ export const fetchApi = async (endpoint: string, options: RequestInit & { skipUn
       if (!response.ok) {
         throw new ApiError(
           data.error || data.detail || (typeof data === 'object' ? JSON.stringify(data) : 'Une erreur est survenue'),
-          response.status
+          response.status,
+          data
         );
       }
       return data;

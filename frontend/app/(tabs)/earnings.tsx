@@ -213,7 +213,8 @@ interface WithdrawModalProps {
   visible: boolean;
   availableBalance: number;
   onClose: () => void;
-  onSuccess: () => void;
+  /** Demande traitée (réussie ou refusée) : identifiant du retrait, pour le mettre en avant dans l'historique. */
+  onSuccess: (payoutId?: string) => void;
   authFetch: (endpoint: string, options?: RequestInit) => Promise<any>;
 }
 
@@ -265,6 +266,18 @@ function WithdrawModal({
     setStep('confirm');
   };
 
+  /** Ferme la fenêtre (sans la garde « envoi en cours ») et signale le résultat à l'écran des gains. */
+  const terminer = (payoutId?: string) => {
+    setStep('form');
+    setAmount('');
+    setPhoneNumber('');
+    setOperator('mtn');
+    setError('');
+    setIsSubmitting(false);
+    setPayoutResult(null);
+    onSuccess(payoutId);
+  };
+
   const handleConfirm = async () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
@@ -281,12 +294,16 @@ function WithdrawModal({
           operator,
         }),
       });
-      setPayoutResult(res);
-      setStep('success');
-      Animated.timing(fadeAnim, { toValue: 1, duration: 350, useNativeDriver: true }).start();
+      // Demande traitée : on ferme et le résultat s'affiche dans « Mes retraits » (écran des gains)
+      terminer(res?.payout_id);
     } catch (e: any) {
+      if (e?.data?.payout_id) {
+        // Retrait créé puis refusé par l'opérateur : le résultat est aussi dans « Mes retraits »
+        terminer(e.data.payout_id);
+        return;
+      }
       setStep('form');
-      // Jamais de message technique de l'opérateur : une phrase claire pour le conducteur
+      // Erreur de saisie (solde, numéro…) : on reste sur le formulaire, avec une phrase claire
       setError(messageRetraitClair(e?.data?.error || e?.message, e?.data?.error_code));
     } finally {
       setIsSubmitting(false);
@@ -642,6 +659,8 @@ export default function EarningsScreen() {
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [activeFilter, setActiveFilter] = useState<'all' | 'available' | 'paid'>('all');
   const [retraitsVersion, setRetraitsVersion] = useState(0);
+  const [dernierRetrait, setDernierRetrait] = useState<string | undefined>(undefined);
+  const historiqueY = useRef(0);
 
   const isMountedRef = useRef(true);
 
@@ -858,7 +877,9 @@ export default function EarningsScreen() {
         </View>
 
         {/* Mes retraits (avec l'explication claire d'un retrait échoué) */}
-        <HistoriqueRetraits actualisation={retraitsVersion} />
+        <View onLayout={(e) => { historiqueY.current = e.nativeEvent.layout.y; }}>
+          <HistoriqueRetraits actualisation={retraitsVersion} misEnAvant={dernierRetrait} />
+        </View>
 
         {/* HISTORIQUE DES TRANSACTIONS */}
         <View style={styles.historySection}>
@@ -929,9 +950,15 @@ export default function EarningsScreen() {
           setRetraitsVersion((v) => v + 1);
           loadEarnings(true);
         }}
-        onSuccess={() => {
+        onSuccess={(payoutId) => {
+          // Après la confirmation : retour sur « Mes revenus », défilement jusqu'à « Mes retraits »
           setShowWithdraw(false);
+          setDernierRetrait(payoutId);
+          setRetraitsVersion((v) => v + 1);
           loadEarnings(true);
+          setTimeout(() => {
+            scrollRef.current?.scrollTo?.({ y: Math.max(0, historiqueY.current - 12), animated: true });
+          }, 500);
         }}
         authFetch={authFetch}
       />

@@ -84,6 +84,31 @@ def clean_motif(motif: str) -> str:
     return (texte or 'Zemy')[:100]
 
 
+def detail_erreur_feexpay(raw: dict, status_code: int) -> str:
+    """
+    Motif de refus de FeexPay, détail compris : « Validation failed » seul ne dit pas
+    quel champ pose problème. On ajoute la liste des erreurs renvoyée par FeexPay
+    (champ « errors », « details » ou « message » sous forme de liste). Ce texte est
+    réservé à l'équipe (alerte Slack, dashboard) ; le conducteur voit une phrase claire.
+    """
+    if not isinstance(raw, dict):
+        return f"HTTP {status_code}"
+    message = raw.get('message') or raw.get('error') or f"HTTP {status_code}"
+    if isinstance(message, (list, tuple)):
+        message = ' ; '.join(str(m) for m in message)
+    details = raw.get('errors') or raw.get('details') or raw.get('data')
+    if details and details != message:
+        if isinstance(details, dict):
+            details = ' ; '.join(f"{k}: {v}" for k, v in details.items())
+        elif isinstance(details, (list, tuple)):
+            details = ' ; '.join(str(d) for d in details)
+        message = f"{message} — {details}"
+    if str(message).strip() == 'Validation failed':
+        # Pas de détail : on joint la réponse brute (sans données sensibles) pour diagnostiquer
+        message = f"{message} — réponse FeexPay : {str(raw)[:300]}"
+    return str(message)[:500]
+
+
 class FeexPayPayoutResult:
     """Résultat structuré d'un appel Payout / Refund FeexPay."""
     def __init__(
@@ -246,7 +271,7 @@ class FeexPayPayoutService:
                     raw_response=raw
                 )
             else:
-                error_msg = raw.get('message') or raw.get('error') or f"HTTP {response.status_code}"
+                error_msg = detail_erreur_feexpay(raw, response.status_code)
                 error_code = str(raw.get('code') or response.status_code)
                 return FeexPayPayoutResult(
                     success=False,
@@ -302,7 +327,8 @@ class FeexPayPayoutService:
             )
 
         ref = payout.payout_reference or f"ZMY-PAYOUT-{payout.id}"
-        motif = f"Reversement conducteur Zemy {ref}"
+        # Motif court, comme l'exemple de la documentation FeexPay (« Paiement client »)
+        motif = f"Retrait Zemy {re.sub(r'[^A-Za-z0-9]', '', ref)[-8:]}"
 
         return cls.send_disbursement(
             amount=payout.amount,
@@ -331,7 +357,7 @@ class FeexPayPayoutService:
             )
 
         ref = refund.refund_reference or f"ZMY-REFUND-{refund.id}"
-        motif = f"Remboursement passager Zemy {ref}"
+        motif = f"Remboursement Zemy {re.sub(r'[^A-Za-z0-9]', '', ref)[-8:]}"
 
         # Utiliser le numéro renseigné sur la demande ou celui du compte passager
         phone = refund.phone_number or getattr(refund.passenger, 'phone', '')

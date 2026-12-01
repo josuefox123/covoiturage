@@ -51,7 +51,14 @@ function numeroMasque(n?: string) {
   return chiffres.length >= 4 ? `•• ${chiffres.slice(-4)}` : n || '';
 }
 
-export default function HistoriqueRetraits({ actualisation }: { actualisation: number }) {
+/** Ce qui se passe ensuite, en clair, selon le statut. */
+const SUITE: Partial<Record<Retrait['status'], string>> = {
+  pending: 'Demande reçue : elle va être traitée. Vous recevrez une notification avec le résultat.',
+  processing: "Envoi en cours chez l'opérateur. Vous recevrez une notification dès que l'argent est arrivé.",
+  paid: "L'argent a été envoyé sur votre compte Mobile Money.",
+};
+
+export default function HistoriqueRetraits({ actualisation, misEnAvant }: { actualisation: number; misEnAvant?: string }) {
   const { authFetch } = useAuth();
   const [retraits, setRetraits] = useState<Retrait[]>([]);
   const [charge, setCharge] = useState(false);
@@ -86,8 +93,10 @@ export default function HistoriqueRetraits({ actualisation }: { actualisation: n
       <Text style={styles.titre}>Mes retraits</Text>
       {visibles.map((r) => {
         const s = STATUTS[r.status] || STATUTS.pending;
+        const nouveau = !!misEnAvant && r.id === misEnAvant;
         return (
-          <View key={r.id} style={styles.carte}>
+          <View key={r.id} style={[styles.carte, nouveau && styles.carteNouvelle]}>
+            {nouveau && <Text style={styles.etiquette}>Votre demande</Text>}
             <View style={styles.ligne}>
               <View style={[styles.icone, { backgroundColor: s.fond }]}>
                 <Ionicons name={s.icone} size={18} color={s.couleur} />
@@ -107,6 +116,9 @@ export default function HistoriqueRetraits({ actualisation }: { actualisation: n
                 <Text style={styles.explicationTexte}>{messageRetraitClair(r.failure_reason, r.failure_code)}</Text>
               </View>
             )}
+            {nouveau && SUITE[r.status] ? (
+              <Text style={styles.suite}>{SUITE[r.status]}</Text>
+            ) : null}
           </View>
         );
       })}
@@ -130,6 +142,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
+  carteNouvelle: { borderColor: '#2563EB', borderWidth: 2 },
+  etiquette: { alignSelf: 'flex-start', fontSize: 11, fontWeight: '800', color: '#2563EB', backgroundColor: '#DBEAFE', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, marginBottom: 8 },
+  suite: { marginTop: 10, fontSize: 13, lineHeight: 19, color: '#334155' },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   icone: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   centre: { flex: 1, minWidth: 0 },
