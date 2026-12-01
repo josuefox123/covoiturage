@@ -141,16 +141,22 @@ class DriverEarningService:
             return False, "Le montant est requis.", None
 
         if requested_amount <= 0:
-            return False, "Le montant doit etre superieur a zero.", None
+            return False, "Le montant doit être supérieur à zéro.", None
+
+        # Minimum imposé par FeexPay pour un virement Mobile Money
+        if requested_amount < 50:
+            return False, "Le montant minimum d'un retrait est de 50 FCFA.", None
 
         # Recalcul securise avec verrouillage
         snapshot = DriverEarningService.compute_balance(driver, lock=True)
 
         if requested_amount > snapshot.available_balance:
+            disponible = f"{snapshot.available_balance:,}".replace(',', ' ')
             return (
                 False,
-                f"Solde insuffisant. Disponible : {snapshot.available_balance} XOF, "
-                f"Demande : {requested_amount} XOF.",
+                (f"Solde insuffisant : vous pouvez retirer au maximum {disponible} FCFA."
+                 if snapshot.available_balance > 0
+                 else "Vous n'avez pas encore de gains disponibles : ils le deviennent quand vos trajets payés sont terminés."),
                 snapshot
             )
 

@@ -12,6 +12,29 @@ from ...models import Ride
 from ...models.paiement import RefundRequest, Transaction
 from ...fcm import create_and_send_notification
 
+
+def _refus_avant_depart(request, ride, action_texte):
+    """
+    SÉCURITÉ : terminer un trajet (ou ses étapes) rend l'argent des passagers retirable
+    par le conducteur. Avant, c'était possible à tout moment, même avant le départ
+    (encaisser sans faire le trajet). Désormais seulement après l'heure de départ
+    (heure du Bénin), sauf pour l'équipe Zemy. Renvoie la réponse de refus, ou None.
+    """
+    if getattr(request.user, 'is_staff', False):
+        return None
+    from zoneinfo import ZoneInfo
+    depart = timezone.make_aware(
+        datetime.combine(ride.departure_date, ride.departure_time),
+        ZoneInfo('Africa/Porto-Novo'),
+    )
+    if timezone.now() >= depart:
+        return None
+    return Response(
+        {"error": f"Vous pourrez {action_texte} après l'heure de départ ({ride.departure_time.strftime('%H:%M')})."},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+
 class RideActionsMixin:
     """
     Mixin regroupant les actions du cycle de vie des trajets
@@ -85,11 +108,17 @@ class RideActionsMixin:
         
         if ride.status == 'completed':
             return Response({"status": "Trajet déjà terminé."})
-            
+
+        refus = _refus_avant_depart(request, ride, "terminer ce trajet")
+        if refus:
+            return refus
+
         ride.status = 'completed'
         ride.save()
-        
-        bookings = ride.bookings.exclude(status__in=['cancelled', 'expired', 'payment_failed', 'payment_refunded'])
+
+        # Seules les réservations confirmées ou en cours deviennent « terminées » (les demandes
+        # non payées ne sont pas transformées en trajets réalisés).
+        bookings = ride.bookings.filter(status__in=['confirmed', 'started', 'active'])
         total_driver_gain = 0
         for booking in bookings:
             booking.status = 'completed'
@@ -176,6 +205,10 @@ class RideActionsMixin:
         if ride.status not in ['active', 'started']:
             return Response({"error": "Le trajet n'est pas en cours."}, status=status.HTTP_400_BAD_REQUEST)
 
+        refus = _refus_avant_depart(request, ride, "passer à l'étape suivante")
+        if refus:
+            return refus
+
         legs = list(getattr(ride, 'legs').all().order_by('order'))
         if not legs:
             return Response({"error": "Ce trajet ne possède pas de tronçons."}, status=status.HTTP_400_BAD_REQUEST)
@@ -232,7 +265,7 @@ class RideActionsMixin:
             next_leg_obj.save(update_fields=['leg_status'])
         else:
             ride.status = 'completed'
-            ride.bookings.exclude(status__in=['cancelled', 'expired', 'payment_failed', 'payment_refunded']).update(status='completed')
+            ride.bookings.filter(status__in=['confirmed', 'started', 'active']).update(status='completed')
 
         ride.save(update_fields=['current_leg_index', 'status'])
 

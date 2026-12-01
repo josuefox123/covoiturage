@@ -26,7 +26,7 @@ import { EditRideModal } from '@/src/features/ride/modals/EditRideModal';
 
 // ─── Nouveaux composants extraits ────────────────────────────────────────────
 import { EcranChargement, FadeInCard, TitreSection } from '@/src/features/ride/composants/AnimationsFade';
-import { BoutonReservation } from '@/src/features/ride/composants/BoutonReservation';
+import { BoutonReservation, ETATS_AVEC_PRIX, aideReservation } from '@/src/features/ride/composants/BoutonReservation';
 import { PiedDePageTrajet } from '@/src/features/ride/composants/PiedDePageTrajet';
 import { CarteConducteur } from '@/src/features/ride/composants/CarteConducteur';
 import { CarteItineraire } from '@/src/features/ride/composants/CarteItineraire';
@@ -198,7 +198,7 @@ export default function RideDetailScreen() {
   // ─── Actions ──────────────────────────────────────────────────────────────
   const handleBooking = () => {
     if (bookingLoading || hasBooked) return;
-    if (!user?.is_verified) { CustomAlert.alert('Compte non vérifié', 'Votre compte doit être vérifié.'); return; }
+    if (!user?.is_verified) { CustomAlert.alert('Compte non vérifié', 'Votre compte doit être vérifié avant de pouvoir réserver un trajet.'); return; }
     setShowBookModal(true);
   };
 
@@ -209,15 +209,18 @@ export default function RideDetailScreen() {
   };
 
   const handleCancel = () => {
-    CustomAlert.alert('Annuler ma réservation', 'Voulez-vous vraiment annuler ?', [
-      { text: 'Non, garder', style: 'cancel' },
-      { text: 'Oui, annuler', style: 'destructive', onPress: () => setTimeout(() => {
-        CustomAlert.alert('Confirmation définitive', 'Le conducteur en sera notifié.', [
-          { text: 'Retour', style: 'cancel' },
-          { text: "Confirmer l'annulation", style: 'destructive', onPress: async () => await handleCancelBooking() },
-        ]);
-      }, 500) },
-    ]);
+    // Une seule confirmation, avec un texte adapté : demande pas encore payée ou place déjà payée.
+    const placePayee = rideAction.action === 'confirmed';
+    CustomAlert.alert(
+      placePayee ? 'Annuler votre réservation ?' : 'Annuler votre demande ?',
+      placePayee
+        ? 'Votre place sera libérée et le conducteur prévenu. Si vous y avez droit, vous serez remboursé(e) selon les conditions d’annulation.'
+        : 'Votre demande sera retirée et le conducteur prévenu. Vous n’avez rien payé.',
+      [
+        { text: placePayee ? 'Garder ma place' : 'Garder ma demande', style: 'cancel' },
+        { text: 'Oui, annuler', style: 'destructive', onPress: async () => { await handleCancelBooking(); } },
+      ],
+    );
   };
 
   const animBtn = (fn: () => void) => {
@@ -255,7 +258,7 @@ export default function RideDetailScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
+        contentContainerStyle={{ paddingBottom: 170 + insets.bottom }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.primary} />}
       >
@@ -522,7 +525,8 @@ export default function RideDetailScreen() {
         myBooking={myBooking}
         paddingBottom={insets.bottom}
         onOpenChat={openChat}
-        masquerPrix={rideAction.action === 'pay'}
+        masquerPrix={!ETATS_AVEC_PRIX.includes(rideAction.action)}
+        aide={aideReservation(rideAction, isStarted)}
       >
         <BoutonReservation
           rideAction={rideAction}

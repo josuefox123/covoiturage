@@ -25,6 +25,9 @@ import { useAuth } from '../../src/context/AuthContext';
 import HistoriqueRetraits from '../../src/features/gains/HistoriqueRetraits';
 import { messageRetraitClair } from '../../src/features/gains/messagesRetrait';
 
+/** Minimum d'un retrait Mobile Money (imposé par FeexPay, vérifié aussi par le serveur). */
+const RETRAIT_MINIMUM = 50;
+
 const THEME = {
   primary: '#2563EB',
   primaryDark: '#1D4ED8',
@@ -258,9 +261,16 @@ function WithdrawModal({
       setError(`Le montant dépasse votre solde disponible (${formatAmount(availableBalance)}).`);
       return;
     }
-    const cleanPhone = phoneNumber.trim().replace(/\s/g, '');
-    if (!cleanPhone || cleanPhone.length < 8) {
-      setError('Veuillez entrer un numéro Mobile Money valide (au moins 8 chiffres).');
+    if (amtNum < RETRAIT_MINIMUM) {
+      setError(`Le montant minimum d'un retrait est de ${RETRAIT_MINIMUM} FCFA.`);
+      return;
+    }
+    // Numéro béninois : 10 chiffres commençant par 01 (ancien format à 8 chiffres accepté)
+    const chiffres = phoneNumber.replace(/\D/g, '');
+    const numeroValide = /^01\d{8}$/.test(chiffres) || /^\d{8}$/.test(chiffres)
+      || /^22901\d{8}$/.test(chiffres) || /^229\d{8}$/.test(chiffres);
+    if (!numeroValide) {
+      setError('Entrez votre numéro Mobile Money à 10 chiffres (il commence par 01).');
       return;
     }
     setStep('confirm');
@@ -815,9 +825,9 @@ export default function EarningsScreen() {
             {/* Boutons d'action glassmorphism intégrés à la carte */}
             <View style={styles.cardActionsRow}>
               <TouchableOpacity
-                style={[styles.glassActionBtn, available <= 0 && styles.glassActionBtnDisabled]}
-                onPress={() => available > 0 && setShowWithdraw(true)}
-                disabled={available <= 0}
+                style={[styles.glassActionBtn, available < RETRAIT_MINIMUM && styles.glassActionBtnDisabled]}
+                onPress={() => available >= RETRAIT_MINIMUM && setShowWithdraw(true)}
+                disabled={available < RETRAIT_MINIMUM}
                 activeOpacity={0.85}
               >
                 <View style={styles.glassIconWrap}>

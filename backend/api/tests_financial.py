@@ -86,7 +86,7 @@ class TestDriverEarningService(TestCase):
         """TEST 4 : Montant=0 -> refuse."""
         is_valid, error, snapshot = DriverEarningService.validate_withdrawal(self.driver, 0)
         self.assertFalse(is_valid)
-        self.assertIn('superieur', error.lower())
+        self.assertIn('supérieur', error.lower())
 
     def test_05_montant_negatif_refuse(self):
         """TEST 5 : Montant negatif -> refuse."""

@@ -131,6 +131,9 @@ class DriverClaimPayoutView(APIView):
 
         # --- Validation atomique du montant + création du payout ---
         with transaction.atomic():
+            # Verrou sur le compte du conducteur : deux demandes simultanées sont traitées
+            # l'une après l'autre (même s'il n'a encore aucune réservation à verrouiller).
+            type(driver).objects.select_for_update().filter(pk=driver.pk).first()
             is_valid, error_msg, snapshot = DriverEarningService.validate_withdrawal(
                 driver, requested_amount
             )
