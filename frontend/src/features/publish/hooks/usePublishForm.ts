@@ -10,7 +10,12 @@ const BENIN_CITIES_COORDS = [
   { name: 'Bohicon', lat: 7.1782, lon: 2.0667 },
   { name: 'Abomey', lat: 7.1808, lon: 1.9978 },
   { name: 'Dassa-Zoumé', lat: 7.7472, lon: 2.1839 },
+  { name: 'Glazoué', lat: 7.9736, lon: 2.2400 },
   { name: 'Savè', lat: 8.0333, lon: 2.4833 },
+  { name: 'Savalou', lat: 7.9281, lon: 1.9756 },
+  { name: 'Bassila', lat: 9.0083, lon: 1.6653 },
+  { name: 'Nikki', lat: 9.9333, lon: 3.2167 },
+  { name: 'Gogounou', lat: 10.8386, lon: 2.8361 },
   { name: 'Parakou', lat: 9.3372, lon: 2.6294 },
   { name: 'Tchaourou', lat: 8.8864, lon: 2.5975 },
   { name: 'N\'Dali', lat: 9.8617, lon: 2.6783 },
@@ -33,6 +38,46 @@ const BENIN_CITIES_COORDS = [
   { name: 'Abomey-Calavi', lat: 6.4497, lon: 2.3486 },
   { name: 'Cotonou', lat: 6.3654, lon: 2.4183 }
 ];
+
+type PointCarte = { lat: number; lon?: number; lng?: number };
+
+function distanceKm(a: PointCarte, b: PointCarte): number {
+  const lonA = (a.lon ?? a.lng) as number;
+  const lonB = (b.lon ?? b.lng) as number;
+  const R = 6371;
+  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+  const dLon = ((lonB - lonA) * Math.PI) / 180;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+}
+
+/**
+ * Position d'un lieu le long de l'itinéraire Google (km depuis le départ, au point
+ * du tracé le plus proche). Sans tracé : distance à vol d'oiseau depuis le départ.
+ */
+function positionSurTrajet(lieu: { lat: number; lon: number } | undefined, chemin: { lat: number; lng: number }[] | null, depart: { lat: number; lon: number } | null): number {
+  if (!lieu) return Number.POSITIVE_INFINITY;
+  if (chemin && chemin.length > 1) {
+    let meilleur = Number.POSITIVE_INFINITY;
+    let km = 0;
+    let cumul = 0;
+    for (let i = 0; i < chemin.length; i++) {
+      if (i > 0) cumul += distanceKm(chemin[i - 1], chemin[i]);
+      const d = distanceKm(lieu, chemin[i]);
+      if (d < meilleur) { meilleur = d; km = cumul; }
+    }
+    return km;
+  }
+  return depart ? distanceKm(depart, lieu) : Number.POSITIVE_INFINITY;
+}
+
+/** Trie des étapes dans l'ordre où on les rencontre sur la route (comme sur Google Maps). */
+function trierSelonTrajet<T extends { coords?: { lat: number; lon: number } }>(liste: T[], chemin: { lat: number; lng: number }[] | null, depart: { lat: number; lon: number } | null): T[] {
+  return liste
+    .map((e, i) => ({ e, i, k: positionSurTrajet(e.coords, chemin, depart) }))
+    .sort((a, b) => (a.k - b.k) || (a.i - b.i))
+    .map((x) => x.e);
+}
 
 export function usePublishForm(authCtx: any) {
   const router = useRouter();
@@ -90,6 +135,8 @@ export function usePublishForm(authCtx: any) {
 
   // Stopovers
   const [stopovers, setStopovers] = useState<{ id: string; name: string; coords?: { lat: number; lon: number }; stopDurationMin: number }[]>([]);
+  // Tracé de l'itinéraire de base (sans étapes) : sert à ranger les étapes dans l'ordre de la route
+  const cheminBaseRef = useRef<{ lat: number; lng: number }[] | null>(null);
   const [detectedStopovers, setDetectedStopovers] = useState<{
     id: string;
     name: string;
@@ -459,13 +506,17 @@ export function usePublishForm(authCtx: any) {
       }
     });
 
-    const uncheckedStatus = suggestions.map(s => ({ ...s, checked: false }));
+    // Dans l'ordre où on rencontre les villes sur la route (Google), en gardant les cases déjà cochées
+    const chemin = Array.isArray(route.overview_path) && route.overview_path.length > 1 ? route.overview_path : cheminBaseRef.current;
+    const ordonnees = trierSelonTrajet(suggestions, chemin, departureCords);
 
     setDetectedStopovers((prev) => {
-      const prevKey = prev.map(p => p.id).sort().join(',');
-      const nextKey = uncheckedStatus.map(n => n.id).sort().join(',');
+      const cochees = new Set(prev.filter((p) => p.checked).map((p) => p.name.toLowerCase()));
+      const suivantes = ordonnees.map((sug) => ({ ...sug, checked: cochees.has(sug.name.toLowerCase()) }));
+      const prevKey = prev.map((p) => `${p.id}:${p.checked}`).join(',');
+      const nextKey = suivantes.map((n) => `${n.id}:${n.checked}`).join(',');
       if (prevKey === nextKey) return prev;
-      return uncheckedStatus;
+      return suivantes;
     });
 
     setStopovers((prev) => {
@@ -519,6 +570,9 @@ export function usePublishForm(authCtx: any) {
       durationMin: Math.round(selectedRoute.durationValue / 60)
     });
     fetchPriceSuggestion(Math.round(selectedRoute.distanceValue / 1000));
+    if (Array.isArray(selectedRoute.overview_path) && selectedRoute.overview_path.length > 1 && (selectedRoute.legs || []).length <= 1) {
+      cheminBaseRef.current = selectedRoute.overview_path;
+    }
     suggestStopoversForRoute(selectedRoute);
     reorderStopoversFromRoute(selectedRoute);
     setLegs(selectedRoute.legs || []);
@@ -542,7 +596,13 @@ export function usePublishForm(authCtx: any) {
           });
 
           fetchPriceSuggestion(distKm);
-          suggestStopoversForRoute(firstRoute);
+          // Itinéraire sans étapes = route de référence (propositions et ordre des étapes)
+          if ((firstRoute.legs || []).length <= 1) {
+            if (Array.isArray(firstRoute.overview_path) && firstRoute.overview_path.length > 1) {
+              cheminBaseRef.current = firstRoute.overview_path;
+            }
+            suggestStopoversForRoute(firstRoute);
+          }
           reorderStopoversFromRoute(firstRoute);
           setLegs((prevLegs) => {
             const nextLegs = firstRoute.legs || [];
@@ -618,7 +678,10 @@ export function usePublishForm(authCtx: any) {
           if (newChecked) {
             setStopovers((prevStops) => {
               if (!prevStops.some((s) => s.name.toLowerCase() === item.name.toLowerCase())) {
-                return [...prevStops, { id: item.id, name: item.name, coords: item.coords, stopDurationMin: item.stopDurationMin }];
+                return trierSelonTrajet(
+                  [...prevStops, { id: item.id, name: item.name, coords: item.coords, stopDurationMin: item.stopDurationMin }],
+                  cheminBaseRef.current, departureCords,
+                );
               }
               return prevStops;
             });
@@ -634,17 +697,22 @@ export function usePublishForm(authCtx: any) {
 
   const addStopover = (city = '', coords?: { lat: number; lon: number }, duration = 15) => {
     const newId = Math.random().toString();
-    setStopovers((prev) => [...prev, { id: newId, name: city, coords, stopDurationMin: duration }]);
+    setStopovers((prev) => (coords
+      ? trierSelonTrajet([...prev, { id: newId, name: city, coords, stopDurationMin: duration }], cheminBaseRef.current, departureCords)
+      : [...prev, { id: newId, name: city, coords, stopDurationMin: duration }]));
     if (coords) {
       setDetectedStopovers((prev) => {
         if (prev.some((s) => s.name.toLowerCase() === city.toLowerCase())) return prev;
-        return [...prev, { id: newId, name: city, coords, checked: true, stopDurationMin: duration }];
+        return trierSelonTrajet([...prev, { id: newId, name: city, coords, checked: true, stopDurationMin: duration }], cheminBaseRef.current, departureCords);
       });
     }
   };
 
   const updateStopover = (id: string, updates: Partial<{ name: string; coords?: { lat: number; lon: number }; stopDurationMin: number }>) => {
-    setStopovers((prev) => prev.map((s) => (s.id === id ? { ...s, ...updates } : s)));
+    setStopovers((prev) => {
+      const maj = prev.map((s) => (s.id === id ? { ...s, ...updates } : s));
+      return updates.coords ? trierSelonTrajet(maj, cheminBaseRef.current, departureCords) : maj;
+    });
   };
 
   const removeStopover = (id: string) => {
@@ -1071,7 +1139,7 @@ export function usePublishForm(authCtx: any) {
           ]);
           // Reset form
           setDeparture(''); setArrival(''); setDepartureCords(null); setArrivalCords(null);
-          setStopovers([]); setDetectedStopovers([]); setGoogleRoutes([]); setSelectedRouteIndex(0);
+          setStopovers([]); setDetectedStopovers([]); setGoogleRoutes([]); setSelectedRouteIndex(0); cheminBaseRef.current = null;
           setEstimation(null); setPrice(''); setSeats(3); setDescription('');
           setIsRecurrent(false); setSelectedDays([]); setDaySchedules([]);
           setPriceSuggestion(null);
@@ -1089,7 +1157,7 @@ export function usePublishForm(authCtx: any) {
 
         // Reset form
         setDeparture(''); setArrival(''); setDepartureCords(null); setArrivalCords(null);
-        setStopovers([]); setDetectedStopovers([]); setGoogleRoutes([]); setSelectedRouteIndex(0);
+        setStopovers([]); setDetectedStopovers([]); setGoogleRoutes([]); setSelectedRouteIndex(0); cheminBaseRef.current = null;
         setEstimation(null); setPrice(''); setSeats(3); setDescription('');
         setIsRecurrent(false); setSelectedDays([]); setDaySchedules([]);
         setPriceSuggestion(null);

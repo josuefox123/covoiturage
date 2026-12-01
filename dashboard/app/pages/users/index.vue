@@ -236,6 +236,7 @@ Zemy
       :sections="detailSections"
       @close="detail = null"
     >
+      <PositionUtilisateur v-if="detail" :user-id="String(detail.id)" />
       <template #actions>
         <template v-if="detail && !detail.is_archived">
           <button class="btn-secondary" @click="openEditModal(detail); detail = null"><Icon name="ph:pencil-simple" class="w-4 h-4" /> Modifier</button>
@@ -255,6 +256,7 @@ import { ref, computed, onMounted, reactive, watch } from 'vue'
 import { useDataTable, type Column, type DrawerSection } from '~/composables/useDataTable'
 import { useTableExport } from '~/composables/useTableExport'
 import { formatDate } from '~/utils/tableExport'
+import PositionUtilisateur from '~/components/users/PositionUtilisateur.vue'
 
 const { fetchApi } = useApi()
 const { fetchAll } = useFetchAll()

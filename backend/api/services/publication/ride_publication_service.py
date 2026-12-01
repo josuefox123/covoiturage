@@ -38,6 +38,11 @@ class RidePublicationService:
         arr_lat = ride.arrival_latitude or 0.0
         arr_lon = ride.arrival_longitude or 0.0
 
+        # 0. Étapes dans l'ordre de la route (sinon Google trace un zigzag dans l'ordre de saisie)
+        if precalculated_route is None and len(stopovers) > 1:
+            from .ordre_etapes import ordonner_etapes
+            stopovers = ordonner_etapes(stopovers, (dep_lat, dep_lon), (arr_lat, arr_lon))
+
         # 1. Résolution de l'itinéraire via l'Orchestrateur (Google -> OSRM -> Haversine)
         if precalculated_route is not None:
             polyline, google_legs_raw, route_resolved = precalculated_route

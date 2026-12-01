@@ -80,6 +80,66 @@ def _float(valeur, minimum, maximum):
     return nombre if minimum <= nombre <= maximum else None
 
 
+def construire_participants(request, ride, reservations, maintenant, en_direct, moi_id=None, admin=False):
+    """
+    Conducteur + passagers payés, avec leur dernière position (si le trajet est en direct).
+    Vue passager/conducteur : prénom des passagers, aucun numéro.
+    Vue administrateur (admin=True) : nom complet et téléphone de chacun.
+    """
+    positions = {}
+    if en_direct:
+        positions = {
+            p.user_id: p for p in PositionDirect.objects.filter(
+                ride=ride, mis_a_jour__gte=maintenant - POSITION_TROP_ANCIENNE,
+            )
+        }
+
+    def position_de(personne_id):
+        p = positions.get(personne_id)
+        if not p:
+            return None
+        return {
+            'lat': p.latitude, 'lng': p.longitude, 'cap': p.cap, 'vitesse': p.vitesse,
+            'precision': p.precision, 'mis_a_jour': p.mis_a_jour.isoformat(),
+            'age_secondes': max(0, int((maintenant - p.mis_a_jour).total_seconds())),
+        }
+
+    def complement(personne):
+        return {'nom_complet': (personne.full_name or '').strip(), 'telephone': personne.phone} if admin else {}
+
+    conducteur = ride.driver
+    nom_conducteur = (conducteur.full_name or '').strip() or 'Conducteur'
+    participants = [{
+        'id': str(conducteur.id),
+        'role': 'conducteur',
+        'moi': conducteur.id == moi_id,
+        'nom': nom_conducteur,
+        'initiales': _initiales(nom_conducteur),
+        'avatar': _avatar(request, conducteur),
+        'position': position_de(conducteur.id),
+        **complement(conducteur),
+    }]
+    for b in reservations:
+        passager = b.passenger
+        participants.append({
+            'id': str(passager.id),
+            'role': 'passager',
+            'moi': passager.id == moi_id,
+            'nom': (passager.full_name or '').strip() or _prenom(passager) if admin else _prenom(passager),
+            'initiales': _initiales(passager.full_name or _prenom(passager)),
+            'avatar': _avatar(request, passager),
+            'position': position_de(passager.id),
+            'a_bord': b.status == 'started',
+            'places': b.seats_booked,
+            'point_montee': {
+                'lat': b.departure_latitude, 'lng': b.departure_longitude,
+                'adresse': b.departure_location or ride.departure_location,
+            } if b.departure_latitude is not None and b.departure_longitude is not None else None,
+            **complement(passager),
+        })
+    return participants
+
+
 class SuiviDirectMixin:
     """Action « live » du RideViewSet."""
 
@@ -120,52 +180,7 @@ class SuiviDirectMixin:
                 ride.driver_latitude, ride.driver_longitude = lat, lng
                 ride.save(update_fields=['driver_latitude', 'driver_longitude'])
 
-        positions = {}
-        if en_direct:
-            positions = {
-                p.user_id: p for p in PositionDirect.objects.filter(
-                    ride=ride, mis_a_jour__gte=maintenant - POSITION_TROP_ANCIENNE,
-                )
-            }
-
-        def position_de(personne_id):
-            p = positions.get(personne_id)
-            if not p:
-                return None
-            return {
-                'lat': p.latitude, 'lng': p.longitude, 'cap': p.cap, 'vitesse': p.vitesse,
-                'precision': p.precision, 'mis_a_jour': p.mis_a_jour.isoformat(),
-                'age_secondes': max(0, int((maintenant - p.mis_a_jour).total_seconds())),
-            }
-
-        conducteur = ride.driver
-        nom_conducteur = (conducteur.full_name or '').strip() or 'Conducteur'
-        participants = [{
-            'id': str(conducteur.id),
-            'role': 'conducteur',
-            'moi': est_conducteur,
-            'nom': nom_conducteur,
-            'initiales': _initiales(nom_conducteur),
-            'avatar': _avatar(request, conducteur),
-            'position': position_de(conducteur.id),
-        }]
-        for b in reservations:
-            passager = b.passenger
-            participants.append({
-                'id': str(passager.id),
-                'role': 'passager',
-                'moi': passager.id == user.id,
-                'nom': _prenom(passager),
-                'initiales': _initiales(passager.full_name or _prenom(passager)),
-                'avatar': _avatar(request, passager),
-                'position': position_de(passager.id),
-                'a_bord': b.status == 'started',
-                'places': b.seats_booked,
-                'point_montee': {
-                    'lat': b.departure_latitude, 'lng': b.departure_longitude,
-                    'adresse': b.departure_location or ride.departure_location,
-                } if b.departure_latitude is not None and b.departure_longitude is not None else None,
-            })
+        participants = construire_participants(request, ride, reservations, maintenant, en_direct, moi_id=user.id)
 
         return Response({
             'en_direct': en_direct,

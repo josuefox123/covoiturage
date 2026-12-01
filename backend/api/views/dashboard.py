@@ -146,23 +146,25 @@ def dashboard_stats(request):
         a['time'] = a['time'].isoformat()
     activities = activities[:6]
 
-    # Map Data: active rides coordinates (mock fallback since some rides might lack lat/lng)
-    active_rides_qs = Ride.objects.filter(status__in=['active', 'started'])[:20]
+    # Carte : position réelle des conducteurs des trajets en cours (jamais de point inventé)
+    from ..models import PositionDirect
+    from ..trajets.views.suivi_direct import POSITION_TROP_ANCIENNE, trajet_en_direct
+    maintenant = timezone.now()
     map_data = []
-    for r in active_rides_qs:
-        lat = r.departure_latitude
-        lng = r.departure_longitude
-        # Si pas de coordonnées, on génère un point au pif proche du centre (Cotonou, Bénin)
-        if not lat or not lng:
-            import random
-            lat = 6.36536 + random.uniform(-0.05, 0.05)
-            lng = 2.41833 + random.uniform(-0.05, 0.05)
+    for r in Ride.objects.filter(status__in=['active', 'started']).select_related('driver').order_by('-departure_date')[:100]:
+        if not trajet_en_direct(r, maintenant):
+            continue
+        p = PositionDirect.objects.filter(ride=r, user=r.driver, mis_a_jour__gte=maintenant - POSITION_TROP_ANCIENNE).first()
+        lat, lng = (p.latitude, p.longitude) if p else (r.driver_latitude, r.driver_longitude)
+        if lat is None or lng is None:
+            continue
         map_data.append({
             'id': r.id,
             'lat': float(lat),
             'lng': float(lng),
             'driver': r.driver.full_name if r.driver.full_name else r.driver.phone,
-            'status': r.status
+            'avatar': request.build_absolute_uri(r.driver.avatar.url) if r.driver.avatar else None,
+            'status': r.status,
         })
 
     return Response({

@@ -32,6 +32,8 @@ from .views import (
     DriverPayoutsListView, DriverPayoutDetailView,
 )
 
+from .views.admin_suivi import suivi_direct_admin, position_utilisateur_admin
+
 router = DefaultRouter()
 router.register(r'users', UserViewSet, basename='user')
 router.register(r'vehicles', VehicleViewSet, basename='vehicle')
@@ -70,6 +72,8 @@ urlpatterns = [
     path('auth/update-profile/', update_profile, name='update_profile'),
     path('auth/change-password/', change_password, name='change_password'),
     path('dashboard/stats/', dashboard_stats, name='dashboard_stats'),
+    path('admin/suivi-direct/', suivi_direct_admin, name='admin_suivi_direct'),
+    path('admin/users/<uuid:pk>/position/', position_utilisateur_admin, name='admin_position_utilisateur'),
     path('branding/', AppBrandingView.as_view(), name='app_branding'),
     path('mobile-settings/', MobileSettingsView.as_view(), name='mobile_settings'),
     path('payments/', include('api.payments.urls')),

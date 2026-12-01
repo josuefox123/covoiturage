@@ -35,6 +35,7 @@ export const navigationGroups: NavGroup[] = [
       { to: '/users', label: 'Utilisateurs', icon: 'ph:users', keywords: 'passagers conducteurs comptes clients' },
       { to: '/verifications', label: 'Vérifications', icon: 'ph:shield-check', keywords: 'identité permis documents' },
       { to: '/rides', label: 'Trajets', icon: 'ph:car', keywords: 'courses voyages' },
+      { to: '/suivi', label: 'Suivi en direct', icon: 'ph:broadcast', keywords: 'carte position temps réel gps live où' },
       { to: '/bookings', label: 'Réservations', icon: 'ph:ticket', keywords: 'places' },
       { to: '/parcels', label: 'Colis', icon: 'ph:package', keywords: 'envois livraisons' },
       { to: '/vehicles', label: 'Véhicules', icon: 'ph:steering-wheel', keywords: 'voitures motos' },

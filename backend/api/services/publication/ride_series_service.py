@@ -99,7 +99,10 @@ class RideSeriesService:
             from rest_framework.exceptions import ValidationError
             raise ValidationError({"error": "Aucune date ne correspond aux critères de récurrence sélectionnés."})
 
-        # 4. Résoudre l'itinéraire Google Directions une seule fois pour toute la série
+        # 4. Étapes dans l'ordre de la route, puis itinéraire Google une seule fois pour toute la série
+        if stopovers and len(stopovers) > 1 and dep_lat is not None and arr_lat is not None:
+            from .ordre_etapes import ordonner_etapes
+            stopovers = ordonner_etapes(stopovers, (dep_lat, dep_lon), (arr_lat, arr_lon))
         precalculated_route = None
         if target_dates:
             from ...cartographie.routes import RoutesOrchestrator
