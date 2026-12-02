@@ -111,13 +111,13 @@ Zemy
             <button v-if="row.status === 'pending'" class="row-action row-action-success" title="Mettre en traitement" @click="ouvrir('traiter', [row])">
               <Icon name="ph:play" class="w-5 h-5" />
             </button>
-            <button v-if="row.status === 'processing'" class="row-action row-action-success" title="Marquer comme payé" @click="ouvrir('payer', [row])">
+            <button v-if="row.status === 'processing' || row.status === 'failed'" class="row-action row-action-success" :title="row.status === 'failed' ? 'L’argent est arrivé quand même : marquer payé' : 'Marquer comme payé'" @click="ouvrir('payer', [row])">
               <Icon name="ph:check-square" class="w-5 h-5" />
             </button>
-            <button v-if="row.status === 'failed'" class="row-action" title="Relancer" @click="ouvrir('relancer', [row])">
+            <button v-if="row.status === 'failed' && !row.en_verification" class="row-action" title="Relancer" @click="ouvrir('relancer', [row])">
               <Icon name="ph:arrow-clockwise" class="w-5 h-5" />
             </button>
-            <button v-if="row.feexpay_reference && row.status === 'processing'" class="row-action" title="Vérifier auprès de FeexPay" @click="verifier(row)">
+            <button v-if="aVerifier(row)" class="row-action" title="Vérifier auprès de FeexPay" @click="verifier(row)">
               <Icon name="ph:magnifying-glass" class="w-5 h-5" />
             </button>
             <button v-if="row.status === 'pending' || row.status === 'processing'" class="row-action row-action-danger" title="Rejeter" @click="ouvrir('rejeter', [row])">
@@ -152,7 +152,7 @@ Zemy
       :reason-required="!!a.motifObligatoire"
       :rows="lignes"
       :item-label="label"
-      :skip="(p) => (a.statuts.includes(p.status) ? null : `Statut « ${statut(p).label} » : action impossible.`)"
+      :skip="(p) => (a.cle === 'relancer' && p.en_verification ? 'Échec à vérifier d’abord auprès de FeexPay.' : a.statuts.includes(p.status) ? null : `Statut « ${statut(p).label} » : action impossible.`)"
       :action="(p, texte) => executer(a.cle, p, texte)"
       @close="action = null"
       @done="(res) => apresAction(res, a.fait, a.faits)"
@@ -168,19 +168,19 @@ Zemy
       @close="detail = null"
     >
       <template v-if="detail" #actions>
-        <button v-if="detail.feexpay_reference && detail.status === 'processing'" class="btn-secondary" @click="verifier(detail)">
+        <button v-if="aVerifier(detail)" class="btn-secondary" @click="verifier(detail)">
           <Icon name="ph:magnifying-glass" class="w-4 h-4" /> Vérifier
         </button>
         <button v-if="detail.status === 'pending' || detail.status === 'processing'" class="btn-danger" @click="ouvrir('rejeter', [detail]); detail = null">
           <Icon name="ph:x" class="w-4 h-4" /> Rejeter
         </button>
-        <button v-if="detail.status === 'failed'" class="btn-primary" @click="ouvrir('relancer', [detail]); detail = null">
+        <button v-if="detail.status === 'failed' && !detail.en_verification" class="btn-primary" @click="ouvrir('relancer', [detail]); detail = null">
           <Icon name="ph:arrow-clockwise" class="w-4 h-4" /> Relancer
         </button>
         <button v-if="detail.status === 'pending'" class="btn-primary" @click="ouvrir('traiter', [detail]); detail = null">
           <Icon name="ph:play" class="w-4 h-4" /> Mettre en traitement
         </button>
-        <button v-if="detail.status === 'processing'" class="btn-primary" @click="ouvrir('payer', [detail]); detail = null">
+        <button v-if="detail.status === 'processing' || detail.status === 'failed'" class="btn-primary" @click="ouvrir('payer', [detail]); detail = null">
           <Icon name="ph:check-square" class="w-4 h-4" /> Marquer payé
         </button>
       </template>
@@ -222,6 +222,9 @@ const STATUTS: Record<string, { label: string; tone: any }> = {
   failed: { label: 'Échoué / rejeté', tone: 'danger' },
   cancelled: { label: 'Annulé', tone: 'neutral' },
 }
+// Échec non confirmé par FeexPay : l'argent a pu partir (montant bloqué jusqu'à vérification)
+const A_VERIFIER = { label: 'Échec à vérifier', tone: 'warning' }
+const aVerifier = (p: any) => (p?.status === 'processing' && p?.payment_mode === 'automatic') || !!p?.en_verification
 const OPERATEURS: Record<string, string> = { mtn: 'MTN MoMo', moov: 'Moov Money', celtiis: 'Celtiis Cash' }
 
 const ACTIONS = [
@@ -232,9 +235,9 @@ const ACTIONS = [
     motif: 'Note (facultatif)', exemple: 'Ex. : virement prévu cet après-midi', fait: 'mis en traitement', faits: 'mis en traitement',
   },
   {
-    cle: 'payer' as const, statuts: ['processing'], bouton: 'Confirmer le paiement', ton: 'primary' as const, icone: 'ph:check-square',
+    cle: 'payer' as const, statuts: ['processing', 'failed'], bouton: 'Confirmer le paiement', ton: 'primary' as const, icone: 'ph:check-square',
     titreUn: 'Confirmer que ce virement a été fait ?', titrePlusieurs: 'Confirmer que ces virements ont été faits ?',
-    description: "À ne valider qu'une fois l'argent réellement envoyé. Le conducteur reçoit une notification.",
+    description: "À ne valider qu'une fois l'argent réellement envoyé (vérifiez dans l'espace marchand FeexPay ou auprès du conducteur). Valable aussi pour un retrait « échoué » dont l'argent est arrivé. Le conducteur reçoit une notification.",
     motif: 'Référence du virement (recommandée)', exemple: 'Ex. : MTN 4837583920', fait: 'marqué payé', faits: 'marqués payés',
   },
   {
@@ -246,12 +249,12 @@ const ACTIONS = [
   {
     cle: 'relancer' as const, statuts: ['failed'], bouton: 'Relancer', ton: 'primary' as const, icone: 'ph:arrow-clockwise',
     titreUn: 'Relancer ce retrait ?', titrePlusieurs: 'Relancer les retraits sélectionnés ?',
-    description: 'La demande repasse en attente (si le solde du conducteur le permet toujours).',
+    description: "Un nouveau virement part. Vérifiez d'abord dans l'espace marchand FeexPay que l'argent du premier essai n'est pas arrivé, sinon le conducteur sera payé deux fois.",
     motif: 'Note (facultatif)', exemple: '', fait: 'relancé', faits: 'relancés',
   },
 ]
 
-const statut = (p: any) => STATUTS[p.status] || { label: p.status_display || p.status, tone: 'neutral' }
+const statut = (p: any) => (p?.en_verification ? A_VERIFIER : STATUTS[p.status] || { label: p.status_display || p.status, tone: 'neutral' })
 const heure = (d: string) => (d ? new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '')
 const label = (p: any) => `${p.driver_name || p.driver_phone || 'Conducteur'} · ${formatFcfa(p.amount)}`
 

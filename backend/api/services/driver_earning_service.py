@@ -105,10 +105,12 @@ class DriverEarningService:
             status='paid'
         ).aggregate(total=Sum('amount'))['total'] or 0
 
-        # Payouts en cours (pending + processing) -- ces montants sont "reserves"
-        in_processing = DriverPayout.objects.filter(
-            driver=driver,
-            status__in=['pending', 'processing']
+        # Payouts en cours (pending + processing) -- ces montants sont "reserves".
+        # Un retrait « échoué » sans refus confirmé par FeexPay reste aussi réservé tant
+        # qu'il n'est pas vérifié : l'argent a pu partir, il ne doit pas être retiré deux fois.
+        from api.services.suivi_retraits import filtre_echecs_douteux
+        in_processing = DriverPayout.objects.filter(driver=driver).filter(
+            Q(status__in=['pending', 'processing']) | filtre_echecs_douteux()
         ).aggregate(total=Sum('amount'))['total'] or 0
 
         # Solde disponible = gains nets - deja verse - en cours

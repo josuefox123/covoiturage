@@ -884,7 +884,7 @@ export default function EarningsScreen() {
 
         {/* Mes retraits (avec l'explication claire d'un retrait échoué) */}
         <View onLayout={(e) => { historiqueY.current = e.nativeEvent.layout.y; }}>
-          <HistoriqueRetraits actualisation={retraitsVersion} misEnAvant={dernierRetrait} />
+          <HistoriqueRetraits actualisation={retraitsVersion} misEnAvant={dernierRetrait} onStatutChange={() => loadEarnings(true)} />
         </View>
 
         {/* HISTORIQUE DES TRANSACTIONS */}

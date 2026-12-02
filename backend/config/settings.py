@@ -277,7 +277,8 @@ if DEBUG:
 else:
     CORS_ALLOWED_ORIGINS = os.getenv(
         'CORS_ALLOWED_ORIGINS',
-        'https://zemybackend.sinustic.com'
+        # Le dashboard d'administration (zemy.sinustic.com) appelle l'API depuis le navigateur.
+        'https://zemybackend.sinustic.com,https://zemy.sinustic.com'
     ).split(',')
     CORS_ALLOW_ALL_ORIGINS = False
 
@@ -364,7 +365,7 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # Trusted origins for CSRF (Nuxt dashboard)
 CSRF_TRUSTED_ORIGINS = os.getenv(
     'CSRF_TRUSTED_ORIGINS',
-    'http://localhost:3000,http://localhost:3001,http://127.0.0.1:3000,http://127.0.0.1:3001,http://localhost:8000,http://127.0.0.1:8000,https://zemybackend.sinustic.com'
+    'http://localhost:3000,http://localhost:3001,http://127.0.0.1:3000,http://127.0.0.1:3001,http://localhost:8000,http://127.0.0.1:8000,https://zemybackend.sinustic.com,https://zemy.sinustic.com'
 ).split(',')
 
 JAZZMIN_SETTINGS = {

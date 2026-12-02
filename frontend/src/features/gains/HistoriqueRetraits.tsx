@@ -6,14 +6,18 @@
  * « Mes retraits » sur l'écran des gains : chaque demande de retrait Mobile
  * Money avec son montant, sa date, son statut et, en cas d'échec, une
  * explication simple (jamais un message technique de l'opérateur).
- * Données : GET /driver/payouts/ (retraits du conducteur connecté).
+ * Données : GET /driver/payouts/ (retraits du conducteur connecté). Tant qu'un
+ * retrait est en attente ou en cours, la liste se recharge toutes les 10 s (le
+ * serveur demande alors le résultat à FeexPay) et les soldes sont mis à jour dès
+ * que le statut change.
  *
  * Projet : Zemy
  * ==============================================================
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { DeviceEventEmitter, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { formatPrice } from '../../utils/money';
 import { messageRetraitClair } from './messagesRetrait';
@@ -54,20 +58,41 @@ function numeroMasque(n?: string) {
 /** Ce qui se passe ensuite, en clair, selon le statut. */
 const SUITE: Partial<Record<Retrait['status'], string>> = {
   pending: 'Demande reçue : elle va être traitée. Vous recevrez une notification avec le résultat.',
-  processing: "Envoi en cours chez l'opérateur. Vous recevrez une notification dès que l'argent est arrivé.",
+  processing: "Envoi en cours chez l'opérateur, en général quelques minutes. Cet écran se met à jour tout seul et vous recevrez une notification.",
   paid: "L'argent a été envoyé sur votre compte Mobile Money.",
 };
 
-export default function HistoriqueRetraits({ actualisation, misEnAvant }: { actualisation: number; misEnAvant?: string }) {
+const EN_COURS: Retrait['status'][] = ['pending', 'processing'];
+const INTERVALLE_SUIVI = 10000; // 10 s entre deux rechargements
+const DUREE_SUIVI = 5 * 60 * 1000; // on arrête de recharger après 5 min sans changement
+
+export default function HistoriqueRetraits({ actualisation, misEnAvant, onStatutChange }: {
+  actualisation: number;
+  misEnAvant?: string;
+  /** Un retrait vient de passer à « reçu » ou « échoué » : l'écran recharge les soldes. */
+  onStatutChange?: () => void;
+}) {
   const { authFetch } = useAuth();
   const [retraits, setRetraits] = useState<Retrait[]>([]);
   const [charge, setCharge] = useState(false);
   const [tout, setTout] = useState(false);
+  const statutsPrecedents = useRef<Record<string, Retrait['status']>>({});
+  const suiviDepuis = useRef(Date.now());
+  const surStatutChange = useRef(onStatutChange);
+  surStatutChange.current = onStatutChange;
 
   const charger = useCallback(async () => {
     try {
       const res = await authFetch('/driver/payouts/');
-      setRetraits(Array.isArray(res?.payouts) ? res.payouts : []);
+      const liste: Retrait[] = Array.isArray(res?.payouts) ? res.payouts : [];
+      const avant = statutsPrecedents.current;
+      const termine = liste.some((r) => avant[r.id] && EN_COURS.includes(avant[r.id]) && !EN_COURS.includes(r.status));
+      statutsPrecedents.current = Object.fromEntries(liste.map((r) => [r.id, r.status]));
+      setRetraits(liste);
+      if (termine) {
+        suiviDepuis.current = Date.now();
+        surStatutChange.current?.();
+      }
     } catch {
       // l'écran des gains affiche déjà une erreur de chargement si besoin
     } finally {
@@ -76,12 +101,27 @@ export default function HistoriqueRetraits({ actualisation, misEnAvant }: { actu
   }, [authFetch]);
 
   useEffect(() => {
+    suiviDepuis.current = Date.now();
     charger();
   }, [charger, actualisation]);
 
+  // Un retrait est en attente ou en cours : on redemande la liste régulièrement.
+  const unEnCours = retraits.some((r) => EN_COURS.includes(r.status));
+  useEffect(() => {
+    if (!unEnCours) return;
+    const minuterie = setInterval(() => {
+      if (Date.now() - suiviDepuis.current > DUREE_SUIVI) return;
+      charger();
+    }, INTERVALLE_SUIVI);
+    return () => clearInterval(minuterie);
+  }, [unEnCours, charger]);
+
   // Une notification de retrait (réussi ou échoué) vient d'arriver : on recharge.
   useEffect(() => {
-    const abonnement = DeviceEventEmitter.addListener('refreshPayouts', charger);
+    const abonnement = DeviceEventEmitter.addListener('refreshPayouts', () => {
+      suiviDepuis.current = Date.now();
+      charger();
+    });
     return () => abonnement.remove();
   }, [charger]);
 
@@ -114,6 +154,9 @@ export default function HistoriqueRetraits({ actualisation, misEnAvant }: { actu
             {r.status === 'failed' && (
               <View style={styles.explication}>
                 <Text style={styles.explicationTexte}>{messageRetraitClair(r.failure_reason, r.failure_code)}</Text>
+                <TouchableOpacity onPress={() => router.push('/support_chat')} accessibilityRole="button" hitSlop={{ top: 8, bottom: 8 }}>
+                  <Text style={styles.lienSupport}>Vous avez quand même reçu l'argent ? Écrivez au support</Text>
+                </TouchableOpacity>
               </View>
             )}
             {nouveau && SUITE[r.status] ? (
@@ -154,6 +197,7 @@ const styles = StyleSheet.create({
   badgeTexte: { fontSize: 12, fontWeight: '700' },
   explication: { marginTop: 10, padding: 10, borderRadius: 12, backgroundColor: '#FEF2F2' },
   explicationTexte: { fontSize: 13, lineHeight: 19, color: '#7F1D1D' },
+  lienSupport: { marginTop: 8, fontSize: 13, fontWeight: '700', color: '#1D4ED8', textDecorationLine: 'underline' },
   plus: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12 },
   plusTexte: { fontSize: 14, fontWeight: '700', color: '#2563EB' },
 });

@@ -16,8 +16,13 @@ Workflow :
   processing → failed (echec FeexPay)
 """
 import logging
+import threading
 from ...services.messages_retrait import message_echec_retrait
-from django.db import transaction
+from ...services.suivi_retraits import (
+    actualiser_retrait, en_arriere_plan, est_echec_douteux, retraits_a_verifier,
+    statut_pour_le_conducteur, suivre_jusqu_au_resultat, verifier_retraits_du_conducteur,
+)
+from django.db import connection, transaction
 from django.db.models import Sum, Q
 from django.utils import timezone
 from rest_framework import viewsets, permissions, status, filters
@@ -78,6 +83,14 @@ class DriverEarningsView(APIView):
 # ------------------------------------------------------------------ #
 #  2. POST /api/driver/claim/                                          #
 # ------------------------------------------------------------------ #
+# FeexPay attend la confirmation de l'opérateur Mobile Money avant de répondre, ce qui
+# peut dépasser 30 secondes. Le conducteur n'attend pas plus de ATTENTE_MAX_REPONSE
+# secondes : au-delà, il voit « envoi en cours » et le virement se termine en arrière-plan
+# (il reçoit une notification avec le résultat).
+ATTENTE_MAX_REPONSE = 8
+DELAI_FEEXPAY_ARRIERE_PLAN = 90
+
+
 class DriverClaimPayoutView(APIView):
     """
     Crée une demande de retrait de gains.
@@ -129,6 +142,12 @@ class DriverClaimPayoutView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+        # --- Retraits précédents pas encore confirmés : on demande d'abord leur résultat
+        # à FeexPay (un retrait marqué « échoué » à tort redevient « payé » et son montant
+        # n'est plus disponible : jamais de second versement du même argent).
+        if retraits_a_verifier(DriverPayout.objects.filter(driver=driver)).exists():
+            en_arriere_plan(verifier_retraits_du_conducteur, driver, True, attendre=10)
+
         # --- Validation atomique du montant + création du payout ---
         with transaction.atomic():
             # Verrou sur le compte du conducteur : deux demandes simultanées sont traitées
@@ -177,7 +196,7 @@ class DriverClaimPayoutView(APIView):
 
         # --- Mode automatique : déclencher FeexPay immédiatement ---
         if payment_mode == 'automatic':
-            self._process_automatic_payout(payout)
+            self._lancer_virement(payout)
             payout.refresh_from_db()
 
         success_msg = (
@@ -210,10 +229,41 @@ class DriverClaimPayoutView(APIView):
             'message': success_msg,
         }, status=status.HTTP_201_CREATED)
 
-    def _process_automatic_payout(self, payout):
+    def _lancer_virement(self, payout):
+        """
+        Lance le virement FeexPay dans un fil séparé et l'attend au plus
+        ATTENTE_MAX_REPONSE secondes. S'il n'est pas terminé, la réponse part avec le
+        statut « processing » et le fil continue (délai FeexPay porté à 90 s, pour
+        obtenir la vraie réponse au lieu d'un dépassement de délai sans référence).
+        """
+        if connection.in_atomic_block:
+            # Déjà dans une transaction (tests) : un autre fil ne verrait pas la demande.
+            self._process_automatic_payout(payout)
+            return
+
+        termine = threading.Event()
+
+        def travail():
+            try:
+                try:
+                    self._process_automatic_payout(payout, timeout=DELAI_FEEXPAY_ARRIERE_PLAN)
+                finally:
+                    termine.set()
+                # FeexPay a accepté sans résultat final (PENDING) : on redemande le statut
+                # quelques minutes, comme l'exige sa documentation.
+                suivre_jusqu_au_resultat(payout.id)
+            except Exception as e:
+                logger.error(f"[PAYOUT] Suivi du virement {payout.payout_reference} : {e}")
+            finally:
+                connection.close()  # connexion à la base propre à ce fil
+
+        threading.Thread(target=travail, daemon=True, name=f'virement-{payout.id}').start()
+        if not termine.wait(ATTENTE_MAX_REPONSE):
+            logger.info(f"[PAYOUT] {payout.payout_reference} : FeexPay n'a pas encore répondu, suite en arrière-plan")
+
+    def _process_automatic_payout(self, payout, timeout=30):
         """
         Déclenche le payout FeexPay en mode automatique.
-        Appelé de façon synchrone — à passer en tâche asynchrone si Celery est disponible.
         """
         try:
             with transaction.atomic():
@@ -225,7 +275,7 @@ class DriverClaimPayoutView(APIView):
                 payout_locked.processed_at = timezone.now()
                 payout_locked.save()
 
-            result = FeexPayPayoutService.create_payout(payout)
+            result = FeexPayPayoutService.create_payout(payout, timeout=timeout)
 
             with transaction.atomic():
                 payout_locked = DriverPayout.objects.select_for_update().get(id=payout.id)
@@ -253,6 +303,15 @@ class DriverClaimPayoutView(APIView):
                     payout_locked.feexpay_reference = result.reference
                     payout_locked.save()
                     logger.info(f"[PAYOUT] {payout.payout_reference} → processing (FeexPay: {result.reference})")
+
+                elif result.success and result.status == 'FAILED' and result.reference:
+                    # Refus annoncé dans la réponse immédiate : FeexPay impose de confirmer
+                    # le statut final, on le vérifie avant de rendre le montant disponible.
+                    payout_locked.status = 'processing'
+                    payout_locked.feexpay_reference = result.reference
+                    payout_locked.failure_reason = result.error
+                    payout_locked.save()
+                    logger.warning(f"[PAYOUT] {payout.payout_reference} → refus annoncé, vérification du statut final")
 
                 elif not result.success and result.status == 'PROCESSING':
                     # Cas de timeout : garder en processing pour vérification de statut ultérieure
@@ -306,23 +365,30 @@ class DriverPayoutsListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
+        # Retraits pas encore confirmés : on demande d'abord le résultat à FeexPay (au plus
+        # 4 s d'attente ; s'il tarde, l'app redemande la liste quelques secondes plus tard).
+        if retraits_a_verifier(DriverPayout.objects.filter(driver=request.user)).exists():
+            en_arriere_plan(verifier_retraits_du_conducteur, request.user, attendre=4)
+
         payouts = DriverPayout.objects.filter(
             driver=request.user
         ).order_by('-requested_at')
 
         data = []
         for p in payouts:
+            # Un échec douteux (pas de refus confirmé par FeexPay) est montré « en cours »
+            statut = statut_pour_le_conducteur(p)
             data.append({
                 'id': str(p.id),
                 'payout_reference': p.payout_reference,
                 'amount': p.amount,
                 'phone_number': p.phone_number,
                 'operator': p.operator,
-                'status': p.status,
+                'status': statut,
                 'payment_mode': p.payment_mode,
                 'feexpay_reference': p.feexpay_reference,
                 # Phrase claire (le motif technique de FeexPay reste réservé au dashboard)
-                'failure_reason': message_echec_retrait(p.failure_code, p.failure_reason) if p.status == 'failed' else None,
+                'failure_reason': message_echec_retrait(p.failure_code, p.failure_reason) if statut == 'failed' else None,
                 'requested_at': p.requested_at.isoformat() if p.requested_at else None,
                 'processed_at': p.processed_at.isoformat() if p.processed_at else None,
                 'paid_at': p.paid_at.isoformat() if p.paid_at else None,
@@ -347,16 +413,17 @@ class DriverPayoutDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+        statut = statut_pour_le_conducteur(payout)
         return Response({
             'id': str(payout.id),
             'payout_reference': payout.payout_reference,
             'amount': payout.amount,
             'phone_number': payout.phone_number,
             'operator': payout.operator,
-            'status': payout.status,
+            'status': statut,
             'payment_mode': payout.payment_mode,
             'feexpay_reference': payout.feexpay_reference,
-            'failure_reason': message_echec_retrait(payout.failure_code, payout.failure_reason) if payout.status == 'failed' else None,
+            'failure_reason': message_echec_retrait(payout.failure_code, payout.failure_reason) if statut == 'failed' else None,
             'failure_code': payout.failure_code,
             'admin_note': payout.admin_note,
             'requested_at': payout.requested_at.isoformat() if payout.requested_at else None,
@@ -453,23 +520,27 @@ class DriverPayoutViewSet(viewsets.ModelViewSet):
         Confirme que le paiement réel a été effectué (virement Mobile Money validé).
         DOIT être appelé uniquement après confirmation réelle du paiement.
         """
+        # Aussi depuis « échoué » : un retrait déclaré en échec alors que l'argent est
+        # bien arrivé chez le conducteur (le montant ne doit plus être retirable).
         payout = self.get_object()
-        if payout.status != 'processing':
+        if payout.status not in ('processing', 'failed'):
             return Response(
-                {'error': f"Impossible : statut actuel = '{payout.status}'. Attendu : 'processing'."},
+                {'error': f"Impossible : statut actuel = '{payout.status}'. Attendu : en cours ou échoué."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
         with transaction.atomic():
             payout = DriverPayout.objects.select_for_update().get(pk=payout.pk)
-            if payout.status != 'processing':
+            if payout.status not in ('processing', 'failed'):
                 return Response({'error': 'Payout déjà modifié.'}, status=status.HTTP_409_CONFLICT)
+            ancien_statut = payout.status
 
             admin_note = request.data.get('admin_note', '')
             feexpay_ref = request.data.get('feexpay_reference', '')
 
             payout.status = 'paid'
             payout.paid_at = timezone.now()
+            payout.failed_at = None
             if admin_note:
                 payout.admin_note = admin_note
             if feexpay_ref:
@@ -478,7 +549,7 @@ class DriverPayoutViewSet(viewsets.ModelViewSet):
 
         logger.info(
             f"[PAYOUT ADMIN] MARK_PAID — {payout.payout_reference} — "
-            f"Admin: {request.user.email} — processing → paid"
+            f"Admin: {request.user.email} — {ancien_statut} → paid"
         )
 
         create_and_send_notification(
@@ -553,6 +624,14 @@ class DriverPayoutViewSet(viewsets.ModelViewSet):
                 {'error': f"Impossible de relancer un payout en statut '{payout.status}'."},
                 status=status.HTTP_400_BAD_REQUEST
             )
+        if est_echec_douteux(payout):
+            # Échec non confirmé : l'argent est peut-être déjà parti, un nouveau virement
+            # paierait le conducteur deux fois.
+            return Response(
+                {'error': "Ce virement est peut-être déjà parti (échec non confirmé par FeexPay). "
+                          "Cliquez d'abord sur « Vérifier auprès de FeexPay »."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         with transaction.atomic():
             payout = DriverPayout.objects.select_for_update().get(pk=payout.pk)
@@ -577,7 +656,7 @@ class DriverPayoutViewSet(viewsets.ModelViewSet):
 
         if payout.payment_mode == 'automatic':
             view = DriverClaimPayoutView()
-            view._process_automatic_payout(payout)
+            view._lancer_virement(payout)
             payout.refresh_from_db()
 
         return Response({
@@ -588,36 +667,35 @@ class DriverPayoutViewSet(viewsets.ModelViewSet):
     # ---- CHECK STATUS FeexPay ----
     @action(detail=True, methods=['get'], url_path='check-status')
     def check_status(self, request, pk=None):
-        """Consulte le statut d'un payout auprès de FeexPay et synchronise la base locale."""
+        """
+        Demande à FeexPay ce qu'est devenu le retrait (par sa référence, sinon dans
+        l'historique FeexPay grâce à son motif) et met la base à jour.
+        """
         payout = self.get_object()
-        if not payout.feexpay_reference:
+        avant = payout.status
+        a_verifier = (payout.status == 'processing' and payout.payment_mode == 'automatic') or est_echec_douteux(payout)
+        if not a_verifier:
             return Response({
+                'payout_id': str(payout.id),
                 'status': payout.status,
-                'message': "Aucune référence FeexPay associée à ce payout."
+                'feexpay_status': None,
+                'message': "Rien à vérifier : le résultat de ce retrait est déjà confirmé.",
             })
 
-        result = FeexPayPayoutService.check_payout_status(payout.feexpay_reference)
-
-        with transaction.atomic():
-            payout_locked = DriverPayout.objects.select_for_update().get(pk=payout.pk)
-            if result.status == 'SUCCESSFUL' and payout_locked.status != 'paid':
-                payout_locked.status = 'paid'
-                payout_locked.paid_at = timezone.now()
-                payout_locked.save()
-            elif result.status == 'FAILED' and payout_locked.status != 'failed':
-                payout_locked.status = 'failed'
-                payout_locked.failure_reason = result.error
-                payout_locked.failed_at = timezone.now()
-                payout_locked.save()
-
+        actualiser_retrait(payout.id)
         payout.refresh_from_db()
+
+        libelles = {'paid': 'virement confirmé, retrait payé', 'failed': 'échec confirmé', 'processing': 'toujours en cours'}
+        if payout.status == avant and payout.status != 'processing' and est_echec_douteux(payout):
+            message = "FeexPay ne répond pas ou n'a pas encore de trace : réessayez dans quelques minutes."
+        else:
+            message = libelles.get(payout.status, payout.status)
         return Response({
             'payout_id': str(payout.id),
             'payout_reference': payout.payout_reference,
             'feexpay_reference': payout.feexpay_reference,
             'status': payout.status,
-            'feexpay_status': result.status,
-            'raw_response': result.raw_response
+            'feexpay_status': message,
         })
 
     # ---- STATS globales ----

@@ -174,7 +174,8 @@ class FeexPayPayoutService:
         phone_number: str,
         operator: str,
         reference: str,
-        motif: str
+        motif: str,
+        timeout: int = 30
     ) -> FeexPayPayoutResult:
         """
         Envoie une requête de virement Mobile Money à FeexPay V2.
@@ -228,26 +229,35 @@ class FeexPayPayoutService:
             f"Réseau: {network} — Bénéficiaire: {masked_phone}"
         )
 
+        # Règle : on ne déclare un virement « échoué » que si FeexPay l'a refusé clairement.
+        # Quand la réponse se perd (délai dépassé, coupure, erreur 5xx), l'argent a pu partir :
+        # le retrait reste « en cours » et sera vérifié, sinon le conducteur pourrait
+        # retirer une seconde fois un montant déjà reçu.
+        incertain = "FeexPay n'a pas donné de réponse claire. Vérifier dans l'espace marchand FeexPay si l'argent est parti, puis marquer le retrait payé ou le rejeter."
+        requete_partie = False
         try:
+            entetes = cls._get_headers()
+            requete_partie = True
             response = requests.post(
                 payout_url,
                 json=payload,
-                headers=cls._get_headers(),
-                timeout=30
+                headers=entetes,
+                timeout=timeout
             )
 
-            raw = {}
             try:
                 raw = response.json()
             except Exception:
-                raw = {"raw_text": response.text}
+                raw = None
+            if not isinstance(raw, dict):
+                raw = {"raw_text": (getattr(response, 'text', '') or '')[:500]}
 
             logger.info(
                 f"[FEEXPAY-PAYOUT] Réponse FeexPay pour {reference}: "
                 f"HTTP {response.status_code} — {raw}"
             )
 
-            if response.status_code in [200, 201]:
+            if 200 <= response.status_code < 300:
                 feexpay_ref = (
                     raw.get('reference') or
                     raw.get('id') or
@@ -256,7 +266,7 @@ class FeexPayPayoutService:
                 )
                 raw_status = str(raw.get('status', 'PENDING')).upper()
 
-                # Statut immédiat retourné par FeexPay
+                # Statut immédiat retourné par FeexPay (PENDING : à vérifier ensuite)
                 if raw_status in ['SUCCESSFUL', 'SUCCESS', 'APPROVED', 'PAID', 'COMPLETED']:
                     p_status = 'SUCCESSFUL'
                 elif raw_status in ['FAILED', 'DECLINED', 'REJECTED', 'ERROR']:
@@ -268,48 +278,108 @@ class FeexPayPayoutService:
                     success=True,
                     reference=str(feexpay_ref),
                     status=p_status,
-                    raw_response=raw
-                )
-            else:
-                error_msg = detail_erreur_feexpay(raw, response.status_code)
-                error_code = str(raw.get('code') or response.status_code)
-                return FeexPayPayoutResult(
-                    success=False,
-                    status='FAILED',
-                    error=error_msg,
-                    error_code=error_code,
+                    error=detail_erreur_feexpay(raw, response.status_code) if p_status == 'FAILED' else None,
+                    error_code='FEEXPAY_DECLINED' if p_status == 'FAILED' else None,
                     raw_response=raw
                 )
 
+            if response.status_code >= 500:
+                # Erreur interne chez FeexPay : on ne sait pas si l'opérateur a été sollicité
+                logger.error(f"[FEEXPAY-PAYOUT] Réponse incertaine (HTTP {response.status_code}) pour {reference}")
+                return FeexPayPayoutResult(
+                    success=False,
+                    status='PROCESSING',
+                    error=f"{incertain} (HTTP {response.status_code} : {detail_erreur_feexpay(raw, response.status_code)})"[:500],
+                    error_code=f"HTTP_{response.status_code}",
+                    raw_response=raw
+                )
+
+            error_msg = detail_erreur_feexpay(raw, response.status_code)
+            error_code = str(raw.get('code') or response.status_code)
+            return FeexPayPayoutResult(
+                success=False,
+                status='FAILED',
+                error=error_msg,
+                error_code=error_code,
+                raw_response=raw
+            )
+
+        except requests.ConnectTimeout:
+            # FeexPay n'a jamais été joint : rien n'a pu partir
+            logger.error(f"[FEEXPAY-PAYOUT] FeexPay injoignable pour {reference}")
+            return FeexPayPayoutResult(
+                success=False,
+                status='FAILED',
+                error="FeexPay injoignable (connexion impossible).",
+                error_code="NETWORK_ERROR"
+            )
         except requests.Timeout:
             logger.error(f"[FEEXPAY-PAYOUT] Timeout lors du virement pour {reference}")
-            # En cas de timeout, l'opération peut être passée côté FeexPay :
-            # Ne PAS marquer comme FAILED immédiatement, marquer PROCESSING pour vérification statut.
             return FeexPayPayoutResult(
                 success=False,
                 status='PROCESSING',
-                error="Timeout lors de la connexion à FeexPay. L'état doit être vérifié ultérieurement.",
+                error="FeexPay n'a pas répondu à temps. Vérifier dans l'espace marchand FeexPay si l'argent est parti, puis marquer le retrait payé ou le rejeter.",
                 error_code="TIMEOUT"
             )
         except requests.RequestException as e:
             logger.error(f"[FEEXPAY-PAYOUT] Erreur réseau FeexPay pour {reference}: {e}")
             return FeexPayPayoutResult(
                 success=False,
-                status='FAILED',
-                error=f"Erreur de communication avec FeexPay: {str(e)}",
+                status='PROCESSING',
+                error=f"{incertain} (coupure réseau : {str(e)[:200]})",
                 error_code="NETWORK_ERROR"
             )
         except Exception as e:
             logger.error(f"[FEEXPAY-PAYOUT] Exception inattendue pour {reference}: {e}")
             return FeexPayPayoutResult(
                 success=False,
-                status='FAILED',
-                error=str(e),
+                status='PROCESSING' if requete_partie else 'FAILED',
+                error=(f"{incertain} ({str(e)[:200]})" if requete_partie else str(e)),
                 error_code="UNEXPECTED_ERROR"
             )
 
+    @staticmethod
+    def motif_retrait(payout) -> str:
+        """Motif court et unique d'un retrait (« Retrait Zemy XXXXXXXX ») : il permet de
+        retrouver le virement dans l'historique FeexPay quand sa réponse s'est perdue."""
+        ref = payout.payout_reference or f"ZMY-PAYOUT-{payout.id}"
+        return f"Retrait Zemy {re.sub(r'[^A-Za-z0-9]', '', ref)[-8:]}"
+
     @classmethod
-    def create_payout(cls, payout) -> FeexPayPayoutResult:
+    def historique_virements(cls, date_debut, date_fin, timeout: int = 20):
+        """
+        Virements (PAYOUT) de la boutique entre deux dates incluses (31 jours au plus).
+        Route FeexPay : POST /api/transactions/history. Renvoie la liste des opérations
+        (reference, status, amount, phone_number, description, date…) ou None si
+        FeexPay n'a pas pu répondre.
+        """
+        if not cls.is_automatic_enabled():
+            return None
+        url = getattr(settings, 'FEEXPAY_HISTORY_URL', '') or ''
+        if not url:
+            base = getattr(settings, 'FEEXPAY_PAYOUT_URL', cls.DEFAULT_PAYOUT_URL) or cls.DEFAULT_PAYOUT_URL
+            url = base.split('/api/', 1)[0] + '/api/transactions/history'
+        corps = {
+            'start_date': date_debut.strftime('%Y-%m-%d'),
+            'end_date': date_fin.strftime('%Y-%m-%d'),
+            'shop': str(getattr(settings, 'FEEXPAY_MERCHANT_ID', '')),
+            'type': 'PAYOUT',
+            'status': 'ALL',
+            'reseau': 'ALL',
+        }
+        try:
+            response = requests.post(url, json=corps, headers=cls._get_headers(), timeout=timeout)
+            raw = response.json() if response.status_code == 200 else None
+        except Exception as e:
+            logger.error(f"[FEEXPAY-PAYOUT] Historique indisponible : {e}")
+            return None
+        if not isinstance(raw, dict) or not isinstance(raw.get('data'), list):
+            logger.error(f"[FEEXPAY-PAYOUT] Historique : réponse inattendue (HTTP {response.status_code})")
+            return None
+        return [op for op in raw['data'] if isinstance(op, dict)]
+
+    @classmethod
+    def create_payout(cls, payout, timeout: int = 30) -> FeexPayPayoutResult:
         """
         Initie un payout conducteur via FeexPay Payout API.
         Idempotent : vérifie si une référence FeexPay est déjà enregistrée.
@@ -327,15 +397,15 @@ class FeexPayPayoutService:
             )
 
         ref = payout.payout_reference or f"ZMY-PAYOUT-{payout.id}"
-        # Motif court, comme l'exemple de la documentation FeexPay (« Paiement client »)
-        motif = f"Retrait Zemy {re.sub(r'[^A-Za-z0-9]', '', ref)[-8:]}"
+        motif = cls.motif_retrait(payout)
 
         return cls.send_disbursement(
             amount=payout.amount,
             phone_number=payout.phone_number,
             operator=payout.operator,
             reference=ref,
-            motif=motif
+            motif=motif,
+            timeout=timeout
         )
 
     @classmethod

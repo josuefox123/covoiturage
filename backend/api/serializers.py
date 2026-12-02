@@ -779,6 +779,8 @@ class DriverPayoutSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     operator_display = serializers.CharField(source='get_operator_display', read_only=True)
     payment_mode_display = serializers.CharField(source='get_payment_mode_display', read_only=True)
+    # « Échoué » sans refus confirmé par FeexPay : l'argent a pu partir, à vérifier
+    en_verification = serializers.SerializerMethodField()
 
     class Meta:
         model = DriverPayout
@@ -790,9 +792,13 @@ class DriverPayoutSerializer(serializers.ModelSerializer):
             'payment_mode', 'payment_mode_display',
             'payout_reference', 'feexpay_reference',
             'admin_note', 'failure_reason', 'failure_code',
-            'requested_at', 'processed_at', 'paid_at', 'failed_at',
+            'requested_at', 'processed_at', 'paid_at', 'failed_at', 'en_verification',
         ]
         read_only_fields = ['id', 'payout_reference', 'requested_at']
+
+    def get_en_verification(self, obj):
+        from api.services.suivi_retraits import est_echec_douteux
+        return bool(est_echec_douteux(obj))
 
     def get_ride_route(self, obj):
         if obj.ride:
