@@ -327,48 +327,7 @@ def create_and_send_notification(user, title: str, message: str, data: dict | No
         # 2. Envoi de l'Email personnalisé sans emojis/stickers (Async)
         if getattr(user, 'email', None):
             def _send_email_async():
-                try:
-                    import re
-                    from django.core.mail import send_mail
-                    from django.conf import settings
-
-                    # Validation basique du format email avant tentative d'envoi
-                    email_regex = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                    if not email_regex.match(user.email):
-                        logger.warning(f"Adresse email invalide (format), envoi ignoré : {user.email}")
-                        return
-
-                    clean_title = strip_emojis(title)
-                    clean_message = strip_emojis(message)
-
-                    if not clean_title:
-                        clean_title = "Notification Zemy"
-
-                    email_body = (
-                        f"Bonjour {user.full_name or 'Utilisateur'},\n\n"
-                        f"{clean_message}\n\n"
-                        f"Cordialement,\n"
-                        f"L'équipe Zemy"
-                    )
-
-                    send_mail(
-                        subject=clean_title,
-                        message=email_body,
-                        from_email=settings.DEFAULT_FROM_EMAIL,
-                        recipient_list=[user.email],
-                        fail_silently=False  # On veut capturer les vraies erreurs
-                    )
-                    logger.info(f"Email envoyé avec succès à {user.email}")
-                except Exception as e:
-                    error_str = str(e)
-                    # Erreur permanente : boîte inexistante (550) — pas une erreur critique
-                    if '550' in error_str or 'Mailbox does not exist' in error_str or 'does not exist' in error_str.lower():
-                        logger.warning(
-                            f"Envoi email impossible — adresse inexistante ou rejetée : {user.email}. "
-                            f"Vérifier l'adresse en BDD. Détail : {e}"
-                        )
-                    else:
-                        logger.error(f"Erreur envoi email à {user.email}: {e}")
+                envoyer_email_notification(user, title, message)
 
             threading.Thread(target=_send_email_async, daemon=True).start()
 
@@ -376,3 +335,70 @@ def create_and_send_notification(user, title: str, message: str, data: dict | No
     transaction.on_commit(_dispatch_after_commit)
     return notif_obj
 
+
+# ------------------------------------------------------------------ #
+#  Emails de notification                                              #
+# ------------------------------------------------------------------ #
+# Quand le serveur d'envoi refuse l'identifiant ou coupe la connexion, tous les emails
+# suivants échoueraient de la même façon : on suspend les envois 30 minutes et on ne
+# signale le problème qu'une fois (sans adresse de destinataire dans l'alerte), au lieu
+# d'une alerte Slack par email.
+SUSPENSION_EMAILS = 30 * 60
+CLE_EMAILS_SUSPENDUS = 'emails-notification-suspendus'
+
+
+def _panne_serveur_email(erreur) -> str | None:
+    """Motif si l'erreur vient du serveur d'envoi lui-même (et non d'une adresse)."""
+    import smtplib
+    texte = str(erreur).lower()
+    if isinstance(erreur, smtplib.SMTPAuthenticationError) or '535' in texte or 'authentication failed' in texte:
+        return "le serveur d'envoi refuse l'identifiant ou le mot de passe (EMAIL_HOST_USER / EMAIL_HOST_PASSWORD à vérifier sur le serveur)"
+    coupure = isinstance(erreur, (smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError, ConnectionError, TimeoutError))
+    if coupure or 'connection unexpectedly closed' in texte or 'timed out' in texte:
+        return "le serveur d'envoi coupe la connexion ou ne répond pas (EMAIL_HOST / EMAIL_PORT / identifiants à vérifier)"
+    return None
+
+
+def envoyer_email_notification(user, title, message):
+    """Email de notification (sans emojis). Suspendu 30 min après une panne du serveur d'envoi."""
+    import re
+    from django.core.cache import cache
+    from django.core.mail import send_mail
+
+    if cache.get(CLE_EMAILS_SUSPENDUS):
+        return  # panne déjà signalée : on n'insiste pas
+
+    try:
+        # Validation basique du format email avant tentative d'envoi
+        if not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', user.email or ''):
+            logger.warning("Adresse email invalide (format), envoi ignoré.")
+            return
+
+        clean_title = strip_emojis(title) or "Notification Zemy"
+        clean_message = strip_emojis(message)
+        email_body = (
+            f"Bonjour {user.full_name or 'Utilisateur'},\n\n"
+            f"{clean_message}\n\n"
+            f"Cordialement,\n"
+            f"L'équipe Zemy"
+        )
+        send_mail(
+            subject=clean_title,
+            message=email_body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=False,  # On veut capturer les vraies erreurs
+        )
+        logger.info("Email de notification envoyé.")
+    except Exception as e:
+        motif = _panne_serveur_email(e)
+        if motif:
+            if cache.add(CLE_EMAILS_SUSPENDUS, motif, SUSPENSION_EMAILS):
+                logger.error(f"Emails de notification suspendus 30 min : {motif}. Détail : {e}")
+            return
+        error_str = str(e)
+        # Erreur permanente : boîte inexistante (550) — pas une erreur critique
+        if '550' in error_str or 'does not exist' in error_str.lower():
+            logger.warning(f"Envoi email impossible — adresse inexistante ou rejetée. Détail : {e}")
+        else:
+            logger.error(f"Erreur envoi email de notification : {e}")
