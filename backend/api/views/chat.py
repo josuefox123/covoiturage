@@ -411,6 +411,19 @@ class MessageViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(conversation_id=conversation_id)
         return queryset
 
+    # Une discussion se lit en entier : les 300 derniers messages, du plus ancien au plus récent.
+    # (Avant, la pagination par 20 ne renvoyait que les 20 PREMIERS messages : au-delà,
+    # les nouveaux messages n'apparaissaient plus, ni dans l'application ni dans le dashboard.)
+    MESSAGES_PAR_DISCUSSION = 300
+
+    def list(self, request, *args, **kwargs):
+        if not getattr(request, 'query_params', request.GET).get('conversation'):
+            return super().list(request, *args, **kwargs)
+        queryset = self.filter_queryset(self.get_queryset())
+        derniers = list(queryset.order_by('-created_at')[:self.MESSAGES_PAR_DISCUSSION])
+        derniers.reverse()
+        return Response(self.get_serializer(derniers, many=True).data)
+
     def get_serializer_context(self):
         context = super().get_serializer_context()
         context['request'] = self.request

@@ -55,7 +55,13 @@ Zemy
             aria-hidden="true"
           ></span>
           <Icon :name="isActive(item) ? `${item.icon}-fill` : item.icon" class="w-5 h-5 flex-shrink-0" />
-          <span>{{ item.label }}</span>
+          <span class="flex-1">{{ item.label }}</span>
+          <span
+            v-if="item.to === '/support' && nonLusSupport > 0"
+            class="min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center"
+            :class="isActive(item) ? 'bg-white text-primary' : 'bg-error text-white'"
+            :aria-label="`${nonLusSupport} message${nonLusSupport > 1 ? 's' : ''} non lu${nonLusSupport > 1 ? 's' : ''}`"
+          >{{ nonLusSupport > 99 ? '99+' : nonLusSupport }}</span>
         </NuxtLink>
       </div>
 
@@ -84,6 +90,9 @@ Zemy
 
 <script setup lang="ts">
 import { navigationGroups, isNavItemActive, type NavItem } from '~/composables/useNavigation'
+import { useAlertesSupport } from '~/composables/useAlertesSupport'
+
+const { nonLus: nonLusSupport } = useAlertesSupport()
 
 defineProps({
   isOpen: {

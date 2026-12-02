@@ -132,6 +132,9 @@ Zemy
         <main class="flex-1 overflow-x-hidden overflow-y-auto px-3 sm:px-6 lg:px-8 pb-6">
           <slot />
         </main>
+
+        <!-- Nouveaux messages au support : alerte sur toutes les pages -->
+        <AlertesSupport />
       </div>
     </div>
   </div>
@@ -142,7 +145,24 @@ import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { searchNavItems, type NavItem } from '~/composables/useNavigation'
 
+import AlertesSupport from '~/components/support/AlertesSupport.vue'
+import { useAlertesSupport } from '~/composables/useAlertesSupport'
+
 const { user: authUser, logout } = useAuth()
+
+// Support client : surveillance des nouveaux messages et « (3) » dans le titre de l'onglet
+const alertesSupport = useAlertesSupport()
+useHead(computed(() => {
+  // Lu ici pour que le titre se mette à jour dès que le nombre de non-lus change
+  const n = alertesSupport.nonLus.value
+  return {
+    titleTemplate: (titre?: string) => {
+      const base = titre && titre !== 'Zemy Admin' ? `${titre} · Zemy Admin` : 'Zemy Admin'
+      return n > 0 ? `(${n}) ${base}` : base
+    },
+  }
+}))
+onMounted(() => alertesSupport.demarrer())
 const route = useRoute()
 const router = useRouter()
 
@@ -205,6 +225,10 @@ onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 function handleLogout() {
+  alertesSupport.arreter()
   logout()
 }
+
+// Fin de session (expiration, autre onglet…) : on arrête la surveillance du support
+onBeforeUnmount(() => alertesSupport.arreter())
 </script>
