@@ -154,7 +154,7 @@ class ParcelViewSet(viewsets.ModelViewSet):
         try:
             import urllib.parse
             amount_to_pay = max(100, int(parcel.zemy_commission))
-            description = f"Commission Zemy colis {parcel.ride.departure_location} -> {parcel.ride.arrival_location}"
+            description = f"Envoi de colis {parcel.ride.departure_location} -> {parcel.ride.arrival_location}"
             
             import time
             # Construire l'URL absolue vers notre page de checkout de paiement

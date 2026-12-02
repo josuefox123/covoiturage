@@ -40,6 +40,7 @@ export function EditRideModal({
   const [departureTime, setDepartureTime] = useState('');
   const [totalSeats, setTotalSeats] = useState('');
   const [pricePerSeat, setPricePerSeat] = useState('');
+  const [prixInitial, setPrixInitial] = useState('');
   const [description, setDescription] = useState('');
   const [acceptsParcels, setAcceptsParcels] = useState(false);
   const [parcelPrice, setParcelPrice] = useState('');
@@ -50,7 +51,10 @@ export function EditRideModal({
       setDepartureDate(ride.departure_date ? String(ride.departure_date) : '');
       setDepartureTime(ride.departure_time ? String(ride.departure_time).substring(0, 5) : '');
       setTotalSeats(ride.total_seats ? String(ride.total_seats) : '4');
-      setPricePerSeat(ride.price_per_seat ? String(ride.price_per_seat) : '0');
+      // Le conducteur voit et modifie ce qu'il reçoit par place, comme à la publication.
+      const prixConducteur = String(ride.driver_payout || ride.price_per_seat || 0);
+      setPricePerSeat(prixConducteur);
+      setPrixInitial(prixConducteur);
       setDescription(ride.description || '');
       setAcceptsParcels(!!ride.accepts_parcels);
       setParcelPrice(ride.price_per_parcel ? String(ride.price_per_parcel) : (ride.parcel_price ? String(ride.parcel_price) : ''));
@@ -67,10 +71,21 @@ export function EditRideModal({
       departure_date: departureDate,
       departure_time: departureTime,
       total_seats: parseInt(totalSeats, 10),
-      price_per_seat: parseInt(pricePerSeat, 10),
       description: description,
       accepts_parcels: acceptsParcels,
     };
+
+    // Prix envoyé seulement s'il a changé : le serveur calcule lui-même le prix passager.
+    const prix = parseInt(pricePerSeat, 10) || 0;
+    if (prix < 1) {
+      Alert.alert('Prix invalide', 'Indiquez un prix par place supérieur à 0.');
+      return;
+    }
+    if (String(prix) !== prixInitial) {
+      payload.driver_payout = prix;
+      // Pour un serveur pas encore mis à jour (il lit price_per_seat et en retire ~10 %).
+      payload.price_per_seat = prix + Math.max(100, Math.round(prix / 9));
+    }
 
     if (acceptsParcels && parcelPrice) {
       payload.price_per_parcel = parseInt(parcelPrice, 10);
@@ -203,7 +218,7 @@ export function EditRideModal({
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.label}>Prix par place (FCFA)</Text>
+                <Text style={styles.label}>Votre prix par place (FCFA)</Text>
                 <TextInput
                   style={styles.input}
                   value={pricePerSeat}

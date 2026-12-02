@@ -465,7 +465,7 @@ export function BookingConfirmModal({
                 </View>
                 <Text style={styles.helperText}>
                   Demandez à être pris ou déposé à un endroit précis.
-                  Le surcoût s'ajoute au prix sans frais Zemy.
+                  Le surcoût s'ajoute au prix de la place.
                 </Text>
 
                 {/* OPTION 1: Lieu de départ personnalisé */}

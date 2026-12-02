@@ -160,7 +160,7 @@ export class ResolveurPassager {
       return this.creerMission({
         state: 'NEGOTIATION',
         title: 'Offre du conducteur',
-        description: `Le conducteur propose ${formatPrice(data.counterPrice || data.amount)} par place (vous proposiez ${formatPrice(data.proposedPrice)}). Total à payer, frais Zemy inclus : ${formatPrice(data.amount)}.`,
+        description: `Le conducteur propose ${formatPrice(data.counterPrice || data.amount)} par place (vous proposiez ${formatPrice(data.proposedPrice)}). Total à payer : ${formatPrice(data.amount)}.`,
         iconName: 'chatbubbles-outline',
         iconColor: '#D97706',
         badgeText: 'Offre reçue',

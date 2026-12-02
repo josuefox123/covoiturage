@@ -164,7 +164,23 @@ class RideEditService:
                 ride.seats_available = max(0, ride.seats_available + seats_diff)
                 fields_to_update.extend(['total_seats', 'seats_available'])
 
-            if 'price_per_seat' in data:
+            if data.get('driver_payout') not in (None, ''):
+                # L'app envoie ce que le conducteur veut recevoir par place (comme à la
+                # publication) : le prix passager et la commission sont recalculés ici
+                # avec les réglages financiers, sans que le conducteur les voie.
+                try:
+                    payout = int(data['driver_payout'])
+                except (TypeError, ValueError):
+                    raise ValidationError({"driver_payout": "Montant invalide."})
+                if payout < 1:
+                    raise ValidationError({"driver_payout": "Le prix par place doit être supérieur à 0."})
+                from ..controllers.rides.ride_publication_controller import RidePublicationController
+                comm = RidePublicationController.calculate_commission(payout)
+                ride.driver_payout = payout
+                ride.zemy_commission = comm
+                ride.price_per_seat = payout + comm
+                fields_to_update.extend(['price_per_seat', 'zemy_commission', 'driver_payout'])
+            elif 'price_per_seat' in data:
                 new_price = int(data['price_per_seat'])
                 ride.price_per_seat = new_price
                 # Recalcul de la commission par défaut (10% min 100 FCFA)

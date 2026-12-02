@@ -204,10 +204,6 @@ const RideEarningCard = ({ item }: { item: RideEarning }) => {
         </View>
       </TouchableOpacity>
 
-      <View style={styles.commissionRow}>
-        <Text style={styles.commissionLabel}>Commission Zemy</Text>
-        <Text style={styles.commissionValue}>− {formatAmount(item.zemy_commission)}</Text>
-      </View>
 
       {expanded && hasPayouts && (
         <View style={styles.payoutsContainer}>

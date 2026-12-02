@@ -114,63 +114,6 @@ export function PriceStep({
 
   /**
    * ---------------------------------------------------------
-   * COMMISSION
-   * ---------------------------------------------------------
-   */
-
-  const calcCommission = (driverPayout: number) => {
-    if (driverPayout <= 0) return 0;
-
-    if (!financialSettings) {
-      const pct = 10;
-      const minC = 100;
-
-      let commission = Math.floor(driverPayout * (pct / 100));
-
-      if (commission < minC) {
-        commission = minC;
-      }
-
-      return commission;
-    }
-
-    if (!financialSettings.is_commission_active) {
-      return 0;
-    }
-
-    const pct =
-      financialSettings.commission_percentage !== undefined
-        ? Number(financialSettings.commission_percentage)
-        : 10;
-
-    const minC =
-      financialSettings.min_commission !== undefined
-        ? Number(financialSettings.min_commission)
-        : 100;
-
-    const maxC =
-      financialSettings.max_commission !== undefined
-        ? Number(financialSettings.max_commission)
-        : null;
-
-    let commission = Math.floor(driverPayout * (pct / 100));
-
-    if (commission < minC) {
-      commission = minC;
-    }
-
-    if (maxC !== null && commission > maxC) {
-      commission = maxC;
-    }
-
-    return commission;
-  };
-
-  const commission = calcCommission(priceNum);
-  const totalPassenger = priceNum + commission;
-
-  /**
-   * ---------------------------------------------------------
    * SOURCE DE VÉRITÉ : LES LEGS GOOGLE
    *
    * Les legs retournés par Google DirectionsService sont
@@ -380,9 +323,8 @@ export function PriceStep({
       </Text>
 
       <Text style={styles.stepSubtitle}>
-        Définissez le montant que vous souhaitez recevoir par
-        place. Zemy calculera automatiquement les frais de
-        service pour le passager.
+        Indiquez le montant que vous voulez recevoir pour
+        chaque place.
       </Text>
 
       {/* SUGGESTION GOOGLE / BACKEND */}
@@ -708,59 +650,6 @@ export function PriceStep({
             </Text>
           </View>
 
-          {/* COMMISSION */}
-          <View style={styles.commissionCard}>
-            <View style={styles.commissionRow}>
-              <Text style={styles.commissionLabel}>
-                Votre gain par place
-              </Text>
-
-              <Text
-                style={styles.commissionValue}
-              >
-                {formatNumber(priceNum)}{' '}
-                F
-              </Text>
-            </View>
-
-            <View style={styles.commissionRow}>
-              <Text
-                style={styles.commissionLabelSub}
-              >
-                Frais de service Zemy (
-                {financialSettings
-                  ?.commission_percentage ??
-                  10}
-                %)
-              </Text>
-
-              <Text
-                style={styles.commissionValueSub}
-              >
-                +{formatNumber(commission)}{' '}
-                F
-              </Text>
-            </View>
-
-            <View
-              style={styles.commissionDivider}
-            />
-
-            <View style={styles.commissionRow}>
-              <Text
-                style={styles.commissionLabelTotal}
-              >
-                Le passager paiera
-              </Text>
-
-              <Text
-                style={styles.commissionValueTotal}
-              >
-                {formatNumber(totalPassenger)}{' '}
-                F
-              </Text>
-            </View>
-          </View>
         </>
       )}
     </View>
@@ -1241,66 +1130,4 @@ const styles = StyleSheet.create({
     color: '#047857',
   },
 
-  commissionCard: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    marginBottom: 16,
-  },
-
-  commissionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 9,
-  },
-
-  commissionLabel: {
-    flex: 1,
-    marginRight: 8,
-    fontSize: 14,
-    fontWeight: '600',
-    color: theme.colors.text,
-  },
-
-  commissionValue: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: theme.colors.text,
-  },
-
-  commissionLabelSub: {
-    flex: 1,
-    marginRight: 8,
-    fontSize: 12,
-    color: theme.colors.textLight,
-  },
-
-  commissionValueSub: {
-    fontSize: 13,
-    color: theme.colors.textLight,
-    fontWeight: '600',
-  },
-
-  commissionDivider: {
-    height: 1,
-    backgroundColor: '#E2E8F0',
-    marginVertical: 8,
-  },
-
-  commissionLabelTotal: {
-    flex: 1,
-    marginRight: 8,
-    fontSize: 15,
-    fontWeight: '800',
-    color: theme.colors.primary,
-  },
-
-  commissionValueTotal: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: theme.colors.primary,
-  },
 });

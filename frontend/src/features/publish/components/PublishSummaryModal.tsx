@@ -85,51 +85,6 @@ export function PublishSummaryModal({
 }: PublishSummaryModalProps) {
   const priceNum = parseInt(price, 10) || 0;
 
-  const calcCommission = (driverPayout: number) => {
-    if (!financialSettings) {
-      const pct = 10;
-      const minC = 100;
-
-      let commission = Math.floor(driverPayout * (pct / 100));
-
-      if (commission < minC) {
-        commission = minC;
-      }
-
-      return commission;
-    }
-
-    if (!financialSettings.is_commission_active) {
-      return 0;
-    }
-
-    const pct =
-      financialSettings.commission_percentage !== undefined
-        ? financialSettings.commission_percentage
-        : 10;
-
-    const minC =
-      financialSettings.min_commission !== undefined
-        ? financialSettings.min_commission
-        : 100;
-
-    const maxC = financialSettings.max_commission;
-
-    let commission = Math.floor(driverPayout * (pct / 100));
-
-    if (commission < minC) {
-      commission = minC;
-    }
-
-    if (maxC && commission > maxC) {
-      commission = maxC;
-    }
-
-    return commission;
-  };
-
-  const commission = calcCommission(priceNum);
-  const totalPassenger = priceNum + commission;
   const driverPayout = priceNum;
 
   const parseLoc = (locStr: string) => {
@@ -550,59 +505,27 @@ export function PublishSummaryModal({
                 </Text>
 
                 <Text style={styles.sectionSubtitle}>
-                  Répartition du prix par place
+                  Ce que vous recevez
                 </Text>
               </View>
             </View>
 
             <View style={styles.priceCard}>
 
-              <View style={styles.priceRow}>
+              <View style={[styles.priceRow, { marginBottom: 0 }]}>
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={styles.priceMainLabel}>
-                    Votre rémunération
+                    Votre prix par place
                   </Text>
 
                   <Text style={styles.priceHint}>
-                    Montant que vous recevez
+                    Pour chaque passager
                   </Text>
                 </View>
 
                 <Text style={styles.priceMainValue}>
                   {formatPrice(driverPayout)}
                 </Text>
-              </View>
-
-              <View style={styles.priceRow}>
-                <Text style={styles.priceSecondaryLabel}>
-                  Frais de service Zemy ({financialSettings?.commission_percentage ?? 10}%)
-                </Text>
-
-                <Text style={styles.priceSecondaryValue}>
-                  +{formatPrice(commission)}
-                </Text>
-              </View>
-
-              <View style={styles.priceDivider} />
-
-              <View style={styles.passengerPriceRow}>
-                <View style={styles.passengerPriceIcon}>
-                  <Ionicons
-                    name="person-outline"
-                    size={16}
-                    color={theme.colors.primary}
-                  />
-                </View>
-
-                <View style={styles.passengerPriceContent}>
-                  <Text style={styles.passengerPriceLabel}>
-                    Prix payé par le passager
-                  </Text>
-
-                  <Text style={styles.passengerPriceValue}>
-                    {formatPrice(totalPassenger)}
-                  </Text>
-                </View>
               </View>
 
             </View>

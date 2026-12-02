@@ -93,7 +93,7 @@ export default function TermsScreen() {
         <Text style={styles.paragraph}>
           <Text style={{fontWeight: 'bold'}}>Réservation : </Text> La réservation se fait exclusivement via l'application. Dès la confirmation par le Conducteur, un engagement ferme est établi.{'\n'}
           <Text style={{fontWeight: 'bold'}}>Participation financière : </Text> Elle est fixée par le Conducteur sous un plafond dicté par Zemy pour éviter toute concurrence déloyale ou profit.{'\n'}
-          <Text style={{fontWeight: 'bold'}}>Frais de service (Commission) : </Text> Zemy prélève une commission sur chaque trajet payé en ligne pour couvrir les frais de fonctionnement de la plateforme. Le montant de cette commission est indiqué lors de la réservation.{'\n'}
+          <Text style={{fontWeight: 'bold'}}>Frais de service (Commission) : </Text> Zemy prélève une commission sur chaque trajet payé en ligne pour couvrir les frais de fonctionnement de la plateforme. Ces frais sont inclus dans le prix affiché au Passager ; le Conducteur reçoit le prix par place qu'il a fixé.{'\n'}
           <Text style={{fontWeight: 'bold'}}>Paiement : </Text> Selon le trajet, le paiement peut être requis en ligne via Mobile Money/Carte ou en espèces au départ. Les fonds en ligne sont conservés de manière sécurisée et reversés au Conducteur une fois le trajet accompli.
         </Text>
 

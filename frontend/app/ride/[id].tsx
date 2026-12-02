@@ -123,7 +123,11 @@ export default function RideDetailScreen() {
 
   // ─── Helpers ──────────────────────────────────────────────────────────────
   const isOwnRide = user?.id === ride.driver_details?.id;
-  const displayPrice = myBooking?.portion_price || myBooking?.amount_paid_online || myBooking?.total_amount || bookingState?.price || ride.price_per_seat || 0;
+  // Le conducteur voit sur son propre trajet ce qu'il reçoit par place (jamais le prix passager).
+  const prixConducteur = ride.driver_payout || ride.price_per_seat || 0;
+  const displayPrice = isOwnRide
+    ? prixConducteur
+    : (myBooking?.portion_price || myBooking?.amount_paid_online || myBooking?.total_amount || bookingState?.price || ride.price_per_seat || 0);
   const canChat = (myBooking && (myBooking.payment_status === 'paid' || myBooking.payment_status === 'escrow')) || isOwnRide;
   const isCompleted = ride.status === 'completed';
   const isStarted = ride.status === 'started';
@@ -350,12 +354,12 @@ export default function RideDetailScreen() {
           <FadeInCard delay={120}>
             <View style={[ss.card, { flexDirection: 'row', alignItems: 'center' }]}>
               <View style={{ flex: 1 }}>
-                <Text style={ss.pLabel}>{myBooking ? 'Montant de votre réservation' : isMid ? 'Prix du trajet' : 'Prix par place'}</Text>
+                <Text style={ss.pLabel}>{isOwnRide ? 'Votre prix par place' : myBooking ? 'Montant de votre réservation' : isMid ? 'Prix du trajet' : 'Prix par place'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
                   <Text style={ss.pAmt}>{formatNumber(displayPrice)}</Text>
                   <Text style={ss.pCur}> FCFA</Text>
                 </View>
-                {isMid && !myBooking && (
+                {isMid && !myBooking && !isOwnRide && (
                   <Text style={{ fontSize: 12, color: C.textSec, marginTop: 4, fontWeight: '500' }}>
                     Prix estimé du trajet au complet : {formatPrice(ride.price_per_seat)}
                   </Text>
@@ -517,7 +521,7 @@ export default function RideDetailScreen() {
 
       {/* Pied de page fixe */}
       <PiedDePageTrajet
-        prixParPlace={bookingState?.price ?? ride.price_per_seat}
+        prixParPlace={isOwnRide ? prixConducteur : (bookingState?.price ?? ride.price_per_seat)}
         isMid={isMid}
         canChat={canChat}
         chatLoading={chatLoading}
