@@ -1,10 +1,13 @@
 <!--
 ==========================================================
 Fichier :
-index.vue
+index.vue (promotions)
 
 Description :
-Composant / Vue de l'application Dashboard Zemy.
+Offres spéciales affichées dans le carrousel de l'application mobile :
+activation du carrousel, liste par position avec recherche, statut,
+sélection, activation / désactivation / suppression en groupe, rapport
+Excel / PDF, création et modification (image, position, statut).
 
 Projet :
 Zemy
@@ -85,148 +88,146 @@ Zemy
       </div>
     </div>
 
-    <!-- Page Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-5">
       <div>
-        <h1 class="text-2xl font-bold text-text">Promotions</h1>
-        <p class="text-sm text-textLight mt-0.5">Gérez les offres spéciales affichées sur l'application mobile</p>
+        <h1 class="text-2xl sm:text-3xl text-text">Promotions</h1>
+        <p class="text-sm text-textMuted mt-0.5">{{ sousTitre }}</p>
       </div>
-      <button
-        @click="openCreateModal"
-        class="inline-flex items-center px-4 py-2.5 bg-primary text-white font-medium rounded-xl hover:bg-primary-dark transition-colors shadow-sm shadow-primary/30"
-      >
-        <Icon name="ph:plus" class="w-5 h-5 mr-2" />
-        Nouvelle promotion
+      <button class="btn-primary self-start sm:self-auto" @click="openCreateModal">
+        <Icon name="ph:plus-bold" class="w-4 h-4" /> Nouvelle promotion
       </button>
     </div>
 
-    <!-- Paramètres Mobile Card -->
-    <div class="bg-card rounded-xl border border-border overflow-hidden shadow-sm p-6 mb-6">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <!-- Carrousel de l'application -->
+    <div class="bg-card rounded-card shadow-card p-5 mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-primary-light flex items-center justify-center shrink-0">
+          <Icon name="ph:device-mobile" class="w-5 h-5 text-primary" />
+        </div>
         <div>
-          <h2 class="text-base font-bold text-text flex items-center gap-2">
-            <Icon name="ph:device-mobile" class="w-5 h-5 text-primary" />
-            Paramètres Mobile
-          </h2>
-          <p class="text-sm text-textLight mt-0.5">Gérez la configuration globale de l'application mobile</p>
-          
-          <div class="mt-4">
-            <h3 class="text-sm font-semibold text-text">Section "Offres spéciales"</h3>
-            <p class="text-xs text-textMuted mt-0.5">Activer ou désactiver l'affichage du carrousel des promotions sur l'écran d'accueil de l'application mobile.</p>
+          <h2 class="text-base font-bold text-text">Section « Offres spéciales » de l'application</h2>
+          <p class="text-sm text-textMuted mt-0.5">Affiche ou masque le carrousel des promotions sur l'écran d'accueil de l'application mobile.</p>
+        </div>
+      </div>
+      <label class="flex items-center gap-3 cursor-pointer self-start sm:self-auto">
+        <span class="text-sm font-semibold" :class="mobileSettings.show_promotions ? 'text-primary' : 'text-textLight'">
+          {{ mobileSettings.show_promotions ? 'Affichée' : 'Masquée' }}
+        </span>
+        <span class="relative inline-flex items-center">
+          <input v-model="mobileSettings.show_promotions" type="checkbox" class="sr-only peer" @change="saveMobileSettings">
+          <span class="w-11 h-6 bg-gray-200 rounded-full peer-checked:bg-primary transition-colors"></span>
+          <span class="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform peer-checked:translate-x-5"></span>
+        </span>
+      </label>
+    </div>
+
+    <div class="bg-card rounded-card shadow-card overflow-hidden">
+      <TableToolbar
+        :table="table"
+        search-placeholder="Nom de la promotion…"
+        :loading="pending"
+        @export="exporter"
+        @refresh="fetchPromotions"
+      >
+        <template #filters>
+          <select v-model="statusFilter" class="filter-select" :class="{ 'is-active': statusFilter !== 'all' }" aria-label="Statut">
+            <option value="all">Actives et désactivées</option>
+            <option value="active">Actives</option>
+            <option value="inactive">Désactivées</option>
+          </select>
+        </template>
+      </TableToolbar>
+
+      <TableGrid
+        :table="table"
+        :loading="pending"
+        :row-label="(promo) => promo.title"
+        empty-title="Aucune promotion"
+        empty-text="Créez une offre : elle s'affichera dans le carrousel de l'application."
+        empty-icon="ph:star"
+        @row-click="openEditModal"
+      >
+        <template #cell-position="{ row }">
+          <span class="inline-flex w-8 h-8 rounded-lg bg-background border border-border items-center justify-center font-bold text-textLight tabular-nums">{{ row.position }}</span>
+        </template>
+        <template #cell-offer="{ row }">
+          <div class="flex items-center gap-3">
+            <div class="w-24 h-12 rounded-lg bg-background border border-border overflow-hidden shrink-0 flex items-center justify-center">
+              <img v-if="row.image" :src="row.image" alt="" class="w-full h-full object-cover">
+              <Icon v-else name="ph:image" class="w-5 h-5 text-textMuted" />
+            </div>
+            <p class="font-semibold text-text truncate max-w-[260px]">{{ row.title }}</p>
           </div>
-        </div>
-        
-        <!-- Toggle Switch -->
-        <div class="flex items-center gap-3">
-          <span class="text-sm font-medium" :class="mobileSettings.show_promotions ? 'text-primary font-semibold' : 'text-textLight'">
-            {{ mobileSettings.show_promotions ? 'Activé' : 'Désactivé' }}
-          </span>
-          <label class="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" v-model="mobileSettings.show_promotions" class="sr-only peer" @change="saveMobileSettings">
-            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-          </label>
-        </div>
-      </div>
+        </template>
+        <template #cell-status="{ row }">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full transition-opacity hover:opacity-80"
+            :class="row.is_active ? 'bg-success-light text-success' : 'bg-background text-textLight border border-border'"
+            :title="row.is_active ? 'Cliquer pour désactiver' : 'Cliquer pour activer'"
+            @click.stop="toggleActive(row)"
+          >
+            <span class="w-1.5 h-1.5 rounded-full" :class="row.is_active ? 'bg-success' : 'bg-gray-400'"></span>
+            {{ row.is_active ? 'Active' : 'Désactivée' }}
+          </button>
+        </template>
+        <template #actions="{ row }">
+          <button class="row-action" title="Modifier" @click="openEditModal(row)"><Icon name="ph:pencil-simple" class="w-5 h-5" /></button>
+          <button class="row-action row-action-danger" title="Supprimer" @click="openDeleteModal(row)"><Icon name="ph:trash" class="w-5 h-5" /></button>
+        </template>
+      </TableGrid>
+
+      <TablePagination :table="table" />
     </div>
+    <div class="h-20"></div>
 
-    <!-- Table -->
-    <div class="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
-      <div class="overflow-x-auto w-full">
-        <table class="w-full text-left text-sm whitespace-nowrap">
-          <thead class="bg-background/60 text-textLight">
-            <tr>
-              <th class="px-5 py-3 font-semibold w-16">Pos</th>
-              <th class="px-5 py-3 font-semibold">Offre</th>
-              <th class="px-5 py-3 font-semibold">Statut</th>
-              <th class="px-5 py-3 font-semibold text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            <!-- Loader -->
-            <tr v-if="pending">
-              <td colspan="4" class="py-16 text-center">
-                <div class="flex flex-col items-center space-y-3">
-                  <Icon name="ph:spinner-gap" class="w-8 h-8 text-primary animate-spin" />
-                  <p class="text-textMuted text-sm">Chargement des promotions...</p>
-                </div>
-              </td>
-            </tr>
+    <TableBulkBar :table="table" @export="exporter">
+      <button class="bulk-btn" @click="actionGroupe = 'activer'"><Icon name="ph:eye" class="w-4 h-4" /> Activer</button>
+      <button class="bulk-btn" @click="actionGroupe = 'desactiver'"><Icon name="ph:eye-slash" class="w-4 h-4" /> Désactiver</button>
+      <button class="bulk-btn bulk-btn-danger" @click="actionGroupe = 'supprimer'"><Icon name="ph:trash" class="w-4 h-4" /> Supprimer</button>
+    </TableBulkBar>
 
-            <!-- Empty state -->
-            <tr v-else-if="promotions.length === 0">
-              <td colspan="4" class="py-16 text-center">
-                <div class="flex flex-col items-center space-y-3">
-                  <div class="w-14 h-14 rounded-full bg-background flex items-center justify-center">
-                    <Icon name="ph:star-slash" class="w-7 h-7 text-textMuted" />
-                  </div>
-                  <p class="text-text font-medium">Aucune promotion trouvée</p>
-                  <p class="text-textMuted text-sm">Créez votre première offre spéciale</p>
-                </div>
-              </td>
-            </tr>
+    <TableBulkModal
+      :show="actionGroupe === 'activer' || actionGroupe === 'desactiver'"
+      :title="actionGroupe === 'activer' ? 'Activer les promotions sélectionnées ?' : 'Désactiver les promotions sélectionnées ?'"
+      :description="actionGroupe === 'activer' ? 'Elles apparaîtront dans le carrousel de l\'application.' : 'Elles disparaissent du carrousel, sans être supprimées.'"
+      :confirm-label="actionGroupe === 'activer' ? 'Activer' : 'Désactiver'"
+      tone="primary"
+      :icon="actionGroupe === 'activer' ? 'ph:eye' : 'ph:eye-slash'"
+      :rows="table.selectedRows.value"
+      :item-label="(promo) => promo.title"
+      :skip="(promo) => (promo.is_active === (actionGroupe === 'activer') ? 'Déjà dans cet état.' : null)"
+      :action="(promo) => fetchApi(`/promotions/${promo.id}/`, { method: 'PATCH', body: { is_active: actionGroupe === 'activer' } })"
+      @close="actionGroupe = null"
+      @done="apresGroupe"
+    />
 
-            <!-- Rows -->
-            <tr
-              v-for="promo in promotions"
-              :key="promo.id"
-              class="hover:bg-background/30 transition-colors group"
-            >
-              <td class="px-5 py-4 text-textMuted font-medium text-center">
-                {{ promo.position }}
-              </td>
-              <td class="px-5 py-4">
-                <div class="flex items-center space-x-3">
-                  <div class="w-20 h-10 rounded-lg bg-gray-100 flex items-center justify-center overflow-hidden flex-shrink-0">
-                    <img v-if="promo.image" :src="promo.image" alt="" class="w-full h-full object-cover" />
-                    <Icon v-else name="ph:image" class="w-5 h-5 text-textMuted" />
-                  </div>
-                  <div>
-                    <p class="font-semibold text-text">{{ promo.title }}</p>
-                  </div>
-                </div>
-              </td>
-
-              <td class="px-5 py-4">
-                <button
-                  @click="toggleActive(promo)"
-                  class="inline-flex items-center px-2.5 py-1 text-xs font-medium rounded-full cursor-pointer hover:opacity-80 transition-opacity"
-                  :class="promo.is_active ? 'bg-success/10 text-success' : 'bg-gray-100 text-gray-500'"
-                >
-                  <span class="w-1.5 h-1.5 rounded-full mr-1.5" :class="promo.is_active ? 'bg-success' : 'bg-gray-400'"></span>
-                  {{ promo.is_active ? 'Active' : 'Désactivée' }}
-                </button>
-              </td>
-
-              <td class="px-5 py-4">
-                <div class="flex items-center justify-end space-x-2">
-                  <button
-                    @click="openEditModal(promo)"
-                    class="p-2 bg-secondary text-white shadow-sm hover:bg-secondary-dark rounded-lg transition-colors flex items-center justify-center"
-                    title="Modifier"
-                  >
-                    <Icon name="ph:pencil-simple" class="w-5 h-5" />
-                  </button>
-                  <button
-                    @click="openDeleteModal(promo)"
-                    class="p-2 bg-error text-white shadow-sm hover:bg-red-700 rounded-lg transition-colors flex items-center justify-center"
-                    title="Supprimer"
-                  >
-                    <Icon name="ph:trash" class="w-5 h-5" />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <TableBulkModal
+      :show="actionGroupe === 'supprimer'"
+      title="Supprimer les promotions sélectionnées ?"
+      description="Elles disparaissent définitivement de l'application."
+      confirm-label="Supprimer"
+      tone="danger"
+      icon="ph:trash"
+      require-text="SUPPRIMER"
+      :rows="table.selectedRows.value"
+      :item-label="(promo) => promo.title"
+      :action="(promo) => fetchApi(`/promotions/${promo.id}/`, { method: 'DELETE' })"
+      @close="actionGroupe = null"
+      @done="apresGroupe"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, reactive } from 'vue'
+import { ref, onMounted, reactive, computed } from 'vue'
+import { useDataTable, type Column } from '~/composables/useDataTable'
+import { useTableExport } from '~/composables/useTableExport'
+
+useHead({ title: 'Promotions' })
 
 const { fetchApi } = useApi()
+const { fetchAll } = useFetchAll()
 
 const predefinedIcons = [
   'star-outline', 'star', 'gift-outline', 'gift', 
@@ -248,6 +249,46 @@ const showIconSelector = ref(false)
 const mobileSettings = reactive({
   show_promotions: true
 })
+
+const statusFilter = ref('all')
+const actionGroupe = ref<'activer' | 'desactiver' | 'supprimer' | null>(null)
+
+const columns: Column[] = [
+  { key: 'position', label: 'Position', sortable: true, align: 'center', numeric: true, value: (p) => Number(p.position) || 0 },
+  { key: 'offer', label: 'Offre', sortable: true, value: (p) => p.title },
+  { key: 'status', label: 'Statut', sortable: true, value: (p) => (p.is_active ? 'Active' : 'Désactivée') },
+]
+
+const table = useDataTable({
+  rows: promotions,
+  columns,
+  searchText: (p) => [p.title, p.subtitle],
+  filter: computed(() => (p: any) => statusFilter.value === 'all' || (statusFilter.value === 'active' ? p.is_active : !p.is_active)),
+  defaultSort: { key: 'position', dir: 'asc' },
+})
+
+const sousTitre = computed(() => {
+  const n = promotions.value.length
+  const actives = promotions.value.filter((p) => p.is_active).length
+  return `${n} promotion${n > 1 ? 's' : ''} · ${actives} active${actives > 1 ? 's' : ''} dans l'application`
+})
+
+const exporter = useTableExport({
+  title: 'Promotions',
+  table,
+  filters: () => [statusFilter.value !== 'all' && (statusFilter.value === 'active' ? 'Actives' : 'Désactivées')],
+  totals: (rows) => [`${rows.length} promotion${rows.length > 1 ? 's' : ''}`],
+  onBlocked: () => showToast('warning', 'Rapport bloqué', 'Autorisez les fenêtres pop-up pour ce site, puis réessayez.'),
+})
+
+function apresGroupe({ succeeded, failed }: { succeeded: any[]; failed: any[] }) {
+  if (succeeded.length) {
+    const n = succeeded.length
+    showToast(failed.length ? 'warning' : 'success', `${n} promotion${n > 1 ? 's' : ''} mise${n > 1 ? 's' : ''} à jour`, failed.length ? `${failed.length} non modifiée${failed.length > 1 ? 's' : ''}.` : '')
+  }
+  table.clearSelection()
+  fetchPromotions()
+}
 
 // --- Modals ---
 const deleteModal = reactive({ show: false, promo: null as any })
@@ -309,8 +350,7 @@ async function saveMobileSettings() {
 async function fetchPromotions() {
   pending.value = true
   try {
-    const data = await fetchApi<any[]>('/promotions/')
-    promotions.value = Array.isArray(data) ? data : (data as any).results || []
+    promotions.value = await fetchAll('/promotions/')
     // Sort by position
     promotions.value.sort((a, b) => a.position - b.position)
   } catch {
@@ -440,9 +480,6 @@ async function confirmDelete() {
 async function toggleActive(promo: any) {
   try {
     const newStatus = !promo.is_active
-    const formData = new FormData()
-    formData.append('title', promo.title) // required field, although we use PATCH, rest_framework might need required fields if we don't set partial=True on the viewset. Oh wait, ModelViewSet supports PATCH perfectly with partial=True natively.
-    // Actually, let's just send the patch with json
     await fetchApi(`/promotions/${promo.id}/`, {
       method: 'PATCH',
       body: { is_active: newStatus }

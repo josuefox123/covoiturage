@@ -1,10 +1,15 @@
 <!--
 ==========================================================
 Fichier :
-index.vue
+index.vue (vérifications d'identité)
 
 Description :
-Composant / Vue de l'application Dashboard Zemy.
+Demandes de vérification d'identité (pièce d'identité + selfie) : recherche
+(nom, téléphone, e-mail), statut, période de soumission, tri, sélection,
+rapport Excel / PDF. Un clic ouvre la fiche avec les documents, où l'on
+approuve ou rejette. En groupe : rejet seulement (motif envoyé à chacun) —
+une approbation se fait toujours après avoir regardé les documents.
+Actualisation automatique toutes les 30 secondes.
 
 Projet :
 Zemy
@@ -12,141 +17,202 @@ Zemy
 -->
 <template>
   <div>
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-      <div class="flex items-center gap-3">
-        <h1 class="text-2xl font-bold text-text">Vérifications d'identité</h1>
-        <span v-if="pendingCount > 0" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-warning text-white">
-          {{ pendingCount }} en attente
-        </span>
+    <ToastNotification
+      :show="toast.show"
+      :type="toast.type"
+      :title="toast.title"
+      :message="toast.message"
+      @close="toast.show = false"
+    />
+
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-5">
+      <div>
+        <h1 class="text-2xl sm:text-3xl text-text">Vérifications d'identité</h1>
+        <p class="text-sm text-textMuted mt-0.5">{{ sousTitre }}</p>
       </div>
-      <button @click="fetchRequests" class="flex items-center gap-2 px-4 py-2 rounded-lg bg-card border border-border text-textMuted text-sm hover:bg-background transition-colors w-fit">
-        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
-        Actualiser
+      <button v-if="enAttente.length" class="btn-primary self-start sm:self-auto" @click="examinerSuivante">
+        <Icon name="ph:identification-card-bold" class="w-4 h-4" /> Examiner la plus ancienne
       </button>
     </div>
 
-    <!-- Stats or Filters -->
-    <div class="flex flex-wrap items-center gap-2 sm:gap-4 mb-6">
-      <button 
-        @click="filterStatus = 'all'" 
-        class="px-4 py-2 rounded-lg text-sm font-medium transition-colors"
-        :class="filterStatus === 'all' ? 'bg-primary text-white' : 'bg-card text-textMuted hover:bg-primary/5'"
+    <div class="bg-card rounded-card shadow-card overflow-hidden">
+      <TableToolbar
+        :table="table"
+        search-placeholder="Nom, téléphone, e-mail…"
+        period-label="Date de soumission"
+        :loading="pending"
+        @export="exporter"
+        @refresh="fetchData"
       >
-        Toutes
-      </button>
-      <button 
-        @click="filterStatus = 'pending'" 
-        class="px-4 py-2 rounded-lg text-sm font-medium transition-colors"
-        :class="filterStatus === 'pending' ? 'bg-warning text-white' : 'bg-card text-textMuted hover:bg-warning/10'"
-      >
-        En attente
-      </button>
-      <button 
-        @click="filterStatus = 'approved'" 
-        class="px-4 py-2 rounded-lg text-sm font-medium transition-colors"
-        :class="filterStatus === 'approved' ? 'bg-success text-white' : 'bg-card text-textMuted hover:bg-success/10'"
-      >
-        Approuvées
-      </button>
-      <button 
-        @click="filterStatus = 'rejected'" 
-        class="px-4 py-2 rounded-lg text-sm font-medium transition-colors"
-        :class="filterStatus === 'rejected' ? 'bg-error text-white' : 'bg-card text-textMuted hover:bg-error/10'"
-      >
-        Rejetées
-      </button>
-    </div>
+        <template #filters>
+          <select v-model="statusFilter" class="filter-select" :class="{ 'is-active': statusFilter !== 'all' }" aria-label="Statut">
+            <option value="all">Tous les statuts</option>
+            <option v-for="(s, key) in STATUTS" :key="key" :value="key">{{ s.label }}</option>
+          </select>
+        </template>
+      </TableToolbar>
 
-    <div class="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
-      <div v-if="pending" class="p-8 text-center text-textMuted">
-        <svg class="w-8 h-8 animate-spin mx-auto mb-2 text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-        <p>Chargement des vérifications...</p>
-      </div>
-      <div v-else-if="filteredRequests.length === 0" class="p-8 text-center text-textMuted">
-        <svg class="w-12 h-12 mx-auto mb-3 text-border" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 0 1-1.043 3.296 3.745 3.745 0 0 1-3.296 1.043A3.745 3.745 0 0 1 12 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 0 1-3.296-1.043 3.745 3.745 0 0 1-1.043-3.296A3.745 3.745 0 0 1 3 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 0 1 1.043-3.296 3.746 3.746 0 0 1 3.296-1.043A3.746 3.746 0 0 1 12 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 0 1 3.296 1.043 3.746 3.746 0 0 1 1.043 3.296A3.745 3.745 0 0 1 21 12Z" /></svg>
-        <p>Aucune demande de vérification pour ce statut.</p>
-      </div>
-      <div v-else class="overflow-x-auto w-full">
-        <table class="w-full text-sm text-left whitespace-nowrap">
-        <thead class="text-xs text-textMuted uppercase bg-background/50 border-b border-border">
-          <tr>
-            <th class="px-6 py-4 font-medium">Utilisateur</th>
-            <th class="px-6 py-4 font-medium">Date de soumission</th>
-            <th class="px-6 py-4 font-medium">Statut</th>
-            <th class="px-6 py-4 font-medium text-right">Action</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-border">
-          <tr v-for="req in filteredRequests" :key="req.id" class="hover:bg-background/50 transition-colors">
-            <td class="px-6 py-4">
-              <div class="flex items-center gap-3">
-                <img :src="getMediaUrl(req.user_details.avatar) || '/images/default-avatar.png'" class="w-10 h-10 rounded-full object-cover border border-border" />
-                <div>
-                  <div class="font-medium text-text">{{ req.user_details.full_name || 'Non renseigné' }}</div>
-                  <div class="text-xs text-textMuted">{{ req.user_details.phone }}</div>
-                </div>
-              </div>
-            </td>
-            <td class="px-6 py-4 text-textLight">
-              {{ new Date(req.created_at).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) }}
-            </td>
-            <td class="px-6 py-4">
-              <span 
-                class="px-2.5 py-1 rounded-full text-xs font-medium"
-                :class="{
-                  'bg-warning/10 text-warning': req.status === 'pending',
-                  'bg-success/10 text-success': req.status === 'approved',
-                  'bg-error/10 text-error': req.status === 'rejected'
-                }"
-              >
-                {{ 
-                  req.status === 'pending' ? 'En attente' :
-                  req.status === 'approved' ? 'Approuvée' : 'Rejetée' 
-                }}
-              </span>
-            </td>
-            <td class="px-6 py-4 text-right">
-              <NuxtLink :to="`/verifications/${req.id}`" class="inline-flex items-center justify-center p-2 text-primary hover:bg-primary/10 rounded-lg transition-colors">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /></svg>
-              </NuxtLink>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      </div>
+      <TableGrid
+        :table="table"
+        :loading="pending && !requests.length"
+        :row-label="(r) => nom(r)"
+        empty-title="Aucune demande de vérification"
+        empty-text="Les demandes envoyées depuis l'application apparaîtront ici."
+        empty-icon="ph:identification-card"
+        @row-click="(r) => navigateTo(`/verifications/${r.id}`)"
+      >
+        <template #cell-user="{ row }">
+          <div class="flex items-center gap-3 min-w-0">
+            <img v-if="row.user_details?.avatar" :src="getMediaUrl(row.user_details.avatar)" alt="" class="w-9 h-9 rounded-full object-cover border border-border shrink-0">
+            <span v-else class="w-9 h-9 rounded-full bg-primary-light text-primary font-bold flex items-center justify-center shrink-0">{{ nom(row).charAt(0).toUpperCase() }}</span>
+            <div class="min-w-0">
+              <p class="font-medium text-text truncate max-w-[200px]">{{ nom(row) }}</p>
+              <p class="text-xs text-textMuted">{{ row.user_details?.phone }}</p>
+            </div>
+          </div>
+        </template>
+        <template #cell-date="{ row }">
+          <p class="text-text whitespace-nowrap">{{ formatDate(row.created_at) }}</p>
+          <p class="text-xs text-textMuted">{{ depuis(row) }}</p>
+        </template>
+        <template #cell-status="{ row }">
+          <TableBadge :tone="statut(row).tone">{{ statut(row).label }}</TableBadge>
+        </template>
+        <template #actions="{ row }">
+          <NuxtLink :to="`/verifications/${row.id}`" class="row-action" :title="row.status === 'pending' ? 'Examiner les documents' : 'Voir les documents'">
+            <Icon name="ph:eye" class="w-5 h-5" />
+          </NuxtLink>
+        </template>
+      </TableGrid>
+
+      <TablePagination :table="table" />
     </div>
+    <div class="h-20"></div>
+
+    <TableBulkBar :table="table" @export="exporter">
+      <button class="bulk-btn bulk-btn-danger" @click="rejetGroupe = true"><Icon name="ph:x-circle" class="w-4 h-4" /> Rejeter</button>
+    </TableBulkBar>
+
+    <TableBulkModal
+      :show="rejetGroupe"
+      title="Rejeter les demandes sélectionnées ?"
+      description="Chaque personne reçoit une notification avec votre motif et peut renvoyer ses documents. Seules les demandes en attente sont concernées ; pour approuver, ouvrez chaque fiche et regardez les documents."
+      confirm-label="Rejeter"
+      tone="danger"
+      icon="ph:x-circle"
+      reason-label="Motif (envoyé à chaque personne)"
+      reason-placeholder="Ex. : photo de la pièce d'identité illisible"
+      :reason-required="true"
+      :rows="table.selectedRows.value"
+      :item-label="(r) => nom(r)"
+      :skip="(r) => (r.status === 'pending' ? null : `Déjà ${statut(r).label.toLowerCase()}.`)"
+      :action="(r, motif) => fetchApi(`/verifications/${r.id}/reject/`, { method: 'POST', body: { motif } })"
+      @close="rejetGroupe = false"
+      @done="apresRejet"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
+import { useDataTable, type Column } from '~/composables/useDataTable'
+import { useTableExport } from '~/composables/useTableExport'
+import { formatDate } from '~/utils/tableExport'
+
+useHead({ title: "Vérifications d'identité" })
+
 const { fetchApi } = useApi()
+const { fetchAll } = useFetchAll()
+
 const requests = ref<any[]>([])
 const pending = ref(true)
-const filterStatus = ref('all') // 'all', 'pending', 'approved', 'rejected'
+const statusFilter = ref('all')
+const rejetGroupe = ref(false)
+const toast = reactive({ show: false, type: 'success' as any, title: '', message: '' })
+let minuterie: ReturnType<typeof setInterval> | null = null
 
-const pendingCount = computed(() => requests.value.filter((r: any) => r.status === 'pending').length)
+function showToast(type: string, title: string, msg = '') {
+  toast.type = type; toast.title = title; toast.message = msg; toast.show = true
+}
 
-const fetchRequests = async () => {
-  pending.value = true
+const STATUTS: Record<string, { label: string; tone: any }> = {
+  pending: { label: 'À examiner', tone: 'warning' },
+  approved: { label: 'Approuvée', tone: 'success' },
+  rejected: { label: 'Rejetée', tone: 'danger' },
+}
+const statut = (r: any) => STATUTS[r.status] || { label: r.status, tone: 'neutral' }
+const nom = (r: any) => r.user_details?.full_name || r.user_details?.phone || 'Sans nom'
+const depuis = (r: any) => {
+  const jours = Math.floor((Date.now() - new Date(r.created_at).getTime()) / 86400000)
+  if (jours <= 0) return "Aujourd'hui"
+  return jours === 1 ? 'Il y a 1 jour' : `Il y a ${jours} jours`
+}
+
+const columns: Column[] = [
+  { key: 'user', label: 'Utilisateur', sortable: true, value: nom },
+  { key: 'phone', label: 'Téléphone', exportOnly: true, value: (r) => r.user_details?.phone },
+  { key: 'email', label: 'E-mail', exportOnly: true, value: (r) => r.user_details?.email || '' },
+  { key: 'date', label: 'Soumise le', sortable: true, value: (r) => r.created_at, exportValue: (r) => formatDate(r.created_at, true) },
+  { key: 'status', label: 'Statut', sortable: true, value: (r) => statut(r).label },
+  { key: 'updated', label: 'Dernière décision', exportOnly: true, value: (r) => (r.status !== 'pending' && r.updated_at ? formatDate(r.updated_at, true) : '') },
+]
+
+const table = useDataTable({
+  rows: requests,
+  columns,
+  searchText: (r) => [nom(r), r.user_details?.phone, r.user_details?.email],
+  dateOf: (r) => r.created_at,
+  filter: computed(() => (r: any) => statusFilter.value === 'all' || r.status === statusFilter.value),
+  defaultSort: { key: 'date', dir: 'desc' },
+})
+
+const enAttente = computed(() => requests.value.filter((r) => r.status === 'pending'))
+const sousTitre = computed(() => {
+  const n = requests.value.length
+  const a = enAttente.value.length
+  return `${n.toLocaleString('fr-FR')} demande${n > 1 ? 's' : ''}${a ? ` · ${a} à examiner` : ' · aucune en attente'}`
+})
+
+/** Ouvre la demande en attente la plus ancienne (premier arrivé, premier servi). */
+function examinerSuivante() {
+  const plusAncienne = [...enAttente.value].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())[0]
+  if (plusAncienne) navigateTo(`/verifications/${plusAncienne.id}`)
+}
+
+const exporter = useTableExport({
+  title: "Vérifications d'identité",
+  table,
+  periodName: 'Soumission',
+  filters: () => [statusFilter.value !== 'all' && `Statut : ${STATUTS[statusFilter.value]?.label}`],
+  totals: (rows) => [`${rows.length} demande${rows.length > 1 ? 's' : ''}`, `${rows.filter((r) => r.status === 'pending').length} à examiner`],
+  onBlocked: () => showToast('warning', 'Rapport bloqué', 'Autorisez les fenêtres pop-up pour ce site, puis réessayez.'),
+})
+
+function apresRejet({ succeeded, failed }: { succeeded: any[]; failed: any[] }) {
+  if (succeeded.length) {
+    const n = succeeded.length
+    showToast(failed.length ? 'warning' : 'success', `${n} demande${n > 1 ? 's' : ''} rejetée${n > 1 ? 's' : ''}`, failed.length ? `${failed.length} non traitée${failed.length > 1 ? 's' : ''}.` : '')
+  }
+  table.clearSelection()
+  fetchData()
+}
+
+async function fetchData(silencieux = false) {
+  if (!silencieux) pending.value = true
   try {
-    const data = await fetchApi('/verifications/')
-    requests.value = data?.results || data || []
-  } catch (error) {
-    console.error('Failed to fetch verifications', error)
+    requests.value = await fetchAll('/verifications/')
+  } catch {
+    if (!silencieux) showToast('error', 'Erreur', 'Impossible de charger les demandes de vérification.')
   } finally {
     pending.value = false
   }
 }
 
-const filteredRequests = computed(() => {
-  if (filterStatus.value === 'all') return requests.value
-  return requests.value.filter((r: any) => r.status === filterStatus.value)
-})
-
 onMounted(() => {
-  fetchRequests()
-  // Auto-refresh toutes les 30s
-  const interval = setInterval(fetchRequests, 30000)
-  onUnmounted(() => clearInterval(interval))
+  fetchData()
+  minuterie = setInterval(() => fetchData(true), 30000)
+})
+onBeforeUnmount(() => {
+  if (minuterie) clearInterval(minuterie)
 })
 </script>

@@ -224,15 +224,22 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
         if refund.status != 'pending':
             return Response({"error": "La demande n'est plus en attente."}, status=status.HTTP_400_BAD_REQUEST)
 
+        # Motif facultatif, expliqué au passager et gardé dans la demande
+        motif = str(request.data.get('motif') or request.data.get('reason') or '').strip()[:500]
         refund.status = 'rejected'
+        if motif:
+            refund.admin_note = motif
         refund.booking.payment_status = 'paid'
         refund.booking.save()
         refund.save()
 
+        message = f"Votre demande de remboursement de {refund.amount} FCFA a été refusée par l'administration."
+        if motif:
+            message += f" Motif : {motif}"
         create_and_send_notification(
             user=refund.passenger,
             title="Remboursement refusé ❌",
-            message=f"Votre demande de remboursement de {refund.amount} FCFA a été refusée par l'administration.",
+            message=message,
             data={'type': 'refund_rejected', 'refund_id': str(refund.id)}
         )
         return Response({"status": "Remboursement refusé."})

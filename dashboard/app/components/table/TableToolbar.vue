@@ -13,8 +13,9 @@ Zemy
 ==========================================================
 -->
 <template>
-  <div class="p-4 border-b border-border flex flex-col lg:flex-row lg:items-center gap-3">
-    <div class="relative flex-1 min-w-0 lg:max-w-md">
+  <div class="p-4 border-b border-border flex flex-col lg:flex-row lg:flex-wrap lg:items-center gap-3">
+    <!-- La recherche garde une largeur lisible : s'il y a beaucoup de filtres, ils passent à la ligne -->
+    <div class="relative flex-1 min-w-0 lg:min-w-[260px] lg:max-w-md">
       <Icon name="ph:magnifying-glass" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-textMuted w-4 h-4 pointer-events-none" />
       <input
         v-model="table.search.value"

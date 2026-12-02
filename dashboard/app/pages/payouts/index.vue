@@ -1,18 +1,25 @@
 <!--
 ==========================================================
 Fichier :
-index.vue
+index.vue (versements conducteurs)
 
 Description :
-Composant / Vue de l'application Dashboard Zemy - Gestion des versements (Payouts) conducteurs.
+Demandes de retrait des conducteurs (Mobile Money) : recherche (conducteur,
+téléphone, référence), statut, opérateur, mode, période de la demande, tri,
+sélection, rapport Excel / PDF et fiche détaillée. Actions selon le statut,
+une par une ou en groupe :
+- en attente : mettre en traitement, ou rejeter (motif obligatoire) ;
+- en traitement : marquer payé (référence du virement), ou rejeter ;
+- échoué : relancer ;
+- vérifier un virement automatique auprès de FeexPay.
+Un rejet recrédite le montant sur le solde du conducteur.
 
 Projet :
 Zemy
 ==========================================================
 -->
 <template>
-  <div class="space-y-6">
-    <!-- Toast Notification -->
+  <div>
     <ToastNotification
       :show="toast.show"
       :type="toast.type"
@@ -21,474 +28,371 @@ Zemy
       @close="toast.show = false"
     />
 
-    <!-- Modal Actions (Approve / Mark Paid / Reject / Retry) -->
-    <div v-if="actionModal.show" class="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div class="fixed inset-0 bg-black/50 backdrop-blur-xs" @click="closeActionModal"></div>
-      <div class="bg-card rounded-xl border border-border overflow-hidden shadow-xl max-w-md w-full z-10 relative p-6 space-y-4">
-        <h3 class="text-lg font-bold text-text">
-          <span v-if="actionModal.action === 'approve'">Mettre en traitement</span>
-          <span v-else-if="actionModal.action === 'mark-paid'">Confirmer le paiement réel</span>
-          <span v-else-if="actionModal.action === 'reject'">Rejeter la demande de retrait</span>
-          <span v-else-if="actionModal.action === 'retry'">Relancer le versement</span>
-        </h3>
-        <p class="text-textMuted text-sm">
-          <span v-if="actionModal.action === 'approve'">
-            Vous allez approuver la demande et la passer en statut <strong>En cours de traitement (processing)</strong> pour le conducteur {{ actionModal.payout?.driver_name }}.
-          </span>
-          <span v-else-if="actionModal.action === 'mark-paid'">
-            Confirmez que vous avez réellement effectué le transfert de <strong>{{ actionModal.payout?.amount }} FCFA</strong> vers {{ actionModal.payout?.phone_number }}.
-          </span>
-          <span v-else-if="actionModal.action === 'reject'">
-            Vous allez rejeter la demande de {{ actionModal.payout?.amount }} FCFA. Le montant sera immédiatement recrédité sur le solde disponible du conducteur.
-          </span>
-          <span v-else-if="actionModal.action === 'retry'">
-            Voulez-vous relancer cette demande de versement échouée de {{ actionModal.payout?.amount }} FCFA ?
-          </span>
-        </p>
-
-        <!-- Saisie Référence / Motif -->
-        <div class="space-y-2">
-          <!-- Si Rejet : motif obligatoire -->
-          <div v-if="actionModal.action === 'reject'" class="space-y-1">
-            <label class="text-xs font-semibold text-textMuted uppercase tracking-wider">Motif du rejet (obligatoire)</label>
-            <input
-              v-model="actionModal.adminNote"
-              type="text"
-              placeholder="Ex: Numéro non attribué ou invalide"
-              class="w-full px-3.5 py-2 border border-border rounded-lg bg-background text-sm text-text focus:outline-none focus:border-primary"
-              required
-            />
-          </div>
-
-          <!-- Si Mark Paid : référence de virement optionnelle/recommandée -->
-          <div v-else-if="actionModal.action === 'mark-paid'" class="space-y-1">
-            <label class="text-xs font-semibold text-textMuted uppercase tracking-wider">Référence de transaction (Ex: FeexPay, MTN, Moov)</label>
-            <input
-              v-model="actionModal.feexpayRef"
-              type="text"
-              placeholder="Ex: FXP-483758392"
-              class="w-full px-3.5 py-2 border border-border rounded-lg bg-background text-sm text-text focus:outline-none focus:border-primary"
-            />
-            <label class="text-xs font-semibold text-textMuted uppercase tracking-wider block mt-2">Note administrative (optionnel)</label>
-            <input
-              v-model="actionModal.adminNote"
-              type="text"
-              placeholder="Ex: Effectué via portail MTN"
-              class="w-full px-3.5 py-2 border border-border rounded-lg bg-background text-sm text-text focus:outline-none focus:border-primary"
-            />
-          </div>
-
-          <!-- Si Approve ou Retry -->
-          <div v-else class="space-y-1">
-            <label class="text-xs font-semibold text-textMuted uppercase tracking-wider">Note ou commentaire (optionnel)</label>
-            <input
-              v-model="actionModal.adminNote"
-              type="text"
-              placeholder="Ex: Traitement en cours..."
-              class="w-full px-3.5 py-2 border border-border rounded-lg bg-background text-sm text-text focus:outline-none focus:border-primary"
-            />
-          </div>
-        </div>
-
-        <div class="flex justify-end gap-3 pt-2">
-          <button @click="closeActionModal" class="px-4 py-2 border border-border rounded-lg text-textMuted text-sm font-medium hover:bg-background transition-colors">
-            Annuler
-          </button>
-          <button 
-            @click="handleConfirmAction" 
-            :disabled="actionModal.submitting || (actionModal.action === 'reject' && !actionModal.adminNote.trim())"
-            class="px-4 py-2 rounded-lg text-white text-sm font-medium transition-colors flex items-center gap-1.5"
-            :class="{
-              'bg-primary hover:bg-primary-dark': actionModal.action === 'approve' || actionModal.action === 'retry',
-              'bg-success hover:bg-success-dark': actionModal.action === 'mark-paid',
-              'bg-error hover:bg-error-dark': actionModal.action === 'reject'
-            }"
-          >
-            <Icon v-if="actionModal.submitting" name="ph:spinner-gap" class="w-4 h-4 animate-spin" />
-            <span>
-              <span v-if="actionModal.action === 'approve'">Confirmer la mise en traitement</span>
-              <span v-else-if="actionModal.action === 'mark-paid'">Confirmer le virement</span>
-              <span v-else-if="actionModal.action === 'reject'">Confirmer le rejet</span>
-              <span v-else-if="actionModal.action === 'retry'">Relancer</span>
-            </span>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Page Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-5">
       <div>
-        <h1 class="text-2xl font-bold text-text">Demandes de Virement Conducteur</h1>
-        <p class="text-textMuted mt-1">Gérez le workflow financier de reversement (MTN / Moov / Celtiis).</p>
-      </div>
-      <button @click="fetchPayouts" class="p-2 bg-card border border-border rounded-lg text-textLight hover:text-primary transition-colors w-fit self-start sm:self-auto" title="Actualiser">
-        <Icon name="ph:arrows-clockwise" class="w-5 h-5" :class="{ 'animate-spin': loading }" />
-      </button>
-    </div>
-
-    <!-- Stats Cards Summary (Appel direct aux stats du backend) -->
-    <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
-      <div class="bg-card border border-border p-4 rounded-xl shadow-xs">
-        <p class="text-xs text-textMuted uppercase font-semibold">En attente (pending)</p>
-        <p class="text-2xl font-bold text-warning mt-1">{{ stats.amounts.pending.toLocaleString() }} F</p>
-      </div>
-      <div class="bg-card border border-border p-4 rounded-xl shadow-xs">
-        <p class="text-xs text-textMuted uppercase font-semibold">En cours (processing)</p>
-        <p class="text-2xl font-bold text-blue-500 mt-1">{{ stats.amounts.processing.toLocaleString() }} F</p>
-      </div>
-      <div class="bg-card border border-border p-4 rounded-xl shadow-xs">
-        <p class="text-xs text-textMuted uppercase font-semibold">Déjà versés (paid)</p>
-        <p class="text-2xl font-bold text-success mt-1">{{ stats.amounts.paid.toLocaleString() }} F</p>
-      </div>
-      <div class="bg-card border border-border p-4 rounded-xl shadow-xs">
-        <p class="text-xs text-textMuted uppercase font-semibold">Échoués / Refusés (failed)</p>
-        <p class="text-2xl font-bold text-error mt-1">{{ stats.amounts.failed.toLocaleString() }} F</p>
+        <h1 class="text-2xl sm:text-3xl text-text">Versements aux conducteurs</h1>
+        <p class="text-sm text-textMuted mt-0.5">{{ sousTitre }}</p>
       </div>
     </div>
 
-    <!-- Filtres statut -->
-    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-      <button
-        v-for="s in statuses"
-        :key="s.value"
-        @click="filterStatus = s.value"
-        class="px-4 py-2 rounded-lg text-sm font-medium transition-colors border"
-        :class="filterStatus === s.value
-          ? 'bg-primary/10 border-primary/20 text-primary'
-          : 'bg-card border-border text-textMuted hover:text-text'"
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+      <div v-for="s in statCards" :key="s.label" class="bg-card rounded-card shadow-card p-4">
+        <p class="text-xs font-semibold text-textMuted">{{ s.label }}</p>
+        <p class="text-xl font-display tabular-nums mt-1" :class="s.class">{{ s.value }}</p>
+        <p class="text-xs text-textMuted mt-0.5">{{ s.detail }}</p>
+      </div>
+    </div>
+
+    <div class="bg-card rounded-card shadow-card overflow-hidden">
+      <TableToolbar
+        :table="table"
+        search-placeholder="Conducteur, téléphone, référence…"
+        period-label="Date de la demande"
+        :loading="pending"
+        @export="exporter"
+        @refresh="fetchData"
       >
-        {{ s.label }}
-        <span class="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-gray-100 text-gray-700">
-          {{ s.value === 'all' ? payouts.length : payouts.filter(p => p.status === s.value).length }}
-        </span>
-      </button>
+        <template #filters>
+          <select v-model="statusFilter" class="filter-select" :class="{ 'is-active': statusFilter !== 'all' }" aria-label="Statut">
+            <option value="all">Tous les statuts</option>
+            <option v-for="(s, key) in STATUTS" :key="key" :value="key">{{ s.label }}</option>
+          </select>
+          <select v-model="operatorFilter" class="filter-select" :class="{ 'is-active': operatorFilter !== 'all' }" aria-label="Opérateur">
+            <option value="all">Tous les opérateurs</option>
+            <option v-for="(libelle, key) in OPERATEURS" :key="key" :value="key">{{ libelle }}</option>
+          </select>
+          <select v-model="modeFilter" class="filter-select" :class="{ 'is-active': modeFilter !== 'all' }" aria-label="Mode">
+            <option value="all">Automatique et manuel</option>
+            <option value="automatic">Automatique (FeexPay)</option>
+            <option value="manual">Manuel</option>
+          </select>
+        </template>
+      </TableToolbar>
+
+      <TableGrid
+        :table="table"
+        :loading="pending"
+        :row-label="label"
+        empty-title="Aucune demande de retrait"
+        empty-text="Les demandes des conducteurs apparaîtront ici."
+        empty-icon="ph:hand-coins"
+        @row-click="(p) => (detail = p)"
+      >
+        <template #cell-reference="{ row }">
+          <span class="font-mono text-xs text-text">{{ row.payout_reference }}</span>
+        </template>
+        <template #cell-date="{ row }">
+          <p class="text-text whitespace-nowrap">{{ formatDate(row.requested_at) }}</p>
+          <p class="text-xs text-textMuted">{{ heure(row.requested_at) }}</p>
+        </template>
+        <template #cell-driver="{ row }">
+          <p class="font-medium text-text truncate max-w-[180px]">{{ row.driver_name || 'Sans nom' }}</p>
+          <p class="text-xs text-textMuted">{{ row.driver_phone || row.driver_email }}</p>
+        </template>
+        <template #cell-amount="{ row }">
+          <span class="font-bold text-text tabular-nums whitespace-nowrap">{{ formatFcfa(row.amount) }}</span>
+        </template>
+        <template #cell-momo="{ row }">
+          <p class="text-text whitespace-nowrap">{{ OPERATEURS[row.operator] || row.operator }}</p>
+          <p class="text-xs text-textMuted font-mono">{{ row.phone_number }}</p>
+        </template>
+        <template #cell-mode="{ row }">
+          <span class="inline-flex items-center gap-1 text-sm" :class="row.payment_mode === 'automatic' ? 'text-primary' : 'text-textLight'">
+            <Icon :name="row.payment_mode === 'automatic' ? 'ph:lightning' : 'ph:user'" class="w-4 h-4" />
+            {{ row.payment_mode === 'automatic' ? 'Automatique' : 'Manuel' }}
+          </span>
+        </template>
+        <template #cell-status="{ row }">
+          <TableBadge :tone="statut(row).tone">{{ statut(row).label }}</TableBadge>
+          <p v-if="row.failure_reason" class="text-xs text-error mt-1 max-w-[220px] truncate" :title="row.failure_reason">{{ row.failure_reason }}</p>
+        </template>
+        <template #actions="{ row }">
+          <div class="flex justify-end gap-1">
+            <button v-if="row.status === 'pending'" class="row-action row-action-success" title="Mettre en traitement" @click="ouvrir('traiter', [row])">
+              <Icon name="ph:play" class="w-5 h-5" />
+            </button>
+            <button v-if="row.status === 'processing'" class="row-action row-action-success" title="Marquer comme payé" @click="ouvrir('payer', [row])">
+              <Icon name="ph:check-square" class="w-5 h-5" />
+            </button>
+            <button v-if="row.status === 'failed'" class="row-action" title="Relancer" @click="ouvrir('relancer', [row])">
+              <Icon name="ph:arrow-clockwise" class="w-5 h-5" />
+            </button>
+            <button v-if="row.feexpay_reference && row.status === 'processing'" class="row-action" title="Vérifier auprès de FeexPay" @click="verifier(row)">
+              <Icon name="ph:magnifying-glass" class="w-5 h-5" />
+            </button>
+            <button v-if="row.status === 'pending' || row.status === 'processing'" class="row-action row-action-danger" title="Rejeter" @click="ouvrir('rejeter', [row])">
+              <Icon name="ph:x" class="w-5 h-5" />
+            </button>
+          </div>
+        </template>
+      </TableGrid>
+
+      <TablePagination :table="table" />
     </div>
+    <div class="h-20"></div>
 
-    <!-- Table -->
-    <div class="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
-      <div class="overflow-x-auto w-full">
-        <table class="w-full text-left text-sm whitespace-nowrap">
-          <thead class="bg-gray-50/50 border-b border-border text-textMuted font-semibold">
-            <tr>
-              <th class="px-6 py-4">Référence</th>
-              <th class="px-6 py-4">Conducteur</th>
-              <th class="px-6 py-4">Montant</th>
-              <th class="px-6 py-4">Mobile Money</th>
-              <th class="px-6 py-4">Mode</th>
-              <th class="px-6 py-4">Statut</th>
-              <th class="px-6 py-4">Date de demande</th>
-              <th class="px-6 py-4 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            <tr v-if="loading && payouts.length === 0">
-              <td colspan="8" class="px-6 py-12 text-center">
-                <div class="flex flex-col items-center space-y-3">
-                  <Icon name="ph:spinner-gap" class="w-8 h-8 text-primary animate-spin" />
-                  <p class="text-textMuted text-sm">Chargement des demandes de virement...</p>
-                </div>
-              </td>
-            </tr>
-            <tr v-else-if="filteredPayouts.length === 0">
-              <td colspan="8" class="px-6 py-12 text-center">
-                <div class="flex flex-col items-center space-y-3">
-                  <div class="w-14 h-14 rounded-full bg-background flex items-center justify-center">
-                    <Icon name="ph:cash" class="w-7 h-7 text-textMuted" />
-                  </div>
-                  <p class="text-text font-medium">Aucune demande trouvée</p>
-                  <p class="text-textMuted text-sm">Aucune demande de reversement pour ce filtre.</p>
-                </div>
-              </td>
-            </tr>
-            <tr v-for="payout in filteredPayouts" :key="payout.id" class="hover:bg-gray-50/50 transition-colors">
-              <td class="px-6 py-4 font-mono font-bold text-xs text-text">
-                {{ payout.payout_reference }}
-              </td>
-              <td class="px-6 py-4">
-                <div>
-                  <p class="font-medium text-text">{{ payout.driver_name || 'Conducteur' }}</p>
-                  <p class="text-xs text-textMuted">{{ payout.driver_phone || payout.driver_email }}</p>
-                </div>
-              </td>
-              <td class="px-6 py-4 font-semibold text-primary">
-                {{ payout.amount.toLocaleString("fr-FR") }} F
-              </td>
-              <td class="px-6 py-4 text-text">
-                <div>
-                  <span class="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-gray-100 mr-1.5 uppercase text-gray-700">
-                    {{ payout.operator }}
-                  </span>
-                  <span class="font-mono">{{ payout.phone_number }}</span>
-                </div>
-              </td>
-              <td class="px-6 py-4 text-xs">
-                <span class="font-semibold" :class="payout.payment_mode === 'automatic' ? 'text-primary' : 'text-textLight'">
-                  {{ payout.payment_mode === 'automatic' ? '⚡ Auto' : '👤 Manuel' }}
-                </span>
-              </td>
-              <td class="px-6 py-4">
-                <div>
-                  <span
-                    class="px-2.5 py-1 rounded-full text-xs font-semibold"
-                    :class="{
-                      'bg-warning/10 text-warning-dark': payout.status === 'pending',
-                      'bg-blue-500/10 text-blue-600': payout.status === 'processing',
-                      'bg-success/10 text-success': payout.status === 'paid',
-                      'bg-error/10 text-error': payout.status === 'failed',
-                      'bg-gray-100 text-gray-500': payout.status === 'cancelled',
-                    }"
-                  >
-                    {{ getStatusLabel(payout.status) }}
-                  </span>
-                  <p v-if="payout.feexpay_reference" class="text-xs text-primary font-mono mt-1" :title="payout.feexpay_reference">
-                    Réf FeexPay: {{ payout.feexpay_reference }}
-                  </p>
-                  <p v-if="payout.admin_note" class="text-xs text-textMuted mt-1 max-w-[200px] truncate" :title="payout.admin_note">
-                    Note: {{ payout.admin_note }}
-                  </p>
-                  <p v-if="payout.failure_reason" class="text-xs text-error mt-0.5 max-w-[200px] truncate" :title="payout.failure_reason">
-                    Erreur: {{ payout.failure_reason }}
-                  </p>
-                </div>
-              </td>
-              <td class="px-6 py-4 text-xs text-textMuted">
-                {{ formatDateTime(payout.requested_at) }}
-              </td>
-              <td class="px-6 py-4 text-right">
-                <!-- ACTIONS PENDING (En attente) : Approuver (mettre en processing) / Rejeter -->
-                <template v-if="payout.status === 'pending'">
-                  <div class="flex items-center justify-end space-x-2">
-                    <button
-                      @click="openActionModal(payout, 'approve')"
-                      class="p-2 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-lg transition-colors"
-                      title="Mettre en traitement"
-                    >
-                      <Icon name="ph:check" class="w-4 h-4" />
-                    </button>
-                    <button
-                      @click="openActionModal(payout, 'reject')"
-                      class="p-2 bg-error/10 text-error hover:bg-error hover:text-white rounded-lg transition-colors"
-                      title="Rejeter la demande"
-                    >
-                      <Icon name="ph:x" class="w-4 h-4" />
-                    </button>
-                  </div>
-                </template>
+    <TableBulkBar :table="table" @export="exporter">
+      <button class="bulk-btn" @click="ouvrir('traiter', table.selectedRows.value)"><Icon name="ph:play" class="w-4 h-4" /> Traiter</button>
+      <button class="bulk-btn" @click="ouvrir('payer', table.selectedRows.value)"><Icon name="ph:check-square" class="w-4 h-4" /> Marquer payés</button>
+      <button class="bulk-btn" @click="ouvrir('relancer', table.selectedRows.value)"><Icon name="ph:arrow-clockwise" class="w-4 h-4" /> Relancer</button>
+      <button class="bulk-btn bulk-btn-danger" @click="ouvrir('rejeter', table.selectedRows.value)"><Icon name="ph:x-circle" class="w-4 h-4" /> Rejeter</button>
+    </TableBulkBar>
 
-                <!-- ACTIONS PROCESSING (En cours) : Confirmer virement (mark-paid) / Rejeter -->
-                <template v-else-if="payout.status === 'processing'">
-                  <div class="flex items-center justify-end space-x-2">
-                    <button
-                      @click="openActionModal(payout, 'mark-paid')"
-                      class="px-2.5 py-1.5 bg-success/10 text-success hover:bg-success hover:text-white rounded-lg transition-colors text-xs font-bold flex items-center gap-1"
-                      title="Valider le virement effectué"
-                    >
-                      <Icon name="ph:check-square" class="w-3.5 h-3.5" /> Marquer Payé
-                    </button>
-                    <button
-                      @click="openActionModal(payout, 'reject')"
-                      class="p-2 bg-error/10 text-error hover:bg-error hover:text-white rounded-lg transition-colors"
-                      title="Rejeter / Annuler"
-                    >
-                      <Icon name="ph:x" class="w-4 h-4" />
-                    </button>
-                  </div>
-                </template>
+    <TableBulkModal
+      v-for="a in ACTIONS"
+      :key="a.cle"
+      :show="action === a.cle"
+      :title="lignes.length > 1 ? a.titrePlusieurs : a.titreUn"
+      :description="a.description"
+      :confirm-label="a.bouton"
+      :tone="a.ton"
+      :icon="a.icone"
+      :reason-label="a.motif || ''"
+      :reason-placeholder="a.exemple || ''"
+      :reason-required="!!a.motifObligatoire"
+      :rows="lignes"
+      :item-label="label"
+      :skip="(p) => (a.statuts.includes(p.status) ? null : `Statut « ${statut(p).label} » : action impossible.`)"
+      :action="(p, texte) => executer(a.cle, p, texte)"
+      @close="action = null"
+      @done="(res) => apresAction(res, a.fait, a.faits)"
+    />
 
-                <!-- ACTIONS FAILED (Échoué) : Relancer (retry) -->
-                <template v-else-if="payout.status === 'failed'">
-                  <button
-                    @click="openActionModal(payout, 'retry')"
-                    class="px-2.5 py-1.5 bg-primary/10 text-primary hover:bg-primary hover:text-white rounded-lg transition-colors text-xs font-bold flex items-center gap-1"
-                    title="Relancer le reversement"
-                  >
-                    <Icon name="ph:arrow-clockwise" class="w-3.5 h-3.5" /> Relancer
-                  </button>
-                </template>
-
-                <!-- ACTIONS PAID (Versé) : Badge final -->
-                <template v-else-if="payout.status === 'paid'">
-                  <span class="text-xs text-success font-medium flex items-center justify-end gap-1">
-                    <Icon name="ph:check-circle" class="w-4 h-4" /> Versé
-                  </span>
-                </template>
-                <template v-else>
-                  <span class="text-xs text-textMuted font-medium flex items-center justify-end gap-1">
-                    Annulé
-                  </span>
-                </template>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <TableDrawer
+      :show="!!detail"
+      :title="detail ? formatFcfa(detail.amount) : ''"
+      :subtitle="detail ? `${detail.driver_name || 'Conducteur'} · ${formatDate(detail.requested_at, true)}` : ''"
+      icon="ph:hand-coins-fill"
+      :badges="detail ? [{ label: statut(detail).label, tone: statut(detail).tone }] : []"
+      :sections="detailSections"
+      @close="detail = null"
+    >
+      <template v-if="detail" #actions>
+        <button v-if="detail.feexpay_reference && detail.status === 'processing'" class="btn-secondary" @click="verifier(detail)">
+          <Icon name="ph:magnifying-glass" class="w-4 h-4" /> Vérifier
+        </button>
+        <button v-if="detail.status === 'pending' || detail.status === 'processing'" class="btn-danger" @click="ouvrir('rejeter', [detail]); detail = null">
+          <Icon name="ph:x" class="w-4 h-4" /> Rejeter
+        </button>
+        <button v-if="detail.status === 'failed'" class="btn-primary" @click="ouvrir('relancer', [detail]); detail = null">
+          <Icon name="ph:arrow-clockwise" class="w-4 h-4" /> Relancer
+        </button>
+        <button v-if="detail.status === 'pending'" class="btn-primary" @click="ouvrir('traiter', [detail]); detail = null">
+          <Icon name="ph:play" class="w-4 h-4" /> Mettre en traitement
+        </button>
+        <button v-if="detail.status === 'processing'" class="btn-primary" @click="ouvrir('payer', [detail]); detail = null">
+          <Icon name="ph:check-square" class="w-4 h-4" /> Marquer payé
+        </button>
+      </template>
+    </TableDrawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, reactive } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
+import { useDataTable, type Column, type DrawerSection } from '~/composables/useDataTable'
+import { useTableExport } from '~/composables/useTableExport'
+import { formatDate, formatFcfa, formatNumber } from '~/utils/tableExport'
+
+useHead({ title: 'Versements aux conducteurs' })
 
 const { fetchApi } = useApi()
+const { fetchAll } = useFetchAll()
+
+type CleAction = 'traiter' | 'payer' | 'rejeter' | 'relancer'
 
 const payouts = ref<any[]>([])
-const loading = ref(false)
-const filterStatus = ref('all')
+const pending = ref(true)
+const statusFilter = ref('all')
+const operatorFilter = ref('all')
+const modeFilter = ref('all')
+const detail = ref<any | null>(null)
+const action = ref<CleAction | null>(null)
+const lignes = ref<any[]>([])
+const toast = reactive({ show: false, type: 'success' as any, title: '', message: '' })
 
-const statuses = [
-  { value: 'all', label: 'Tous', badgeClass: '' },
-  { value: 'pending', label: 'En attente', badgeClass: 'bg-warning/20 text-warning-dark' },
-  { value: 'processing', label: 'En traitement', badgeClass: 'bg-blue-500/20 text-blue-600' },
-  { value: 'paid', label: 'Versés', badgeClass: 'bg-success/20 text-success' },
-  { value: 'failed', label: 'Échoués', badgeClass: 'bg-error/20 text-error' },
+function showToast(type: string, title: string, msg = '') {
+  toast.type = type; toast.title = title; toast.message = msg; toast.show = true
+}
+
+const STATUTS: Record<string, { label: string; tone: any }> = {
+  pending: { label: 'En attente', tone: 'warning' },
+  processing: { label: 'En traitement', tone: 'info' },
+  paid: { label: 'Payé', tone: 'success' },
+  failed: { label: 'Échoué / rejeté', tone: 'danger' },
+  cancelled: { label: 'Annulé', tone: 'neutral' },
+}
+const OPERATEURS: Record<string, string> = { mtn: 'MTN MoMo', moov: 'Moov Money', celtiis: 'Celtiis Cash' }
+
+const ACTIONS = [
+  {
+    cle: 'traiter' as const, statuts: ['pending'], bouton: 'Mettre en traitement', ton: 'primary' as const, icone: 'ph:play',
+    titreUn: 'Mettre ce retrait en traitement ?', titrePlusieurs: 'Mettre les retraits sélectionnés en traitement ?',
+    description: "Le conducteur est prévenu que sa demande est en cours. Faites ensuite le virement, puis « Marquer payé ».",
+    motif: 'Note (facultatif)', exemple: 'Ex. : virement prévu cet après-midi', fait: 'mis en traitement', faits: 'mis en traitement',
+  },
+  {
+    cle: 'payer' as const, statuts: ['processing'], bouton: 'Confirmer le paiement', ton: 'primary' as const, icone: 'ph:check-square',
+    titreUn: 'Confirmer que ce virement a été fait ?', titrePlusieurs: 'Confirmer que ces virements ont été faits ?',
+    description: "À ne valider qu'une fois l'argent réellement envoyé. Le conducteur reçoit une notification.",
+    motif: 'Référence du virement (recommandée)', exemple: 'Ex. : MTN 4837583920', fait: 'marqué payé', faits: 'marqués payés',
+  },
+  {
+    cle: 'rejeter' as const, statuts: ['pending', 'processing'], bouton: 'Rejeter', ton: 'danger' as const, icone: 'ph:x-circle',
+    titreUn: 'Rejeter ce retrait ?', titrePlusieurs: 'Rejeter les retraits sélectionnés ?',
+    description: 'Le montant redevient disponible sur le solde du conducteur, qui reçoit votre motif.',
+    motif: 'Motif du rejet (envoyé au conducteur)', exemple: 'Ex. : numéro Mobile Money invalide', motifObligatoire: true, fait: 'rejeté', faits: 'rejetés',
+  },
+  {
+    cle: 'relancer' as const, statuts: ['failed'], bouton: 'Relancer', ton: 'primary' as const, icone: 'ph:arrow-clockwise',
+    titreUn: 'Relancer ce retrait ?', titrePlusieurs: 'Relancer les retraits sélectionnés ?',
+    description: 'La demande repasse en attente (si le solde du conducteur le permet toujours).',
+    motif: 'Note (facultatif)', exemple: '', fait: 'relancé', faits: 'relancés',
+  },
 ]
 
-const stats = reactive({
-  amounts: {
-    pending: 0,
-    processing: 0,
-    paid: 0,
-    failed: 0,
-  }
+const statut = (p: any) => STATUTS[p.status] || { label: p.status_display || p.status, tone: 'neutral' }
+const heure = (d: string) => (d ? new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '')
+const label = (p: any) => `${p.driver_name || p.driver_phone || 'Conducteur'} · ${formatFcfa(p.amount)}`
+
+const columns: Column[] = [
+  { key: 'reference', label: 'Référence', sortable: true, value: (p) => p.payout_reference },
+  { key: 'date', label: 'Demandé le', sortable: true, value: (p) => p.requested_at, exportValue: (p) => formatDate(p.requested_at, true) },
+  { key: 'driver', label: 'Conducteur', sortable: true, value: (p) => p.driver_name || p.driver_phone },
+  { key: 'driverPhone', label: 'Téléphone du conducteur', exportOnly: true, value: (p) => p.driver_phone },
+  { key: 'amount', label: 'Montant (FCFA)', sortable: true, align: 'right', numeric: true, value: (p) => Number(p.amount) || 0, exportValue: (p) => formatNumber(p.amount) },
+  { key: 'momo', label: 'Mobile Money', sortable: true, value: (p) => `${OPERATEURS[p.operator] || p.operator} ${p.phone_number || ''}`.trim() },
+  { key: 'mode', label: 'Mode', sortable: true, value: (p) => (p.payment_mode === 'automatic' ? 'Automatique' : 'Manuel') },
+  { key: 'status', label: 'Statut', sortable: true, value: (p) => statut(p).label },
+  { key: 'feexpay', label: 'Référence FeexPay', exportOnly: true, value: (p) => p.feexpay_reference || '' },
+  { key: 'failure', label: 'Motif / erreur', exportOnly: true, value: (p) => p.failure_reason || p.admin_note || '' },
+  { key: 'paidAt', label: 'Payé le', exportOnly: true, value: (p) => (p.paid_at ? formatDate(p.paid_at, true) : '') },
+]
+
+const table = useDataTable({
+  rows: payouts,
+  columns,
+  searchText: (p) => [p.payout_reference, p.feexpay_reference, p.driver_name, p.driver_phone, p.driver_email, p.phone_number, p.ride_route],
+  dateOf: (p) => p.requested_at,
+  filter: computed(() => (p: any) =>
+    (statusFilter.value === 'all' || p.status === statusFilter.value)
+    && (operatorFilter.value === 'all' || p.operator === operatorFilter.value)
+    && (modeFilter.value === 'all' || p.payment_mode === modeFilter.value)),
+  defaultSort: { key: 'date', dir: 'desc' },
 })
 
-const filteredPayouts = computed(() => {
-  if (filterStatus.value === 'all') return payouts.value
-  return payouts.value.filter(p => p.status === filterStatus.value)
+const somme = (rows: any[]) => rows.reduce((n, p) => n + (Number(p.amount) || 0), 0)
+const parStatut = (rows: any[], s: string) => rows.filter((p) => p.status === s)
+
+const sousTitre = computed(() => {
+  const n = payouts.value.length
+  const attente = parStatut(payouts.value, 'pending').length
+  return `${n.toLocaleString('fr-FR')} demande${n > 1 ? 's' : ''} de retrait${attente ? ` · ${attente} en attente` : ''}`
 })
 
-// Toast
-const toast = reactive({
-  show: false,
-  type: 'success' as 'success' | 'error' | 'warning' | 'info',
-  title: '',
-  message: '',
+const statCards = computed(() => {
+  const rows = table.filtered.value
+  const carte = (labelCarte: string, liste: any[], classe: string) => ({
+    label: labelCarte, value: formatFcfa(somme(liste)), detail: `${liste.length} demande${liste.length > 1 ? 's' : ''}`, class: classe,
+  })
+  return [
+    carte('En attente', parStatut(rows, 'pending'), 'text-warning-dark'),
+    carte('En traitement', parStatut(rows, 'processing'), 'text-primary'),
+    carte('Versé', parStatut(rows, 'paid'), 'text-success'),
+    carte('Échoués ou rejetés', parStatut(rows, 'failed'), 'text-error'),
+  ]
 })
 
-function showToast(type: typeof toast.type, title: string, message = '') {
-  toast.type = type
-  toast.title = title
-  toast.message = message
-  toast.show = true
+const exporter = useTableExport({
+  title: 'Versements aux conducteurs',
+  table,
+  periodName: 'Demande',
+  filters: () => [
+    statusFilter.value !== 'all' && `Statut : ${STATUTS[statusFilter.value]?.label}`,
+    operatorFilter.value !== 'all' && `Opérateur : ${OPERATEURS[operatorFilter.value]}`,
+    modeFilter.value !== 'all' && `Mode : ${modeFilter.value === 'automatic' ? 'automatique' : 'manuel'}`,
+  ],
+  totals: (rows) => [`${rows.length} demande${rows.length > 1 ? 's' : ''}`, `Montant total : ${formatFcfa(somme(rows))}`, `Versé : ${formatFcfa(somme(parStatut(rows, 'paid')))}`],
+  onBlocked: () => showToast('warning', 'Rapport bloqué', 'Autorisez les fenêtres pop-up pour ce site, puis réessayez.'),
+})
+
+const detailSections = computed<DrawerSection[]>(() => {
+  const p = detail.value
+  if (!p) return []
+  return [
+    { title: 'Retrait', items: [
+      { label: 'Montant', value: formatFcfa(p.amount), strong: true },
+      { label: 'Statut', value: statut(p).label, tone: statut(p).tone },
+      { label: 'Mobile Money', value: `${OPERATEURS[p.operator] || p.operator} ${p.phone_number || ''}`.trim() },
+      { label: 'Mode', value: p.payment_mode === 'automatic' ? 'Automatique (FeexPay)' : 'Manuel' },
+      { label: 'Référence Zemy', value: p.payout_reference, mono: true },
+      { label: 'Référence FeexPay', value: p.feexpay_reference, mono: true },
+    ] },
+    { title: 'Suivi', items: [
+      { label: 'Demandé le', value: formatDate(p.requested_at, true) },
+      { label: 'Traité le', value: p.processed_at ? formatDate(p.processed_at, true) : null },
+      { label: 'Payé le', value: p.paid_at ? formatDate(p.paid_at, true) : null },
+      { label: 'Échec le', value: p.failed_at ? formatDate(p.failed_at, true) : null },
+      { label: 'Motif / erreur', value: p.failure_reason, tone: p.failure_reason ? 'danger' : undefined },
+      { label: 'Code d\'erreur', value: p.failure_code, mono: true },
+      { label: 'Note de l\'équipe', value: p.admin_note },
+    ] },
+    { title: 'Conducteur', items: [
+      { label: 'Nom', value: p.driver_name || '' },
+      { label: 'Téléphone', value: p.driver_phone },
+      { label: 'E-mail', value: p.driver_email || '' },
+      { label: 'Trajet lié', value: p.ride_route || null },
+    ] },
+  ]
+})
+
+function ouvrir(cle: CleAction, rows: any[]) {
+  lignes.value = [...rows]
+  action.value = cle
 }
 
-// Action Modal
-const actionModal = reactive({
-  show: false,
-  payout: null as any,
-  action: '' as 'approve' | 'mark-paid' | 'reject' | 'retry',
-  adminNote: '',
-  feexpayRef: '',
-  submitting: false,
-})
-
-function openActionModal(payout: any, action: 'approve' | 'mark-paid' | 'reject' | 'retry') {
-  actionModal.payout = payout
-  actionModal.action = action
-  actionModal.adminNote = ''
-  actionModal.feexpayRef = ''
-  actionModal.show = true
+/** Appel au serveur pour une ligne (le texte saisi sert de note, de référence ou de motif). */
+function executer(cle: CleAction, p: any, texte: string) {
+  const chemin = { traiter: 'approve', payer: 'mark-paid', rejeter: 'reject', relancer: 'retry' }[cle]
+  const body: Record<string, string> = { admin_note: texte || '' }
+  if (cle === 'payer' && texte && lignes.value.length === 1) body.feexpay_reference = texte
+  return fetchApi(`/driver-payouts/${p.id}/${chemin}/`, { method: 'POST', body })
 }
 
-function closeActionModal() {
-  actionModal.show = false
-  actionModal.payout = null
-}
-
-async function handleConfirmAction() {
-  const { payout, action, adminNote, feexpayRef } = actionModal
-  actionModal.submitting = true
-
-  try {
-    const endpoint = `/driver-payouts/${payout.id}/${action}/`
-    const body: any = { admin_note: adminNote }
-    if (action === 'mark-paid' && feexpayRef) {
-      body.feexpay_reference = feexpayRef
-    }
-
-    await fetchApi(endpoint, {
-      method: 'POST',
-      body
-    })
-    
-    // Mettre à jour localement ou rafraîchir
-    fetchPayouts()
-
+function apresAction({ succeeded, failed }: { succeeded: any[]; failed: any[] }, fait: string, faits: string) {
+  if (succeeded.length) {
+    const n = succeeded.length
     showToast(
-      'success',
-      action === 'approve' ? 'Mise en traitement effectuée' :
-      action === 'mark-paid' ? 'Reversement confirmé' :
-      action === 'reject' ? 'Demande rejetée' : 'Virement relancé',
-      `L'opération pour le conducteur ${payout.driver_name} a été enregistrée avec succès.`
+      failed.length ? 'warning' : 'success',
+      `${n} retrait${n > 1 ? 's' : ''} ${n > 1 ? faits : fait}`,
+      failed.length ? `${failed.length} non traité${failed.length > 1 ? 's' : ''} : voir le détail.` : '',
     )
-    closeActionModal()
-  } catch (err: any) {
-    showToast('error', 'Erreur', err?.data?.detail || err.message || 'Erreur lors du traitement.')
-  } finally {
-    actionModal.submitting = false
   }
+  table.clearSelection()
+  fetchData()
 }
 
-onMounted(() => {
-  fetchPayouts()
-})
-
-async function fetchPayouts() {
-  loading.value = true
+async function verifier(p: any) {
   try {
-    const data = await fetchApi('/driver-payouts/')
-    payouts.value = Array.isArray(data) ? data : (data as any).results || []
-    
-    // Charger également les statistiques financières globales
-    const statsData = await fetchApi('/driver-payouts/stats/')
-    if (statsData && statsData.amounts) {
-      stats.amounts = statsData.amounts
-    }
-  } catch (error) {
-    showToast('error', 'Erreur', 'Impossible de charger les données financières.')
-    console.error('Erreur lors du chargement des payouts:', error)
-  } finally {
-    loading.value = false
+    const res: any = await fetchApi(`/driver-payouts/${p.id}/check-status/`)
+    showToast('info', 'Statut du virement', `FeexPay : ${res?.feexpay_status || res?.status || 'inconnu'}`)
+    await fetchData()
+    if (detail.value?.id === p.id) detail.value = payouts.value.find((x) => x.id === p.id) || null
+  } catch (e: any) {
+    showToast('error', 'Vérification impossible', e?.data?.error || 'FeexPay ne répond pas pour le moment.')
   }
 }
 
-function getStatusLabel(status: string) {
-  switch (status) {
-    case 'pending': return 'En attente'
-    case 'processing': return 'En traitement'
-    case 'paid': return 'Payé'
-    case 'failed': return 'Échoué'
-    case 'cancelled': return 'Annulé'
-    default: return status
-  }
-}
-
-function formatDate(dateStr: string) {
-  if (!dateStr) return ''
+async function fetchData() {
+  pending.value = true
   try {
-    return new Date(dateStr).toLocaleDateString('fr-FR', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric'
-    })
+    payouts.value = await fetchAll('/driver-payouts/')
   } catch {
-    return dateStr
+    showToast('error', 'Erreur', 'Impossible de charger les demandes de retrait.')
+  } finally {
+    pending.value = false
   }
 }
 
-function formatDateTime(dateStr: string) {
-  if (!dateStr) return ''
-  try {
-    return new Date(dateStr).toLocaleDateString('fr-FR', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-  } catch {
-    return dateStr
-  }
-}
+onMounted(fetchData)
 </script>

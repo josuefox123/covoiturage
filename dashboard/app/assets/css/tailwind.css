@@ -66,6 +66,9 @@
   .row-action-warning {
     @apply hover:bg-warning-light hover:text-warning-dark;
   }
+  .row-action-success {
+    @apply hover:bg-success-light hover:text-success;
+  }
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-primary text-white text-sm font-bold shadow-active transition-colors;
     @apply hover:bg-primary-dark disabled:opacity-60;

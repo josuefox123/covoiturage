@@ -1,10 +1,13 @@
 <!--
 ==========================================================
 Fichier :
-index.vue
+index.vue (notifications)
 
 Description :
-Composant / Vue de l'application Dashboard Zemy.
+Notifications envoyées aux utilisateurs : envoi (à une personne ou à tous),
+liste complète avec recherche (titre, message, destinataire), type (globale
+ou privée), lecture, période d'envoi, tri, sélection, suppression en groupe,
+rapport Excel / PDF et fiche détaillée.
 
 Projet :
 Zemy
@@ -20,413 +23,341 @@ Zemy
       @close="toast.show = false"
     />
 
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-      <h1 class="text-2xl font-bold text-text">Notifications</h1>
-      <button @click="openModal" class="px-4 py-2 bg-primary text-white font-medium rounded-lg hover:bg-primary/90 transition-colors flex items-center">
-        <Icon name="ph:paper-plane-right" class="mr-2 w-5 h-5" />
-        Envoyer une notification
+    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-5">
+      <div>
+        <h1 class="text-2xl sm:text-3xl text-text">Notifications</h1>
+        <p class="text-sm text-textMuted mt-0.5">{{ sousTitre }}</p>
+      </div>
+      <button class="btn-primary self-start sm:self-auto" @click="openModal">
+        <Icon name="ph:paper-plane-right-bold" class="w-4 h-4" /> Envoyer une notification
       </button>
     </div>
 
-    <!-- Stats & Filters -->
-    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-6">
-      <div class="lg:col-span-1 bg-card rounded-xl p-6 border border-border shadow-sm flex items-center justify-between">
-        <div>
-          <p class="text-sm font-medium text-textMuted mb-1">Total envoyées</p>
-          <div class="flex items-center gap-3">
-            <h3 class="text-3xl font-bold text-text">{{ notifications.length }}</h3>
-            <span class="px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold">
-              {{ notifications.length }} notifications
-            </span>
-          </div>
-        </div>
-        <div class="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-          <Icon name="ph:megaphone" class="w-6 h-6" />
-        </div>
-      </div>
+    <div class="bg-card rounded-card shadow-card overflow-hidden">
+      <TableToolbar
+        :table="table"
+        search-placeholder="Titre, message, destinataire…"
+        period-label="Date d'envoi"
+        :loading="pending"
+        @export="exporter"
+        @refresh="fetchData"
+      >
+        <template #filters>
+          <select v-model="typeFilter" class="filter-select" :class="{ 'is-active': typeFilter !== 'all' }" aria-label="Type">
+            <option value="all">Globales et privées</option>
+            <option value="global">Globales (tous)</option>
+            <option value="private">Privées</option>
+          </select>
+          <select v-model="readFilter" class="filter-select" :class="{ 'is-active': readFilter !== 'all' }" aria-label="Lecture">
+            <option value="all">Lues et non lues</option>
+            <option value="read">Lues</option>
+            <option value="unread">Non lues</option>
+          </select>
+        </template>
+      </TableToolbar>
 
-      <div class="lg:col-span-3 bg-card rounded-xl p-6 border border-border shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
-        <div class="flex flex-wrap items-center gap-2">
-          <button v-for="f in ['all', 'global', 'private', 'read', 'unread']" :key="f" 
-            @click="filter = f"
-            class="px-4 py-2 rounded-lg text-sm font-medium transition-colors border"
-            :class="filter === f ? 'bg-primary/10 border-primary/20 text-primary' : 'bg-background border-border text-textMuted hover:text-text hover:bg-border/50'">
-            {{ filterLabels[f] }}
-          </button>
-        </div>
-        <div class="relative w-full sm:w-64">
-          <Icon name="ph:magnifying-glass" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-textMuted" />
-          <input 
-            v-model="search" 
-            type="text" 
-            placeholder="Rechercher..." 
-            class="w-full pl-10 pr-4 py-2 rounded-lg border border-border bg-background text-text focus:outline-none focus:ring-2 focus:ring-primary/20"
-          >
-        </div>
-      </div>
+      <TableGrid
+        :table="table"
+        :loading="pending"
+        :row-label="(n) => n.title"
+        empty-title="Aucune notification"
+        empty-text="Les notifications envoyées apparaîtront ici."
+        empty-icon="ph:bell-slash"
+        @row-click="(n) => (detail = n)"
+      >
+        <template #cell-date="{ row }">
+          <p class="text-text whitespace-nowrap">{{ formatDate(row.created_at) }}</p>
+          <p class="text-xs text-textMuted">{{ timeAgo(row.created_at) }}</p>
+        </template>
+        <template #cell-recipient="{ row }">
+          <span class="inline-flex items-center gap-2 min-w-0">
+            <Icon :name="row.user ? 'ph:user' : 'ph:users-three'" class="w-4 h-4 shrink-0" :class="row.user ? 'text-primary' : 'text-secondary'" />
+            <span class="truncate max-w-[180px]" :class="row.user ? 'text-text' : 'font-semibold text-secondary'">{{ destinataire(row) }}</span>
+          </span>
+        </template>
+        <template #cell-content="{ row }">
+          <p class="font-semibold text-text truncate max-w-[320px]">{{ row.title }}</p>
+          <p class="text-xs text-textMuted truncate max-w-[320px]" :title="row.message">{{ row.message }}</p>
+        </template>
+        <template #cell-read="{ row }">
+          <TableBadge :tone="row.is_read ? 'success' : 'warning'">{{ row.is_read ? 'Lue' : 'Non lue' }}</TableBadge>
+        </template>
+        <template #actions="{ row }">
+          <button class="row-action row-action-danger" title="Supprimer" @click="ouvrirSuppression([row])"><Icon name="ph:trash" class="w-5 h-5" /></button>
+        </template>
+      </TableGrid>
+
+      <TablePagination :table="table" />
     </div>
+    <div class="h-20"></div>
 
-    <!-- List -->
-    <div class="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm">
-          <thead class="bg-background/50 text-textLight border-b border-border">
-            <tr>
-              <th class="px-6 py-4 font-semibold">Date</th>
-              <th class="px-6 py-4 font-semibold">Destinataire</th>
-              <th class="px-6 py-4 font-semibold">Contenu</th>
-              <th class="px-6 py-4 font-semibold">Statut</th>
-              <th class="px-6 py-4 font-semibold text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            <template v-if="pending">
-              <tr v-for="i in 5" :key="'skel'+i" class="animate-pulse">
-                <td class="px-6 py-4"><div class="h-4 bg-border rounded w-24 mb-2"></div><div class="h-3 bg-border rounded w-16"></div></td>
-                <td class="px-6 py-4"><div class="h-6 bg-border rounded-full w-32"></div></td>
-                <td class="px-6 py-4"><div class="h-4 bg-border rounded w-48 mb-2"></div><div class="h-3 bg-border rounded w-64"></div></td>
-                <td class="px-6 py-4"><div class="h-6 bg-border rounded-full w-16"></div></td>
-                <td class="px-6 py-4"><div class="h-8 bg-border rounded w-16 ml-auto"></div></td>
-              </tr>
-            </template>
-            <tr v-else-if="paginatedNotifications.length === 0" class="text-center">
-              <td colspan="5" class="py-12 text-textMuted">
-                <Icon name="ph:bell-slash" class="w-12 h-12 mx-auto mb-3 opacity-20" />
-                <p>Aucune notification trouvée.</p>
-              </td>
-            </tr>
-            <tr v-for="notif in paginatedNotifications" :key="notif.id" class="hover:bg-background/50 transition-colors group">
-              <td class="px-6 py-4 whitespace-nowrap">
-                <p class="font-semibold text-text">{{ timeAgo(notif.created_at) }}</p>
-                <p class="text-xs text-textMuted">{{ new Date(notif.created_at).toLocaleString('fr-FR') }}</p>
-              </td>
-              <td class="px-6 py-4">
-                <div class="flex items-center gap-2">
-                  <Icon :name="notif.user ? 'ph:user' : 'ph:users'" class="w-5 h-5 text-primary" />
-                  <div>
-                    <span v-if="!notif.user" class="font-semibold text-text">Notification globale</span>
-                    <span v-else class="font-semibold text-text">Notification privée</span>
-                    <p class="text-xs text-textMuted mt-0.5">
-                      {{ notif.user ? getUserName(notif) : `${users.length} utilisateurs` }}
-                    </p>
-                  </div>
-                </div>
-              </td>
-              <td class="px-6 py-4">
-                <p class="font-semibold text-text">{{ notif.title }}</p>
-                <p class="text-textMuted text-xs mt-1 max-w-sm truncate" :title="notif.message">{{ notif.message }}</p>
-              </td>
-              <td class="px-6 py-4">
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full border" 
-                  :class="notif.is_read ? 'bg-success/10 border-success/20 text-success' : 'bg-warning/10 border-warning/20 text-warningDark'">
-                  <span class="w-1.5 h-1.5 rounded-full" :class="notif.is_read ? 'bg-success' : 'bg-warning'"></span>
-                  {{ notif.is_read ? 'Lue' : 'Non lue' }}
-                </span>
-              </td>
-              <td class="px-6 py-4 text-right">
-                <div class="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <button @click="viewNotification(notif)" class="p-2 text-textLight hover:text-primary hover:bg-primary/10 rounded-lg transition-colors" title="Voir">
-                    <Icon name="ph:eye" class="w-4 h-4" />
-                  </button>
-                  <button @click="confirmDelete(notif.id)" class="p-2 text-textLight hover:text-error hover:bg-error/10 rounded-lg transition-colors" title="Supprimer">
-                    <Icon name="ph:trash" class="w-4 h-4" />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+    <TableBulkBar :table="table" @export="exporter">
+      <button class="bulk-btn bulk-btn-danger" @click="ouvrirSuppression(table.selectedRows.value)"><Icon name="ph:trash" class="w-4 h-4" /> Supprimer</button>
+    </TableBulkBar>
+
+    <TableBulkModal
+      :show="suppression.length > 0"
+      :title="suppression.length > 1 ? 'Supprimer les notifications sélectionnées ?' : 'Supprimer cette notification ?'"
+      description="Elles disparaissent de l'application des destinataires. Cette action est définitive."
+      confirm-label="Supprimer"
+      tone="danger"
+      icon="ph:trash"
+      :require-text="suppression.length > 1 ? 'SUPPRIMER' : ''"
+      :rows="suppression"
+      :item-label="(n) => n.title"
+      :action="(n) => fetchApi(`/notifications/${n.id}/`, { method: 'DELETE' })"
+      @close="suppression = []"
+      @done="apresSuppression"
+    />
+
+    <TableDrawer
+      :show="!!detail"
+      :title="detail?.title || ''"
+      :subtitle="detail ? `Envoyée le ${formatDate(detail.created_at, true)}` : ''"
+      icon="ph:bell-ringing-fill"
+      :badges="detail ? [{ label: detail.user ? 'Privée' : 'Globale', tone: detail.user ? 'primary' : 'info' }, { label: detail.is_read ? 'Lue' : 'Non lue', tone: detail.is_read ? 'success' : 'warning' }] : []"
+      :sections="detailSections"
+      @close="detail = null"
+    >
+      <div v-if="detail">
+        <h3 class="text-xs font-semibold text-textMuted mb-2">Message</h3>
+        <p class="rounded-2xl border border-border p-4 text-sm text-text whitespace-pre-wrap leading-relaxed">{{ detail.message }}</p>
       </div>
+      <template v-if="detail" #actions>
+        <button class="btn-danger" @click="ouvrirSuppression([detail]); detail = null"><Icon name="ph:trash" class="w-4 h-4" /> Supprimer</button>
+      </template>
+    </TableDrawer>
 
-      <!-- Pagination Controls -->
-      <div v-if="totalPages > 1" class="p-4 border-t border-border flex items-center justify-between">
-        <p class="text-sm text-textMuted">Affichage de {{ (currentPage - 1) * perPage + 1 }} à {{ Math.min(currentPage * perPage, filteredNotifications.length) }} sur {{ filteredNotifications.length }}</p>
-        <div class="flex items-center gap-2">
-          <button @click="currentPage--" :disabled="currentPage === 1" class="p-2 border border-border rounded-lg hover:bg-background disabled:opacity-50 transition-colors">
-            <Icon name="ph:caret-left" class="w-4 h-4" />
-          </button>
-          <span class="text-sm font-medium px-2">Page {{ currentPage }} / {{ totalPages }}</span>
-          <button @click="currentPage++" :disabled="currentPage === totalPages" class="p-2 border border-border rounded-lg hover:bg-background disabled:opacity-50 transition-colors">
-            <Icon name="ph:caret-right" class="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Modale d'envoi -->
+    <!-- Envoi d'une notification -->
     <Teleport to="body">
-      <div v-if="isModalOpen" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-        <div class="bg-card rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-border">
+      <div v-if="isModalOpen" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" @click.self="closeModal">
+        <div class="bg-card rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-border" role="dialog" aria-label="Nouvelle notification">
           <div class="p-6 border-b border-border flex justify-between items-center bg-background/50">
             <div class="flex items-center gap-3">
               <div class="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
                 <Icon name="ph:paper-plane-right" class="w-5 h-5" />
               </div>
-              <h2 class="text-xl font-bold text-text">Nouvelle Notification</h2>
+              <h2 class="text-xl font-bold text-text">Nouvelle notification</h2>
             </div>
-            <button @click="closeModal" class="p-2 text-textLight hover:bg-border/50 rounded-xl transition-colors">
+            <button class="p-2 text-textLight hover:bg-border/50 rounded-xl transition-colors" title="Fermer" @click="closeModal">
               <Icon name="ph:x" class="w-5 h-5" />
             </button>
           </div>
-          
+
           <div class="p-6 space-y-5">
             <div>
               <label class="block text-sm font-semibold text-text mb-2">Destinataire</label>
-              <select v-model="form.user" class="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 bg-background text-text transition-shadow">
-                <option :value="null">🌍 Tous les utilisateurs (Global)</option>
-                <option v-for="u in users" :key="u.id" :value="u.id">👤 {{ u.full_name || u.phone }} (ID: {{ u.id }})</option>
+              <input
+                v-model="rechercheDestinataire"
+                type="search"
+                placeholder="Chercher une personne (nom, téléphone)…"
+                class="w-full mb-2 px-4 py-2.5 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 bg-background text-sm"
+              >
+              <select v-model="form.user" class="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 bg-background text-text">
+                <option :value="null">Tous les utilisateurs ({{ users.length.toLocaleString('fr-FR') }})</option>
+                <option v-for="u in destinatairesProposes" :key="u.id" :value="u.id">{{ u.full_name || 'Sans nom' }} · {{ u.phone }}</option>
               </select>
             </div>
             <div>
               <label class="block text-sm font-semibold text-text mb-2">Titre <span class="text-error">*</span></label>
-              <input v-model="form.title" type="text" placeholder="Ex: Mise à jour, Offre spéciale..." class="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 bg-background text-text transition-shadow" />
+              <input v-model="form.title" type="text" maxlength="120" placeholder="Ex. : Nouvelle fonctionnalité, offre spéciale…" class="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 bg-background text-text">
             </div>
             <div>
               <label class="block text-sm font-semibold text-text mb-2">Message <span class="text-error">*</span></label>
-              <textarea v-model="form.message" rows="4" placeholder="Contenu de la notification..." class="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 bg-background text-text transition-shadow resize-none"></textarea>
+              <textarea v-model="form.message" rows="4" placeholder="Ce que la personne lira dans l'application…" class="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 bg-background text-text resize-none"></textarea>
             </div>
           </div>
-          
+
           <div class="p-6 border-t border-border flex justify-end gap-3 bg-background/50">
-            <button @click="closeModal" class="px-6 py-2.5 border border-border rounded-xl font-semibold text-text hover:bg-border/50 transition-colors">
-              Annuler
-            </button>
-            <button @click="submitNotification" :disabled="isSending" class="px-6 py-2.5 bg-primary text-white rounded-xl font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center shadow-sm shadow-primary/20">
-              <Icon v-if="isSending" name="ph:spinner" class="animate-spin mr-2 w-5 h-5" />
-              <Icon v-else name="ph:paper-plane-right" class="mr-2 w-5 h-5" />
-              Envoyer la notification
+            <button class="btn-secondary" @click="closeModal">Annuler</button>
+            <button class="btn-primary" :disabled="isSending" @click="submitNotification">
+              <Icon :name="isSending ? 'ph:spinner' : 'ph:paper-plane-right'" class="w-4 h-4" :class="{ 'animate-spin': isSending }" />
+              Envoyer
             </button>
           </div>
         </div>
       </div>
     </Teleport>
 
-    <!-- Modale de Confirmation -->
     <AlertModal
       :show="showConfirm"
-      title="Confirmation d'envoi"
+      title="Confirmer l'envoi"
       :message="confirmMessage"
       type="warning"
-      confirmText="Oui, envoyer"
-      cancelText="Annuler"
+      confirm-text="Oui, envoyer"
+      cancel-text="Annuler"
       :show-cancel="true"
       @confirm="handleConfirmSend"
       @close="showConfirm = false"
     />
-    
-    <!-- Modale de Suppression -->
-    <AlertModal
-      :show="showDeleteConfirm"
-      title="Supprimer la notification"
-      message="Êtes-vous sûr de vouloir supprimer cette notification ? Cette action est irréversible."
-      type="error"
-      confirmText="Supprimer"
-      cancelText="Annuler"
-      :show-cancel="true"
-      @confirm="handleConfirmDelete"
-      @close="showDeleteConfirm = false"
-    />
-    
-    <!-- Viewer Notification (Voir) -->
-    <Teleport to="body">
-      <div v-if="viewingNotif" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" @click.self="viewingNotif = null">
-        <div class="bg-card rounded-2xl shadow-2xl w-full max-w-md border border-border p-6">
-          <div class="flex justify-between items-start mb-6">
-            <h3 class="text-xl font-bold text-text pr-4">{{ viewingNotif.title }}</h3>
-            <button @click="viewingNotif = null" class="p-1 text-textMuted hover:text-text rounded-lg">
-              <Icon name="ph:x" class="w-5 h-5" />
-            </button>
-          </div>
-          <div class="space-y-4 mb-6">
-            <p class="text-text whitespace-pre-wrap">{{ viewingNotif.message }}</p>
-            <div class="bg-background/50 p-4 rounded-xl border border-border text-sm space-y-2">
-              <div class="flex justify-between">
-                <span class="text-textMuted font-medium">Destinataire:</span>
-                <span class="text-text font-semibold">{{ viewingNotif.user ? getUserName(viewingNotif) : 'Tous les utilisateurs' }}</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-textMuted font-medium">Date:</span>
-                <span class="text-text font-semibold">{{ new Date(viewingNotif.created_at).toLocaleString('fr-FR') }}</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-textMuted font-medium">Statut:</span>
-                <span class="text-text font-semibold" :class="viewingNotif.is_read ? 'text-success' : 'text-warning'">{{ viewingNotif.is_read ? 'Lue' : 'Non lue' }}</span>
-              </div>
-            </div>
-          </div>
-          <div class="flex justify-end">
-            <button @click="viewingNotif = null" class="px-5 py-2 bg-background border border-border rounded-xl font-semibold hover:bg-border/50 transition-colors">Fermer</button>
-          </div>
-        </div>
-      </div>
-    </Teleport>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, reactive, watch } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
+import { useDataTable, type Column, type DrawerSection } from '~/composables/useDataTable'
+import { useTableExport } from '~/composables/useTableExport'
+import { formatDate } from '~/utils/tableExport'
 
-// Import de la logique isolée dans le composable
-const { notifications, users, pending, fetchNotifications, sendNotification, deleteNotification } = useNotifications()
+useHead({ title: 'Notifications' })
 
-// Toast System
+const { fetchApi } = useApi()
+const { fetchAll } = useFetchAll()
+
+const notifications = ref<any[]>([])
+const users = ref<any[]>([])
+const pending = ref(true)
+const typeFilter = ref('all')
+const readFilter = ref('all')
+const detail = ref<any | null>(null)
+const suppression = ref<any[]>([])
 const toast = reactive({ show: false, type: 'success' as any, title: '', message: '' })
+
 function showToast(type: string, title: string, msg = '') {
   toast.type = type; toast.title = title; toast.message = msg; toast.show = true
 }
 
-// Filtres et Recherche
-const search = ref('')
-const filter = ref('all') // all, global, private, read, unread
-const filterLabels: Record<string, string> = {
-  all: 'Toutes',
-  global: 'Globales',
-  private: 'Privées',
-  read: 'Lues',
-  unread: 'Non lues'
+const usersParId = computed(() => new Map(users.value.map((u) => [String(u.id), u])))
+function destinataire(n: any) {
+  if (!n.user) return 'Tous les utilisateurs'
+  const u = n.user_details || usersParId.value.get(String(n.user))
+  return u?.full_name || u?.phone || u?.email || 'Utilisateur supprimé'
+}
+const timeAgo = (d: string) => {
+  if (!d) return ''
+  const minutes = Math.floor((Date.now() - new Date(d).getTime()) / 60000)
+  if (minutes < 1) return "À l'instant"
+  if (minutes < 60) return `Il y a ${minutes} min`
+  const heures = Math.floor(minutes / 60)
+  if (heures < 24) return `Il y a ${heures} h`
+  const jours = Math.floor(heures / 24)
+  return jours === 1 ? 'Hier' : `Il y a ${jours} jours`
 }
 
-// Pagination
-const currentPage = ref(1)
-const perPage = 10
+const columns: Column[] = [
+  { key: 'date', label: 'Envoyée le', sortable: true, value: (n) => n.created_at, exportValue: (n) => formatDate(n.created_at, true) },
+  { key: 'recipient', label: 'Destinataire', sortable: true, value: destinataire },
+  { key: 'content', label: 'Notification', sortable: true, value: (n) => n.title },
+  { key: 'message', label: 'Message', exportOnly: true, value: (n) => n.message },
+  { key: 'read', label: 'Lecture', sortable: true, value: (n) => (n.is_read ? 'Lue' : 'Non lue') },
+]
 
-const filteredNotifications = computed(() => {
-  let result = notifications.value || []
-  
-  if (filter.value === 'global') result = result.filter(n => !n.user)
-  if (filter.value === 'private') result = result.filter(n => n.user)
-  if (filter.value === 'read') result = result.filter(n => n.is_read)
-  if (filter.value === 'unread') result = result.filter(n => !n.is_read)
-  
-  if (search.value) {
-    const s = search.value.toLowerCase()
-    result = result.filter(n => 
-      n.title?.toLowerCase().includes(s) || 
-      n.message?.toLowerCase().includes(s)
-    )
+const table = useDataTable({
+  rows: notifications,
+  columns,
+  searchText: (n) => [n.title, n.message, destinataire(n)],
+  dateOf: (n) => n.created_at,
+  filter: computed(() => (n: any) =>
+    (typeFilter.value === 'all' || (typeFilter.value === 'global' ? !n.user : !!n.user))
+    && (readFilter.value === 'all' || (readFilter.value === 'read' ? n.is_read : !n.is_read))),
+  defaultSort: { key: 'date', dir: 'desc' },
+})
+
+const sousTitre = computed(() => {
+  const n = notifications.value.length
+  const nonLues = notifications.value.filter((x) => !x.is_read).length
+  return `${n.toLocaleString('fr-FR')} notification${n > 1 ? 's' : ''} · ${nonLues.toLocaleString('fr-FR')} non lue${nonLues > 1 ? 's' : ''}`
+})
+
+const exporter = useTableExport({
+  title: 'Notifications',
+  table,
+  periodName: 'Envoi',
+  filters: () => [
+    typeFilter.value !== 'all' && `Type : ${typeFilter.value === 'global' ? 'globales' : 'privées'}`,
+    readFilter.value !== 'all' && (readFilter.value === 'read' ? 'Lues' : 'Non lues'),
+  ],
+  totals: (rows) => [`${rows.length} notification${rows.length > 1 ? 's' : ''}`, `${rows.filter((n) => n.is_read).length} lue${rows.filter((n) => n.is_read).length > 1 ? 's' : ''}`],
+  onBlocked: () => showToast('warning', 'Rapport bloqué', 'Autorisez les fenêtres pop-up pour ce site, puis réessayez.'),
+})
+
+const detailSections = computed<DrawerSection[]>(() => {
+  const n = detail.value
+  if (!n) return []
+  const u = n.user ? (n.user_details || usersParId.value.get(String(n.user))) : null
+  return [
+    { title: 'Envoi', items: [
+      { label: 'Destinataire', value: destinataire(n), strong: true },
+      { label: 'Téléphone', value: u?.phone },
+      { label: 'Envoyée le', value: formatDate(n.created_at, true) },
+      { label: 'Lecture', value: n.is_read ? 'Lue' : 'Non lue', tone: n.is_read ? 'success' : 'warning' },
+    ] },
+  ]
+})
+
+function ouvrirSuppression(rows: any[]) {
+  suppression.value = [...rows]
+}
+
+function apresSuppression({ succeeded, failed }: { succeeded: any[]; failed: any[] }) {
+  table.removeRows(succeeded.map((n) => String(n.id)))
+  if (succeeded.length) {
+    const n = succeeded.length
+    showToast(failed.length ? 'warning' : 'success', `${n} notification${n > 1 ? 's' : ''} supprimée${n > 1 ? 's' : ''}`, failed.length ? `${failed.length} non supprimée${failed.length > 1 ? 's' : ''}.` : '')
   }
-  
-  return result
-})
+}
 
-const totalPages = computed(() => Math.ceil(filteredNotifications.value.length / perPage) || 1)
-
-const paginatedNotifications = computed(() => {
-  const start = (currentPage.value - 1) * perPage
-  return filteredNotifications.value.slice(start, start + perPage)
-})
-
-// Réinitialise la pagination si la recherche/filtre change
-watch([search, filter], () => {
-  currentPage.value = 1
-})
-
-// Formulaire et Modale d'envoi
+// ── Envoi ─────────────────────────────────────────────────────────────────
 const isModalOpen = ref(false)
 const isSending = ref(false)
 const showConfirm = ref(false)
 const confirmMessage = ref('')
-const form = ref({ user: null, title: '', message: '' })
+const rechercheDestinataire = ref('')
+const form = ref<{ user: string | null; title: string; message: string }>({ user: null, title: '', message: '' })
 
-const resetForm = () => {
+const destinatairesProposes = computed(() => {
+  const q = rechercheDestinataire.value.trim().toLowerCase()
+  const tries = [...users.value].sort((a, b) => String(a.full_name || a.phone).localeCompare(String(b.full_name || b.phone), 'fr'))
+  if (!q) return tries.slice(0, 300)
+  return tries.filter((u) => `${u.full_name || ''} ${u.phone || ''} ${u.email || ''}`.toLowerCase().includes(q)).slice(0, 300)
+})
+
+function openModal() {
   form.value = { user: null, title: '', message: '' }
-}
-
-const openModal = () => {
-  resetForm()
+  rechercheDestinataire.value = ''
   isModalOpen.value = true
 }
-
-const closeModal = () => {
+function closeModal() {
   isModalOpen.value = false
 }
 
-const submitNotification = () => {
-  if (!form.value.title.trim()) {
-    return showToast('error', 'Erreur', 'Veuillez saisir un titre')
-  }
-  if (!form.value.message.trim()) {
-    return showToast('error', 'Erreur', 'Veuillez saisir un message')
-  }
-  
-  confirmMessage.value = form.value.user 
-    ? "Voulez-vous vraiment envoyer cette notification privée ?" 
-    : "Voulez-vous vraiment envoyer cette notification à TOUS les utilisateurs ?"
+function submitNotification() {
+  if (!form.value.title.trim()) return showToast('error', 'Titre manquant', 'Saisissez un titre.')
+  if (!form.value.message.trim()) return showToast('error', 'Message manquant', 'Saisissez un message.')
+  const u = form.value.user ? usersParId.value.get(String(form.value.user)) : null
+  confirmMessage.value = u
+    ? `Envoyer cette notification à ${u.full_name || u.phone} ?`
+    : `Envoyer cette notification à TOUS les utilisateurs (${users.value.length.toLocaleString('fr-FR')}) ?`
   showConfirm.value = true
 }
 
-const handleConfirmSend = async () => {
+async function handleConfirmSend() {
   showConfirm.value = false
   isSending.value = true
-  
   try {
-    await sendNotification(form.value)
-    showToast('success', 'Succès', 'Notification envoyée avec succès.')
+    await fetchApi('/notifications/', { method: 'POST', body: { ...form.value, title: form.value.title.trim(), message: form.value.message.trim() } })
+    showToast('success', 'Notification envoyée')
     closeModal()
-    await fetchNotifications()
+    await fetchData()
   } catch (err: any) {
-    console.error(err)
-    showToast('error', 'Erreur', err?.data?.detail || err?.message || "Une erreur est survenue lors de l'envoi.")
+    showToast('error', "Échec de l'envoi", err?.data?.detail || err?.data?.error || "Une erreur est survenue pendant l'envoi.")
   } finally {
     isSending.value = false
   }
 }
 
-// Voir & Supprimer
-const viewingNotif = ref<any>(null)
-const viewNotification = (n: any) => {
-  viewingNotif.value = n
-}
-
-const showDeleteConfirm = ref(false)
-const notifToDelete = ref<number | null>(null)
-
-const confirmDelete = (id: number) => {
-  notifToDelete.value = id
-  showDeleteConfirm.value = true
-}
-
-const handleConfirmDelete = async () => {
-  if (!notifToDelete.value) return
-  
+async function fetchData() {
+  pending.value = true
   try {
-    await deleteNotification(notifToDelete.value)
-    showToast('success', 'Succès', 'Notification supprimée avec succès.')
-    await fetchNotifications()
-  } catch (err: any) {
-    showToast('error', 'Erreur', 'Impossible de supprimer cette notification.')
+    const [n, u] = await Promise.all([fetchAll('/notifications/'), fetchAll('/users/')])
+    notifications.value = n
+    users.value = u
+  } catch {
+    showToast('error', 'Erreur', 'Impossible de charger les notifications.')
   } finally {
-    showDeleteConfirm.value = false
-    notifToDelete.value = null
+    pending.value = false
   }
 }
 
-const getUserName = (notif: any) => {
-  if (notif.user_details) {
-    return notif.user_details.full_name || notif.user_details.phone || notif.user_details.email || `Utilisateur #${notif.user}`
-  }
-  const u = users.value.find((usr: any) => usr.id === notif.user)
-  if (u) {
-    return u.full_name || u.phone || u.email || `Utilisateur #${notif.user}`
-  }
-  return `Utilisateur #${notif.user}`
-}
-
-// Time formatter
-const timeAgo = (dateStr: string) => {
-  if (!dateStr) return ''
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const minutes = Math.floor(diff / 60000)
-  if (minutes < 1) return 'À l\'instant'
-  if (minutes < 60) return `Il y a ${minutes} min`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `Il y a ${hours} h`
-  const days = Math.floor(hours / 24)
-  if (days === 1) return 'Hier'
-  return new Date(dateStr).toLocaleDateString('fr-FR')
-}
-
-onMounted(() => {
-  fetchNotifications()
-})
+onMounted(fetchData)
 </script>
