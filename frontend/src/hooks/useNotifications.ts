@@ -245,6 +245,7 @@ export function useNotifications() {
                     driver_price: parseInt(data.driver_price || '0') || undefined,
                     commission: parseInt(data.commission || '0') || undefined,
                     total_to_pay: parseInt(data.total_to_pay || '0') || undefined,
+                    driver_amount: data.driver_amount !== undefined && data.driver_amount !== '' ? parseInt(data.driver_amount) : undefined,
                   }
                 });
               } else if (data?.type === 'booking_accepted_passenger' || data?.type === 'booking_rejected_passenger') {
@@ -291,6 +292,7 @@ export function useNotifications() {
                     driver_price: parseInt(data.driver_price || '0') || undefined,
                     commission: parseInt(data.commission || '0') || undefined,
                     total_to_pay: parseInt(data.total_to_pay || '0') || undefined,
+                    driver_amount: data.driver_amount !== undefined && data.driver_amount !== '' ? parseInt(data.driver_amount) : undefined,
                   }
                 });
               }

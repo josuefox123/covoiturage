@@ -155,6 +155,8 @@ class BookingViewSet(viewsets.ModelViewSet):
                 'seats_booked': str(booking.seats_booked),
                 'total_amount': str(booking.total_amount),
                 'driver_price': str(pricing_res.driver_price),
+                # Ce que reçoit le conducteur pour toutes les places (sans les frais Zemy)
+                'driver_amount': str(pricing_res.driver_amount),
                 'commission': str(pricing_res.commission),
                 'total_to_pay': str(pricing_res.total_to_pay),
                 'pickup_surcharge': str(booking.pickup_surcharge or 0),

@@ -211,6 +211,24 @@ export default function BookingRequestModal() {
     setProposerPrix(false);
   }, [booking?.id]);
 
+  // Montant pour le conducteur : toujours celui calculé par le serveur, pour toutes les
+  // places et sans les frais Zemy (driver_amount). S'il manque (notification incomplète),
+  // on redemande la réservation au lieu de deviner à partir du prix payé par le passager.
+  useEffect(() => {
+    if (!visible || !booking?.id || booking.pricing_breakdown?.driver_amount != null) return;
+    let annule = false;
+    const id = booking.id;
+    authFetch(`/bookings/${id}/`)
+      .then((res: any) => {
+        if (annule || !res?.pricing_breakdown) return;
+        setBooking((b) => (b && b.id === id ? { ...b, pricing_breakdown: res.pricing_breakdown } : b));
+        setQueue((q) => q.map((x) => (x.id === id ? { ...x, pricing_breakdown: res.pricing_breakdown } : x)));
+      })
+      .catch(() => {});
+    return () => { annule = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, booking?.id, booking?.pricing_breakdown?.driver_amount]);
+
   // Répondre à la demande (Accept / Reject)
   const handleResponse = async (statusType: 'accept' | 'reject', customPrice?: number) => {
     if (!booking) return;
@@ -322,8 +340,8 @@ export default function BookingRequestModal() {
     || (booking.pickup_surcharge || 0) + (booking.dropoff_surcharge || 0) > 0);
   const afficherSupplement = optionDemandee || proposerPrix;
 
-  const driverPrice = booking.pricing_breakdown?.driver_price ?? 
-    (booking.total_amount ? (booking.total_amount > 50000 ? Math.round(booking.total_amount / booking.seats_booked) : booking.total_amount) : 100);
+  const places = booking.seats_booked || 1;
+  const montantConducteur = booking.pricing_breakdown?.driver_amount ?? null;
 
   return (
     <Modal
@@ -425,8 +443,11 @@ export default function BookingRequestModal() {
                   <Text style={styles.detailValue}>{booking.seats_booked}</Text>
                 </View>
                 <View style={[styles.detailBox, { flex: 1.4 }]}>
-                  <Text style={styles.detailLabel} numberOfLines={1}>Transport</Text>
-                  <Text style={styles.detailValue} numberOfLines={1} adjustsFontSizeToFit>{formatPrice(driverPrice, 'F')}</Text>
+                  <Text style={styles.detailLabel} numberOfLines={1}>Vous recevez</Text>
+                  <Text style={styles.detailValue} numberOfLines={1} adjustsFontSizeToFit>
+                    {montantConducteur != null ? formatPrice(montantConducteur, 'F') : '…'}
+                  </Text>
+                  <Text style={styles.detailSous} numberOfLines={1}>pour {places} place{places > 1 ? 's' : ''}</Text>
                 </View>
                 {afficherSupplement && (
                   <View style={[styles.detailBox, { flex: 1.6 }]}>
@@ -449,9 +470,6 @@ export default function BookingRequestModal() {
               )}
 
               <View style={{ marginTop: 12, alignItems: 'center', width: '100%' }}>
-                <Text style={styles.totalTexte}>
-                  Total proposé : {formatPrice((driverPrice * booking.seats_booked) + (afficherSupplement ? (parseInt(pricePerSeatInput) || 0) : 0))}
-                </Text>
                 {afficherSupplement ? (
                   <Text style={styles.aideTexte}>
                     {optionDemandee
@@ -624,6 +642,12 @@ const styles = StyleSheet.create({
     color: '#1F2937',
     marginTop: 4,
   },
+  detailSous: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '600',
+    marginTop: 2,
+  },
   supplementInput: {
     alignSelf: 'stretch',
     fontSize: 16,
@@ -645,12 +669,6 @@ const styles = StyleSheet.create({
     color: '#92400E',
     textAlign: 'center',
     paddingHorizontal: 8,
-  },
-  totalTexte: {
-    fontSize: 14,
-    color: '#1E293B',
-    fontWeight: '700',
-    textAlign: 'center',
   },
   aideTexte: {
     fontSize: 12,
