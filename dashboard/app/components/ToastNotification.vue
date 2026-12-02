@@ -4,7 +4,9 @@ Fichier :
 ToastNotification.vue
 
 Description :
-Composant / Vue de l'application Dashboard Zemy.
+Message bref en haut à droite (succès, erreur, avertissement, info), fermé
+automatiquement après quelques secondes. Un nouveau message affiché pendant
+qu'un autre est visible relance le délai (sinon il disparaissait aussitôt).
 
 Projet :
 Zemy
@@ -14,6 +16,8 @@ Zemy
   <Transition name="toast">
     <div
       v-if="isVisible"
+      role="status"
+      aria-live="polite"
       class="fixed top-5 right-5 z-[100] flex items-center space-x-3 px-4 py-3.5 rounded-xl shadow-lg border max-w-sm w-full"
       :class="typeConfig.bg"
     >
@@ -30,7 +34,7 @@ Zemy
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, onBeforeUnmount, watch } from 'vue'
 const props = defineProps<{
   show?: boolean
   modelValue?: boolean
@@ -76,13 +80,28 @@ const typeConfig = computed(() => {
   }
   return map[props.type || 'info']
 })
-watch(isVisible, (val) => {
-  if (val && (props.duration || 3500)) {
-    setTimeout(() => {
+let minuterie: ReturnType<typeof setTimeout> | null = null
+const DUREE_MIN = 3500
+
+/** (Re)lance la fermeture automatique : à l'ouverture et à chaque nouveau message. */
+watch(
+  () => [isVisible.value, props.title, props.message, props.type],
+  () => {
+    if (minuterie) clearTimeout(minuterie)
+    minuterie = null
+    if (!isVisible.value) return
+    // Les messages longs (erreurs détaillées) restent un peu plus longtemps à l'écran
+    const duree = props.duration || Math.max(DUREE_MIN, 2000 + (props.message || '').length * 45)
+    minuterie = setTimeout(() => {
       emit('close')
       emit('update:modelValue', false)
-    }, props.duration || 3500)
-  }
+    }, duree)
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  if (minuterie) clearTimeout(minuterie)
 })
 </script>
 
