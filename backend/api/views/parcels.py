@@ -41,6 +41,7 @@ User = get_user_model()
 
 import firebase_admin
 from firebase_admin import credentials, auth as firebase_auth
+from api.textes.lieux import lieu_lisible
 
 try:
     if not firebase_admin._apps:
@@ -154,7 +155,7 @@ class ParcelViewSet(viewsets.ModelViewSet):
         try:
             import urllib.parse
             amount_to_pay = max(100, int(parcel.zemy_commission))
-            description = f"Envoi de colis {parcel.ride.departure_location} -> {parcel.ride.arrival_location}"
+            description = f"Envoi de colis {lieu_lisible(parcel.ride.departure_location)} -> {lieu_lisible(parcel.ride.arrival_location)}"
             
             import time
             # Construire l'URL absolue vers notre page de checkout de paiement

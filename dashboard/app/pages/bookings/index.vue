@@ -58,7 +58,7 @@ Zemy
             <select v-model="formData.ride" required class="w-full px-3 py-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20" :disabled="formModal.isEdit">
               <option value="" disabled>Sélectionner un trajet</option>
               <option v-for="r in rides" :key="r.id" :value="r.id">
-                {{ r.departure_location }} -> {{ r.arrival_location }} ({{ r.departure_date }})
+                {{ lieuLisible(r.departure_location) }} -> {{ lieuLisible(r.arrival_location) }} ({{ r.departure_date }})
               </option>
             </select>
           </div>
@@ -229,7 +229,7 @@ function showToast(type: string, title: string, msg = '') {
 }
 
 // --- Présentation ---
-const ville = (lieu?: string) => (lieu || '—').replace(/,\s*Bénin$/i, '')
+const ville = (lieu?: string) => (lieuLisible(lieu) || '—').replace(/,\s*Bénin$/i, '')
 const trajet = (b: any) => `${ville(b.departure_location || b.ride_details?.departure_location)} → ${ville(b.arrival_location || b.ride_details?.arrival_location)}`
 const label = (b: any) => `${trajet(b)} (${b.passenger_details?.full_name || b.passenger_details?.phone || 'passager'})`
 const montant = (b: any) => Number(b.pricing_breakdown?.total_to_pay ?? b.portion_price ?? 0) || 0
@@ -327,8 +327,8 @@ const detailSections = computed<DrawerSection[]>(() => {
   const pb = b.pricing_breakdown || {}
   const sections: DrawerSection[] = [
     { title: 'Trajet', items: [
-      { label: 'Départ', value: b.departure_location || r.departure_location },
-      { label: 'Arrivée', value: b.arrival_location || r.arrival_location },
+      { label: 'Départ', value: lieuLisible(b.departure_location || r.departure_location) },
+      { label: 'Arrivée', value: lieuLisible(b.arrival_location || r.arrival_location) },
       { label: 'Date', value: r.departure_date ? `${formatDate(r.departure_date)} à ${r.departure_time?.slice(0, 5)}` : null },
       { label: 'Conducteur', value: r.driver_details?.full_name || r.driver_details?.phone },
       { label: 'Véhicule', value: r.vehicle_details ? `${r.vehicle_details.brand_model} (${r.vehicle_details.license_plate})` : null },

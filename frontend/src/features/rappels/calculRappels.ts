@@ -20,6 +20,7 @@
  * ==============================================================
  */
 import { formatPrice } from '../../utils/money';
+import { nomLieu } from '@/src/utils/lieu';
 
 export type Urgence = 'critique' | 'haute' | 'info';
 
@@ -54,7 +55,7 @@ const ORDRE_URGENCE: Record<Urgence, number> = { critique: 0, haute: 1, info: 2 
 /** Ville courte : « Cotonou » pour « Étoile Rouge, Cotonou, Bénin ». */
 export function villeCourte(lieu?: string | null): string {
   if (!lieu) return '';
-  const parties = lieu.split(',').map((p) => p.trim()).filter(Boolean);
+  const parties = nomLieu(lieu).split(',').map((p) => p.trim()).filter(Boolean);
   const pays = /^(b[ée]nin|togo|nigeria|ghana)$/i;
   const utiles = parties.filter((p) => !pays.test(p));
   return (utiles[0] || parties[0] || '').slice(0, 40);

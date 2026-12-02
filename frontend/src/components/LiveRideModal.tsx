@@ -31,6 +31,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { usePathname, useSegments, useRouter } from 'expo-router';
 import { useSuiviDirect, Participant, distanceMetres } from '../features/suivi-direct/useSuiviDirect';
 import PanneauQuiEstOu from '../features/suivi-direct/PanneauQuiEstOu';
+import { nomLieu } from '@/src/utils/lieu';
 
 // ============================================================
 // CONSTANTS & CONFIGURATION
@@ -141,7 +142,8 @@ function decodeGooglePolyline(encoded: string): [number, number][] {
  */
 async function geocodeBenin(place: string): Promise<Coords | null> {
   try {
-    const query = encodeURIComponent(`${place}, Bénin`);
+    // Sans la précision « ||| » (sinon Google ne trouve pas l'adresse)
+    const query = encodeURIComponent(`${nomLieu(place)}, Bénin`);
     const resp = await fetch(
       `https://maps.googleapis.com/maps/api/geocode/json?address=${query}&components=country:bj&key=${GOOGLE_MAPS_KEY}&language=fr`
     );
@@ -1731,8 +1733,8 @@ export default function LiveRideModal() {
 
   // ⚠️ Trajet dans la fenêtre live mais pas encore confirmé
   if (!activeRide && pendingConfirmationRide) {
-    const dep = pendingConfirmationRide.departure_location?.split(',')[0] || '';
-    const arr = pendingConfirmationRide.arrival_location?.split(',')[0] || '';
+    const dep = nomLieu(pendingConfirmationRide.departure_location, { court: true });
+    const arr = nomLieu(pendingConfirmationRide.arrival_location, { court: true });
 
     const handleConfirmDeparture = async (confirmed: boolean) => {
       if (confirmingDeparture) return;
@@ -1884,8 +1886,8 @@ export default function LiveRideModal() {
                     {activeRide.status === 'started' && activeStep?.instruction
                       ? activeStep.instruction
                       : activeRide.status === 'started'
-                      ? `Continuer vers l'arrivée à ${activeRide.arrival_location.split(',')[0]}`
-                      : `Démarrer le trajet vers ${activeRide.arrival_location.split(',')[0]}`}
+                      ? `Continuer vers l'arrivée à ${nomLieu(activeRide.arrival_location, { court: true })}`
+                      : `Démarrer le trajet vers ${nomLieu(activeRide.arrival_location, { court: true })}`}
                   </Text>
                   <Text style={styles.guidageDistance}>
                     {activeStep?.distanceText ? `Dans ${activeStep.distanceText}` : 'Suivre le tracé bleu Zemy'}

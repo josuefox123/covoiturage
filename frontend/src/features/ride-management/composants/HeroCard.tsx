@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFadeSlide } from './AnimationsGestion';
 import { C, SHlg } from './theme-gestion';
+import { nomLieu } from '@/src/utils/lieu';
 
 interface HeroCardProps {
   ride: any;
@@ -34,8 +35,8 @@ function fmtDuration(mins?: number) {
 export function HeroCard({ ride }: HeroCardProps) {
   const anim = useFadeSlide(100);
   const si = getStatusInfo(ride.status);
-  const depCity = ride.departure_location?.split(',')[0] || 'Départ';
-  const arrCity = ride.arrival_location?.split(',')[0] || 'Arrivée';
+  const depCity = nomLieu(ride.departure_location, { court: true, defaut: 'Départ' });
+  const arrCity = nomLieu(ride.arrival_location, { court: true, defaut: 'Arrivée' });
 
   return (
     <Animated.View style={[anim, { marginBottom: 16 }]}>

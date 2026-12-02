@@ -2,6 +2,7 @@
 import os
 from fpdf import FPDF  # type: ignore
 from django.conf import settings
+from api.textes.lieux import lieu_lisible
 
 class ZemyPDF(FPDF):
     def __init__(self, title_text="DOCUMENT ZEMY", *args, **kwargs):
@@ -127,9 +128,9 @@ def generate_passenger_receipt(booking) -> bytes:
     pdf.set_font("helvetica", "", 10)
     pdf.set_text_color(31, 41, 55)
     pdf.set_x(18)
-    pdf.cell(0, 5, f"Départ : {booking.departure_location}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 5, f"Départ : {lieu_lisible(booking.departure_location)}", new_x="LMARGIN", new_y="NEXT")
     pdf.set_x(18)
-    pdf.cell(0, 5, f"Destination : {booking.arrival_location}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 5, f"Destination : {lieu_lisible(booking.arrival_location)}", new_x="LMARGIN", new_y="NEXT")
     pdf.set_x(18)
     # Formatting date
     ride_date = booking.ride.departure_date.strftime("%d/%m/%Y") if hasattr(booking.ride.departure_date, 'strftime') else str(booking.ride.departure_date)
@@ -162,7 +163,7 @@ def generate_passenger_receipt(booking) -> bytes:
     price_per_seat = booking.passenger_proposed_price or booking.ride.price_per_seat or 0
     total_fare = price_per_seat * booking.seats_booked
     
-    pdf.cell(100, 8, f"Réservation Trajet : {booking.departure_location.split(',')[0]} -> {booking.arrival_location.split(',')[0]}", 1, 0, "L")
+    pdf.cell(100, 8, f"Réservation Trajet : {lieu_lisible(booking.departure_location).split(',')[0]} -> {lieu_lisible(booking.arrival_location).split(',')[0]}", 1, 0, "L")
     pdf.cell(30, 8, f"{price_per_seat} FCFA", 1, 0, "C")
     pdf.cell(20, 8, str(booking.seats_booked), 1, 0, "C")
     pdf.cell(30, 8, f"{total_fare} FCFA", 1, 1, "R")
@@ -240,7 +241,7 @@ def generate_driver_confirmation(booking) -> bytes:
     pdf.set_x(18)
     pdf.cell(0, 5, f"Téléphone du passager : {booking.passenger.phone}", new_x="LMARGIN", new_y="NEXT")
     pdf.set_x(18)
-    pdf.cell(0, 5, f"Itinéraire Passager : {booking.departure_location} -> {booking.arrival_location}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 5, f"Itinéraire Passager : {lieu_lisible(booking.departure_location)} -> {lieu_lisible(booking.arrival_location)}", new_x="LMARGIN", new_y="NEXT")
     pdf.set_x(18)
     pdf.cell(0, 5, f"Nombre de places réservées : {booking.seats_booked} place(s)", new_x="LMARGIN", new_y="NEXT")
     

@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../styles/theme';
 import { useAuth } from '../context/AuthContext';
 import * as Speech from 'expo-speech';
+import { nomLieu } from '@/src/utils/lieu';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -75,7 +76,7 @@ export default function BookingRequestModal() {
   const startAlerts = (passengerName: string, from: string, to: string) => {
     stopAlerts();
 
-    const speakText = `Vous avez une nouvelle demande de réservation de ${passengerName} pour le trajet ${from.split(',')[0]} vers ${to.split(',')[0]}.`;
+    const speakText = `Vous avez une nouvelle demande de réservation de ${passengerName} pour le trajet ${nomLieu(from, { court: true })} vers ${nomLieu(to, { court: true })}.`;
     
     Speech.speak(speakText, { language: 'fr', pitch: 1.0, rate: 0.9 });
     Vibration.vibrate([0, 500, 200, 500, 200, 500]);

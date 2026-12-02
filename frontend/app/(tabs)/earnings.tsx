@@ -24,6 +24,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 import HistoriqueRetraits from '../../src/features/gains/HistoriqueRetraits';
 import { messageRetraitClair } from '../../src/features/gains/messagesRetrait';
+import { nomLieu } from '@/src/utils/lieu';
 
 /** Minimum d'un retrait Mobile Money (imposé par FeexPay, vérifié aussi par le serveur). */
 const RETRAIT_MINIMUM = 50;
@@ -143,8 +144,8 @@ function RideEarningCard({ item }: { item: RideEarning }) {
   const [expanded, setExpanded] = useState(false);
   const hasPayouts = Array.isArray(item.payouts) && item.payouts.length > 0;
 
-  const depCity = (item.departure_location || 'Départ').split(',')[0].trim();
-  const arrCity = (item.arrival_location || 'Arrivée').split(',')[0].trim();
+  const depCity = nomLieu(item.departure_location, { court: true, defaut: 'Départ' });
+  const arrCity = nomLieu(item.arrival_location, { court: true, defaut: 'Arrivée' });
 
   return (
     <View style={styles.txCard}>

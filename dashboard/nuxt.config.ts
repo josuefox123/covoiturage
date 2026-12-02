@@ -11,6 +11,19 @@
  * ==============================================================
  */
 // https://nuxt.com/docs/api/configuration/nuxt-config
+
+const env = ((globalThis as any).process?.env || {}) as Record<string, string | undefined>
+
+// Le site en ligne (zemy.sinustic.com) est construit par la CI GitLab, sans fichier .env
+// ni variable : il doit viser directement le serveur Zemy. En local, le fichier .env
+// (NUXT_PUBLIC_API_BASE=http://localhost:8000/api) garde la priorité.
+const API_PRODUCTION = 'https://zemybackend.sinustic.com/api'
+const buildDeProduction = Boolean(env.GITLAB_CI || env.CI) || env.NODE_ENV === 'production'
+const apiParDefaut = buildDeProduction ? API_PRODUCTION : 'http://localhost:8000/api'
+
+// Clé navigateur Google Maps : variable NUXT_PUBLIC_GOOGLE_MAPS_API_KEY, fournie à la build
+// par les variables CI/CD du projet GitLab (en local : fichier .env). Jamais écrite ici.
+
 export default defineNuxtConfig({
   ssr: false,
   compatibilityDate: '2025-07-15',
@@ -44,11 +57,9 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     public: {
-      apiBase: (globalThis as any).process?.env?.NUXT_PUBLIC_API_BASE || 'http://localhost:8000/api',
-      apiUrl: (globalThis as any).process?.env?.NUXT_PUBLIC_API_BASE || 'http://localhost:8000/api',
-      // Clé navigateur Google Maps (restreinte par domaine dans Google Cloud Console).
-      // Jamais écrite dans le code : variable NUXT_PUBLIC_GOOGLE_MAPS_API_KEY au moment du build.
-      googleMapsApiKey: (globalThis as any).process?.env?.NUXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+      apiBase: env.NUXT_PUBLIC_API_BASE || apiParDefaut,
+      apiUrl: env.NUXT_PUBLIC_API_BASE || apiParDefaut,
+      googleMapsApiKey: env.NUXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
     },
   },
 

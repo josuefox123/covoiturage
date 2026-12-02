@@ -16,6 +16,7 @@ import React from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { distanceLisible, distanceMetres, fraicheur, MaPosition, Participant } from './useSuiviDirect';
+import { nomLieu } from '@/src/utils/lieu';
 
 interface Props {
   participants: Participant[];
@@ -67,7 +68,7 @@ function situation(p: Participant, conducteur: Participant | undefined, moi: { l
     ligne1 = 'À bord du véhicule';
     icone = 'checkmark-circle';
   } else if (pos) {
-    ligne1 = p.point_montee?.adresse ? `Attend · ${p.point_montee.adresse.split(',')[0]}` : 'En attente du conducteur';
+    ligne1 = p.point_montee?.adresse ? `Attend · ${nomLieu(p.point_montee.adresse, { court: true })}` : 'En attente du conducteur';
     icone = 'hand-left';
   } else {
     ligne1 = 'Position pas encore partagée';

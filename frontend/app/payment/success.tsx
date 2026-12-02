@@ -6,6 +6,7 @@ import { usePayment } from '../../src/hooks/usePayment';
 import { useAuth } from '../../src/context/AuthContext';
 import { API_URL } from '../../src/services/api';
 import { Feather, Ionicons } from '@expo/vector-icons';
+import NomLieu from '@/src/components/common/NomLieu';
 
 export default function PaymentSuccessScreen() {
     const router = useRouter();
@@ -271,12 +272,12 @@ export default function PaymentSuccessScreen() {
                 <View style={styles.routeSection}>
                     <View style={styles.routeRow}>
                         <Ionicons name="ellipse-outline" size={16} color="#2F80ED" />
-                        <Text style={styles.routeText}>{ride.departure_location}</Text>
+                        <NomLieu valeur={ride.departure_location} style={styles.routeText} lignes={2} styleConteneur={{ flex: 1 }} />
                     </View>
                     <View style={styles.routeLine} />
                     <View style={styles.routeRow}>
                         <Ionicons name="location" size={16} color="#EF4444" />
-                        <Text style={styles.routeText}>{ride.arrival_location}</Text>
+                        <NomLieu valeur={ride.arrival_location} style={styles.routeText} lignes={2} styleConteneur={{ flex: 1 }} />
                     </View>
                 </View>
 

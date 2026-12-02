@@ -11,6 +11,7 @@ from ...domain.trajets.regles_publication import ReglesPublicationDomain
 from ...domain.trajets.validation_trajet import TrajetDomainValidation
 from ...trajets.views.helpers import validate_driver_and_vehicle
 from .ride_publication_service import RidePublicationService
+from api.textes.lieux import lieu_lisible
 
 logger = logging.getLogger(__name__)
 
@@ -354,7 +355,7 @@ class RideSeriesService:
         return {
             "series_id": str(series.id),
             "driver_id": str(series.driver_id),
-            "route": f"{series.departure_location} → {series.arrival_location}",
+            "route": f"{lieu_lisible(series.departure_location)} → {lieu_lisible(series.arrival_location)}",
             "total_rides": total,
             "past_rides": past,
             "upcoming_rides": upcoming,

@@ -14,11 +14,14 @@ class RidePublicationController:
     """Controller orchestrant la validation et la publication de trajets uniques ou récurrents."""
 
     @staticmethod
-    def suggest_price(distance_km: float) -> Dict[str, Any]:
-        """Gère la suggestion de prix basée sur la distance parcourue."""
+    def suggest_price(distance_km: float, price_per_km=None, margin=None) -> Dict[str, Any]:
+        """Prix conseillé selon la distance et les réglages du dashboard (prix par km,
+        marge). price_per_km / margin : aperçu de réglages pas encore enregistrés (admin)."""
         fin_settings = FinancialSettings.load()
-        price_per_km = fin_settings.price_per_km
-        margin = fin_settings.price_margin_percent
+        if price_per_km is None:
+            price_per_km = fin_settings.price_per_km
+        if margin is None:
+            margin = fin_settings.price_margin_percent
 
         return calculer_prix_suggeres(distance_km, price_per_km, margin)
 

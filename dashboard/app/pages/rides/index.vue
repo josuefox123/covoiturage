@@ -27,7 +27,7 @@ Zemy
       :show="deleteModal.show"
       type="danger"
       title="Supprimer ce trajet ?"
-      :message="`Vous allez supprimer le trajet ${deleteModal.ride?.departure_location} - ${deleteModal.ride?.arrival_location}.`"
+      :message="`Vous allez supprimer le trajet ${lieuLisible(deleteModal.ride?.departure_location)} - ${lieuLisible(deleteModal.ride?.arrival_location)}.`"
       confirm-text="Oui, supprimer"
       cancel-text="Annuler"
       :show-cancel="true"
@@ -280,7 +280,7 @@ function showToast(type: string, title: string, msg = '') {
 
 // --- Présentation ---
 /** « Étoile Rouge, Cotonou, Bénin » → « Étoile Rouge, Cotonou » */
-const ville = (lieu?: string) => (lieu || '—').replace(/,\s*Bénin$/i, '')
+const ville = (lieu?: string) => (lieuLisible(lieu) || '—').replace(/,\s*Bénin$/i, '')
 const routeLabel = (r: any) => `${ville(r.departure_location)} → ${ville(r.arrival_location)}`
 const reserved = (r: any) => Math.max(0, (r.total_seats || 0) - (r.seats_available || 0))
 const fill = (r: any) => (r.total_seats ? Math.round((reserved(r) / r.total_seats) * 100) : 0)
@@ -351,8 +351,8 @@ const detailSections = computed<DrawerSection[]>(() => {
   const oui = (b: boolean) => (b ? 'Oui' : 'Non')
   return [
     { title: 'Itinéraire', items: [
-      { label: 'Départ', value: r.departure_location },
-      { label: 'Arrivée', value: r.arrival_location },
+      { label: 'Départ', value: lieuLisible(r.departure_location) },
+      { label: 'Arrivée', value: lieuLisible(r.arrival_location) },
       { label: 'Distance', value: r.distance_km ? `${formatNumber(r.distance_km)} km` : null },
       { label: 'Durée estimée', value: r.duration_min ? `${r.duration_min} min` : null },
     ] },

@@ -49,7 +49,7 @@ Zemy
             <select v-model="formData.ride" required class="w-full px-3 py-2 border border-border rounded-lg focus:ring-2 focus:ring-primary/20" :disabled="formModal.isEdit">
               <option value="" disabled>Sélectionner un trajet</option>
               <option v-for="r in rides" :key="r.id" :value="r.id">
-                {{ r.departure_location }} -> {{ r.arrival_location }}
+                {{ lieuLisible(r.departure_location) }} -> {{ lieuLisible(r.arrival_location) }}
               </option>
             </select>
           </div>
@@ -226,7 +226,7 @@ function showToast(type: string, title: string, msg = '') {
   toast.type = type; toast.title = title; toast.message = msg; toast.show = true
 }
 
-const ville = (lieu?: string) => (lieu || '—').replace(/,\s*Bénin$/i, '')
+const ville = (lieu?: string) => (lieuLisible(lieu) || '—').replace(/,\s*Bénin$/i, '')
 const trajet = (p: any) => `${ville(p.pickup_location || p.ride_details?.departure_location)} → ${ville(p.dropoff_location || p.ride_details?.arrival_location)}`
 const expediteur = (p: any) => p.sender_name || p.sender_user_details?.full_name || p.sender_user_details?.phone || 'Inconnu'
 const label = (p: any) => `${p.description || 'Colis'} (${trajet(p)})`
@@ -306,8 +306,8 @@ const detailSections = computed<DrawerSection[]>(() => {
       { label: 'Envoyé le', value: formatDate(p.created_at, true) },
     ] },
     { title: 'Itinéraire', items: [
-      { label: 'Enlèvement', value: p.pickup_location },
-      { label: 'Livraison', value: p.dropoff_location },
+      { label: 'Enlèvement', value: lieuLisible(p.pickup_location) },
+      { label: 'Livraison', value: lieuLisible(p.dropoff_location) },
       { label: 'Conducteur', value: p.ride_details?.driver_details?.full_name },
       { label: 'Départ du trajet', value: p.ride_details?.departure_date ? `${formatDate(p.ride_details.departure_date)} à ${p.ride_details.departure_time?.slice(0, 5)}` : null },
     ] },

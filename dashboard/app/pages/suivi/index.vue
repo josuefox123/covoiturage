@@ -224,7 +224,7 @@ let actif = true
 const couleurPassager = (i: number) => COULEURS_PASSAGERS[i % COULEURS_PASSAGERS.length]
 const passagers = (t: any) => t.participants.filter((p: any) => p.role === 'passager')
 const nbABord = (t: any) => passagers(t).filter((p: any) => p.a_bord).length
-const ville = (lieu: string) => (lieu || '').split(',')[0].trim()
+const ville = (lieu: string) => nomLieu(lieu).split(',')[0].trim()
 
 /** Âge réel d'une position, en tenant compte du temps écoulé depuis la réponse du serveur. */
 const age = (pos: any) => (pos ? pos.age_secondes + Math.max(0, Math.round((maintenant.value - (recuLe.value || maintenant.value)) / 1000)) : Infinity)

@@ -11,6 +11,7 @@ logger = logging.getLogger(__name__)
 from ...models import Ride
 from ...models.paiement import RefundRequest, Transaction
 from ...fcm import create_and_send_notification
+from api.textes.lieux import lieu_lisible
 
 
 def _refus_avant_depart(request, ride, action_texte):
@@ -94,7 +95,7 @@ class RideActionsMixin:
                 create_and_send_notification(
                     user=parcel.sender_user,
                     title="Envoi de colis annulé",
-                    message=f"Le conducteur a annulé le trajet de {ride.departure_location} vers {ride.arrival_location}. Remboursement garanti.",
+                    message=f"Le conducteur a annulé le trajet de {lieu_lisible(ride.departure_location)} vers {lieu_lisible(ride.arrival_location)}. Remboursement garanti.",
                     data={'type': 'parcel_cancelled', 'parcel_id': str(parcel.id), 'screen': 'trips'}
                 )
             
@@ -157,7 +158,7 @@ class RideActionsMixin:
                 user=ride.driver,
                 title="Gains disponibles",
                 message=(
-                    f"Trajet {ride.departure_location} → {ride.arrival_location} terminé. "
+                    f"Trajet {lieu_lisible(ride.departure_location)} → {lieu_lisible(ride.arrival_location)} terminé. "
                     f"Vos gains de {total_driver_gain:,} FCFA sont maintenant disponibles. "
                     f"Rendez-vous dans 'Mes revenus' pour effectuer un retrait."
                 ).replace(',', ' '),
@@ -180,7 +181,7 @@ class RideActionsMixin:
         create_and_send_notification(
             user=ride.driver,
             title="Trajet commencé",
-            message=f"Votre trajet {ride.departure_location} -> {ride.arrival_location} a commencé. Bonne route !",
+            message=f"Votre trajet {lieu_lisible(ride.departure_location)} -> {lieu_lisible(ride.arrival_location)} a commencé. Bonne route !",
             data={'type': 'ride_started_driver', 'ride_id': str(ride.id), 'screen': 'trips'}
         )
         
@@ -316,7 +317,7 @@ class RideActionsMixin:
                     create_and_send_notification(
                         user=item['passenger'],
                         title="Place disponible sur votre trajet",
-                        message=f"Une place vient de se libérer sur le trajet {ride.departure_location} → {ride.arrival_location} ! Réservez maintenant.",
+                        message=f"Une place vient de se libérer sur le trajet {lieu_lisible(ride.departure_location)} → {lieu_lisible(ride.arrival_location)} ! Réservez maintenant.",
                         data={'type': 'seat_available', 'ride_id': str(ride.id)}
                     )
 

@@ -2,6 +2,8 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Ride } from '../../../../src/types';
+import NomLieu from '@/src/components/common/NomLieu';
+import { lieuSurUneLigne, nomLieu } from '@/src/utils/lieu';
 
 interface RideTimelineProps {
   ride: Ride;
@@ -12,7 +14,7 @@ const isLocationMatch = (loc1?: string, loc2?: string) => {
   if (!loc1 || !loc2) return false;
   
   const clean = (s: string) => 
-    s.toLowerCase()
+    nomLieu(s).toLowerCase()
      .normalize("NFD")
      .replace(/[\u0300-\u036f]/g, "") // Enlever les accents
      .split(',')[0] // Prendre seulement le nom de la ville/lieu avant la première virgule
@@ -74,7 +76,7 @@ export function RideTimeline({ ride, bookings = [] }: RideTimelineProps) {
                 </Text>
                 {b.departure_location ? (
                   <Text style={styles.addressText} numberOfLines={2}>
-                    ➔ {b.departure_location}
+                    ➔ {lieuSurUneLigne(b.departure_location)}
                   </Text>
                 ) : null}
               </View>
@@ -92,7 +94,7 @@ export function RideTimeline({ ride, bookings = [] }: RideTimelineProps) {
                 </Text>
                 {b.arrival_location ? (
                   <Text style={styles.addressText} numberOfLines={2}>
-                    ➔ {b.arrival_location}
+                    ➔ {lieuSurUneLigne(b.arrival_location)}
                   </Text>
                 ) : null}
               </View>
@@ -110,7 +112,7 @@ export function RideTimeline({ ride, bookings = [] }: RideTimelineProps) {
         <View style={[styles.timelineDot, { borderColor: '#2D9CDB' }]} />
         <View style={styles.timelineLine} />
         <View style={styles.timelineContent}>
-          <Text style={styles.locationText}>{ride.departure_location}</Text>
+          <NomLieu valeur={ride.departure_location} style={styles.locationText} lignes={2} />
           <Text style={styles.timeText}>{ride.departure_time?.substring(0, 5)}</Text>
           {renderLocationPassengers(ride.departure_location, 0)}
         </View>
@@ -125,7 +127,7 @@ export function RideTimeline({ ride, bookings = [] }: RideTimelineProps) {
               <View style={[styles.timelineDot, { borderColor: '#F59E0B', backgroundColor: '#F59E0B' }]} />
               <View style={styles.timelineLine} />
               <View style={styles.timelineContent}>
-                <Text style={styles.locationText}>{stop.name}</Text>
+                <NomLieu valeur={stop.name} style={styles.locationText} lignes={2} />
                 <Text style={styles.timeText}>Arrêt de {stopDuration} min</Text>
                 {renderLocationPassengers(stop.name, idx + 1)}
               </View>
@@ -138,7 +140,7 @@ export function RideTimeline({ ride, bookings = [] }: RideTimelineProps) {
       <View style={styles.timelineItem}>
         <View style={[styles.timelineDot, { borderColor: '#16A34A', backgroundColor: '#16A34A' }]} />
         <View style={styles.timelineContent}>
-          <Text style={styles.locationText}>{ride.arrival_location}</Text>
+          <NomLieu valeur={ride.arrival_location} style={styles.locationText} lignes={2} />
           <Text style={styles.timeText}>{ride.distance_km ? ride.distance_km + ' km' : 'Distance non définie'}</Text>
           {renderLocationPassengers(ride.arrival_location, stopoversLength + 1)}
         </View>

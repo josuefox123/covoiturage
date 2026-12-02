@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Booking } from '../../../../src/types';
 import { formatPrice } from '../../../utils/money';
+import NomLieu from '@/src/components/common/NomLieu';
 
 interface PassengerNegotiationModalProps {
   visible: boolean;
@@ -69,14 +70,10 @@ export function PassengerNegotiationModal({
               <Text style={{ fontSize: 13, fontWeight: '700', color: '#6B7280', marginBottom: 4 }}>
                 VOTRE TRAJET ({seats} place{seats > 1 ? 's' : ''})
               </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: '#1F2937', flexShrink: 1 }} numberOfLines={1}>
-                  {myBooking?.departure_location || departure}
-                </Text>
-                <Ionicons name="arrow-forward" size={13} color="#6B7280" style={{ marginHorizontal: 6 }} />
-                <Text style={{ fontSize: 14, fontWeight: '600', color: '#1F2937', flexShrink: 1 }} numberOfLines={1}>
-                  {myBooking?.arrival_location || destination}
-                </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                <NomLieu valeur={myBooking?.departure_location || departure} court style={{ fontSize: 14, fontWeight: '600', color: '#1F2937' }} />
+                <Ionicons name="arrow-forward" size={13} color="#6B7280" style={{ marginHorizontal: 6, marginTop: 3 }} />
+                <NomLieu valeur={myBooking?.arrival_location || destination} court style={{ fontSize: 14, fontWeight: '600', color: '#1F2937' }} />
               </View>
             </View>
 

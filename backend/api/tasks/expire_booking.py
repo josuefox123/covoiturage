@@ -3,6 +3,7 @@ from celery import shared_task
 from django.utils import timezone
 from ..models import Booking
 from ..fcm import create_and_send_notification
+from api.textes.lieux import lieu_lisible
 
 logger = logging.getLogger(__name__)
 
@@ -49,9 +50,9 @@ def expire_booking_task(booking_id):
 
             # Message passager adapté
             if old_status in ['pending', 'pending_driver']:
-                passenger_msg = f"Le conducteur n'a pas répondu à votre demande pour le trajet {booking.departure_location or booking.ride.departure_location} -> {booking.arrival_location or booking.ride.arrival_location} dans la limite des {limit_text}."
+                passenger_msg = f"Le conducteur n'a pas répondu à votre demande pour le trajet {lieu_lisible(booking.departure_location or booking.ride.departure_location)} -> {lieu_lisible(booking.arrival_location or booking.ride.arrival_location)} dans la limite des {limit_text}."
             else:
-                passenger_msg = f"Votre réservation pour le trajet {booking.departure_location or booking.ride.departure_location} -> {booking.arrival_location or booking.ride.arrival_location} a expiré car vous n'avez pas finalisé la confirmation ou le paiement dans la limite des {limit_text}."
+                passenger_msg = f"Votre réservation pour le trajet {lieu_lisible(booking.departure_location or booking.ride.departure_location)} -> {lieu_lisible(booking.arrival_location or booking.ride.arrival_location)} a expiré car vous n'avez pas finalisé la confirmation ou le paiement dans la limite des {limit_text}."
 
             # Notifier le passager
             create_and_send_notification(

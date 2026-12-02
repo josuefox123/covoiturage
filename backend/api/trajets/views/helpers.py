@@ -4,6 +4,7 @@ from rest_framework import permissions, status
 from rest_framework.response import Response
 from django.contrib.auth import get_user_model
 from ...models import Ride
+from api.textes.lieux import lieu_lisible
 
 User = get_user_model()
 
@@ -238,7 +239,7 @@ def validate_driver_and_vehicle(driver, vehicle_id, departure_date, departure_ti
     if exact_dup:
         raise ValidationError({
             "error": (
-                f"Vous avez déjà un trajet identique ({exact_dup.departure_location} → {exact_dup.arrival_location}) "
+                f"Vous avez déjà un trajet identique ({lieu_lisible(exact_dup.departure_location)} → {lieu_lisible(exact_dup.arrival_location)}) "
                 f"à la même heure ({dep_time.strftime('%H:%M')}). "
                 f"Veuillez choisir un autre créneau ou annuler le trajet existant."
             )
@@ -298,7 +299,7 @@ def validate_driver_and_vehicle(driver, vehicle_id, departure_date, departure_ti
             if str(ride.driver_id) == str(driver_id):
                 raise ValidationError({
                     "error": (
-                        f"Vous avez déjà un trajet prévu ({ride.departure_location} → {ride.arrival_location}) "
+                        f"Vous avez déjà un trajet prévu ({lieu_lisible(ride.departure_location)} → {lieu_lisible(ride.arrival_location)}) "
                         f"sur cette plage horaire ({r_start.strftime('%H:%M')} - {r_end.strftime('%H:%M')})."
                     )
                 })

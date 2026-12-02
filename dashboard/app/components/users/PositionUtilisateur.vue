@@ -85,7 +85,7 @@ const erreur = ref('')
 const imageKo = ref(false)
 let minuterie: ReturnType<typeof setInterval> | null = null
 
-const ville = (lieu: string) => (lieu || '').split(',')[0].trim()
+const ville = (lieu: string) => nomLieu(lieu).split(',')[0].trim()
 const image = computed(() => (donnees.value?.position ? carteStatique(donnees.value.position.lat, donnees.value.position.lng) : ''))
 const fraicheur = computed(() => {
   const s = donnees.value?.position?.age_secondes ?? 0

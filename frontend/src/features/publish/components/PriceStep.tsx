@@ -8,6 +8,8 @@ import {
   TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import NomLieu from '../../../components/common/NomLieu';
+import { nomLieu, raccourcirLieu } from '../../../utils/lieu';
 import { theme } from '../../../../src/styles/theme';
 
 interface PriceStepProps {
@@ -42,10 +44,8 @@ const normalizeText = (value: string = '') =>
     .trim()
     .toLowerCase();
 
-const getPlaceName = (value: string = '') => {
-  if (!value) return '';
-  return value.split(',')[0].trim();
-};
+// Nom court du lieu, sans la précision « ||| » (pour comparer deux lieux)
+const getPlaceName = (value: string = '') => nomLieu(value, { court: true });
 
 const samePlace = (a: string, b: string) => {
   return normalizeText(getPlaceName(a)) === normalizeText(getPlaceName(b));
@@ -64,21 +64,24 @@ const formatDistance = (distance: number) => {
 };
 
 /**
- * Minimum / conseillé / maximum. Le serveur arrondit les trois à la centaine :
- * sur un trajet court (100 F), ils deviennent identiques. On recalcule alors
- * une vraie fourchette d'environ ±20 %, arrondie à un pas adapté au prix
- * (25 F sous 1 000 F, 50 F sous 5 000 F, 100 F au-delà).
+ * Minimum / conseillé / maximum : calculés par le serveur à partir des réglages du
+ * dashboard (prix par km, marge en %), avec un arrondi adapté au montant. L'app les
+ * affiche tels quels ; elle ne recalcule une fourchette (avec la marge du dashboard)
+ * que si le serveur n'en a pas fourni.
  */
-function fourchetteConseillee(s: { suggested_price?: number | string; min_price?: number | string; max_price?: number | string }) {
+function fourchetteConseillee(s: { suggested_price?: number | string; min_price?: number | string; max_price?: number | string; margin_percent?: number | string }) {
   const conseille = Number(s.suggested_price || 0);
-  const pas = conseille < 1000 ? 25 : conseille < 5000 ? 50 : 100;
-  const arrondi = (v: number) => Math.max(pas, Math.round(v / pas) * pas);
   let min = Number(s.min_price || 0);
   let max = Number(s.max_price || 0);
-  if (!(min > 0 && min < conseille)) min = arrondi(conseille * 0.8);
-  if (!(max > conseille)) max = arrondi(conseille * 1.2);
-  if (min >= conseille) min = Math.max(pas, conseille - pas);
-  if (max <= conseille) max = conseille + pas;
+  const margeServeur = Number(s.margin_percent ?? 20);
+  // Fourchette absente, incohérente ou vide (ancien serveur qui arrondissait tout à 100 F)
+  if (!(min > 0 && min <= conseille && max >= conseille) || (min === max && margeServeur > 0)) {
+    const marge = margeServeur / 100;
+    const pas = conseille < 1000 ? 25 : conseille < 5000 ? 50 : 100;
+    const arrondi = (v: number) => Math.max(pas, Math.round(v / pas) * pas);
+    min = arrondi(conseille * (1 - marge));
+    max = arrondi(conseille * (1 + marge));
+  }
   return [
     { label: 'Minimum', val: min },
     { label: 'Conseillé', val: conseille },
@@ -140,10 +143,10 @@ export function PriceStep({
         .map((leg: any) => {
           const startName =
             leg.startName ||
-            getPlaceName(leg.start_address || leg.startAddress || '');
+            raccourcirLieu(leg.start_address || leg.startAddress || '');
           const endName =
             leg.endName ||
-            getPlaceName(leg.end_address || leg.endAddress || '');
+            raccourcirLieu(leg.end_address || leg.endAddress || '');
 
           if (!startName || !endName) return null;
           if (samePlace(startName, endName)) return null;
@@ -194,8 +197,8 @@ export function PriceStep({
       const end = points[i + 1];
       if (!start || !end || samePlace(start, end)) continue;
       result.push({
-        startName: getPlaceName(start),
-        endName: getPlaceName(end),
+        startName: raccourcirLieu(start),
+        endName: raccourcirLieu(end),
         distanceKm: 0,
       });
     }
@@ -452,7 +455,10 @@ export function PriceStep({
                   ]}
                 />
 
-                <Text
+                <NomLieu
+                  valeur={point}
+                  court
+                  styleConteneur={{ flex: 1 }}
                   style={[
                     styles.routePointText,
                     index === 0 &&
@@ -460,10 +466,7 @@ export function PriceStep({
                     index === routePoints.length - 1 &&
                       styles.routePointStrong,
                   ]}
-                  numberOfLines={1}
-                >
-                  {getPlaceName(point)}
-                </Text>
+                />
 
                 {index < routePoints.length - 1 && (
                   <Ionicons
@@ -494,9 +497,7 @@ export function PriceStep({
                     </View>
 
                     <View style={styles.segmentAddresses}>
-                      <Text style={styles.segmentCityText} numberOfLines={1}>
-                        {leg.startName}
-                      </Text>
+                      <NomLieu valeur={leg.startName} court style={styles.segmentCityText} />
 
                       <View style={styles.segmentArrowRow}>
                         <Ionicons
@@ -505,9 +506,7 @@ export function PriceStep({
                           color={theme.colors.primary}
                         />
 
-                        <Text style={styles.segmentDestination} numberOfLines={1}>
-                          {leg.endName}
-                        </Text>
+                        <NomLieu valeur={leg.endName} court styleConteneur={{ flex: 1 }} style={styles.segmentDestination} />
                       </View>
 
                       <Text style={styles.segmentDistance}>

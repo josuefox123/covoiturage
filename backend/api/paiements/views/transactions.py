@@ -5,6 +5,7 @@ from django.db.models import Q
 
 from ...models.paiement import Transaction, Payment
 from ...serializers import TransactionSerializer, PaymentSerializer, UserPaymentSerializer
+from api.textes.lieux import lieu_lisible
 
 class TransactionViewSet(viewsets.ModelViewSet):
     """
@@ -232,7 +233,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
 
         if payment.booking and payment.booking.ride:
             ride = payment.booking.ride
-            service_detail = f"Trajet — {ride.departure_location} → {ride.arrival_location}"
+            service_detail = f"Trajet — {lieu_lisible(ride.departure_location)} → {lieu_lisible(ride.arrival_location)}"
             date_trajet = ride.departure_date.strftime('%d/%m/%Y') if ride.departure_date else "—"
         elif payment.parcel:
             service_detail = f"Colis — {payment.parcel.id}"

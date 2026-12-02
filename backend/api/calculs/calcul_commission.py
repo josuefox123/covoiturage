@@ -17,7 +17,8 @@ def calculer_commission_zemy(
     commission = int(driver_payout * (commission_percentage / 100.0))
     if commission < min_commission:
         commission = min_commission
-    if max_commission is not None and commission > max_commission:
+    # Maximum vide ou à 0 dans le dashboard : aucune limite (et non « commission plafonnée à 0 »)
+    if max_commission and commission > max_commission:
         commission = max_commission
         
     return commission

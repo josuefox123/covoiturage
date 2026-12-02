@@ -3,6 +3,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Ride } from '../../../../src/types';
+import NomLieu from '@/src/components/common/NomLieu';
 
 interface StopoverTimelineProps {
   ride: Ride;
@@ -24,7 +25,7 @@ export function StopoverTimeline({ ride }: StopoverTimelineProps) {
       <View style={styles.timelineItem}>
         <View style={styles.timelineDotStart} />
         <View style={styles.timelineContent}>
-          <Text style={styles.locationText}>{ride.departure_location}</Text>
+          <NomLieu valeur={ride.departure_location} style={styles.locationText} lignes={2} />
           <Text style={styles.timeText}>{ride.departure_time?.substring(0, 5) ?? '--:--'}</Text>
         </View>
       </View>
@@ -51,7 +52,7 @@ export function StopoverTimeline({ ride }: StopoverTimelineProps) {
               <View style={styles.timelineItem}>
                 <View style={[styles.timelineDotStart, { backgroundColor: '#F59E0B' }]} />
                 <View style={styles.timelineContent}>
-                  <Text style={styles.locationText}>{stop.name}</Text>
+                  <NomLieu valeur={stop.name} style={styles.locationText} lignes={2} />
                 </View>
               </View>
             </React.Fragment>
@@ -86,7 +87,7 @@ export function StopoverTimeline({ ride }: StopoverTimelineProps) {
       <View style={styles.timelineItem}>
         <Ionicons name="location" size={20} color="#DC2626" style={styles.timelineIconEnd} />
         <View style={styles.timelineContent}>
-          <Text style={styles.locationText}>{ride.arrival_location}</Text>
+          <NomLieu valeur={ride.arrival_location} style={styles.locationText} lignes={2} />
         </View>
       </View>
     </View>

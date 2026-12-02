@@ -4,6 +4,7 @@ import { View, Text, StyleSheet, Image, TouchableOpacity, ActivityIndicator } fr
 import { Ionicons } from '@expo/vector-icons';
 import { Booking } from '../../../../src/types';
 import { getMediaUrl } from '../../../../src/utils/media';
+import { lieuSurUneLigne, nomLieu } from '@/src/utils/lieu';
 
 interface BookingItemProps {
   booking: Booking;
@@ -81,17 +82,17 @@ export function BookingItem({
           <View style={{ marginTop: 6, backgroundColor: '#F9FAFB', borderRadius: 8, padding: 8 }}>
             <Text style={{ fontSize: 10, fontWeight: '700', color: '#6B7280' }}>PORTION ET LIEUX DE PASSAGE :</Text>
             <Text style={{ fontSize: 13, color: '#1F2937', fontWeight: '700', marginTop: 2 }}>
-              {booking.departure_location?.split(',')[0]} ➔ {booking.arrival_location?.split(',')[0]}
+              {nomLieu(booking.departure_location, { court: true })} ➔ {nomLieu(booking.arrival_location, { court: true })}
             </Text>
             <View style={{ marginTop: 6, gap: 4 }}>
               {booking.departure_location ? (
                 <Text style={{ fontSize: 11, color: '#4B5563', lineHeight: 15 }}>
-                  • <Text style={{ fontWeight: '700' }}>Embarquement :</Text> {booking.departure_location}
+                  • <Text style={{ fontWeight: '700' }}>Embarquement :</Text> {lieuSurUneLigne(booking.departure_location)}
                 </Text>
               ) : null}
               {booking.arrival_location ? (
                 <Text style={{ fontSize: 11, color: '#4B5563', lineHeight: 15 }}>
-                  • <Text style={{ fontWeight: '700' }}>Débarquement :</Text> {booking.arrival_location}
+                  • <Text style={{ fontWeight: '700' }}>Débarquement :</Text> {lieuSurUneLigne(booking.arrival_location)}
                 </Text>
               ) : null}
             </View>

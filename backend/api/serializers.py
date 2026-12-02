@@ -17,6 +17,7 @@ from django.db.models import Q
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from .models import User, Vehicle, UserPreference, Ride, Booking, Conversation, Message, Notification, FinancialSettings, RefundRequest, Transaction, Parcel, SupportTicket, DriverPayout
+from api.textes.lieux import lieu_lisible
 
 
 def _request_user(context):
@@ -631,10 +632,46 @@ class MobileSettingsSerializer(serializers.ModelSerializer):
 class FinancialSettingsSerializer(serializers.ModelSerializer):
     """
     Sérialiseur pour les paramètres financiers (Commissions).
+    Réglés depuis le dashboard ; ils pilotent la commission et le prix conseillé de l'app.
     """
     class Meta:
         model = FinancialSettings
         fields = '__all__'
+        read_only_fields = ['id', 'updated_at']
+
+    def to_internal_value(self, data):
+        # Champ « maximum » vide ou à 0 dans le dashboard : aucune limite
+        if hasattr(data, 'copy'):
+            data = data.copy()
+        for champ in ('max_commission', 'max_parcel_commission'):
+            if champ in data and data[champ] in ('', 0, '0', None):
+                data[champ] = None
+        return super().to_internal_value(data)
+
+    def validate(self, attrs):
+        erreurs = {}
+        for champ in ('commission_percentage', 'parcel_commission_percentage'):
+            v = attrs.get(champ)
+            if v is not None and not (0 <= v <= 100):
+                erreurs[champ] = "Le pourcentage doit être compris entre 0 et 100."
+        for champ in ('min_commission', 'min_parcel_commission', 'max_commission', 'max_parcel_commission'):
+            v = attrs.get(champ)
+            if v is not None and v < 0:
+                erreurs[champ] = "Le montant ne peut pas être négatif."
+        for mini, maxi in (('min_commission', 'max_commission'), ('min_parcel_commission', 'max_parcel_commission')):
+            vmin = attrs.get(mini, getattr(self.instance, mini, None))
+            vmax = attrs.get(maxi, getattr(self.instance, maxi, None))
+            if vmin is not None and vmax and vmax < vmin:
+                erreurs[maxi] = "Le maximum doit être supérieur ou égal au minimum."
+        km = attrs.get('price_per_km')
+        if km is not None and not (1 <= km <= 10000):
+            erreurs['price_per_km'] = "Le prix par kilomètre doit être compris entre 1 et 10 000 FCFA."
+        marge = attrs.get('price_margin_percent')
+        if marge is not None and not (0 <= marge <= 90):
+            erreurs['price_margin_percent'] = "La marge doit être comprise entre 0 et 90 %."
+        if erreurs:
+            raise serializers.ValidationError(erreurs)
+        return attrs
 
 class RefundRequestSerializer(serializers.ModelSerializer):
     """
@@ -746,7 +783,7 @@ class UserPaymentSerializer(serializers.ModelSerializer):
     def get_service_label(self, obj):
         if obj.booking and obj.booking.ride:
             ride = obj.booking.ride
-            return f"{ride.departure_location} → {ride.arrival_location}"
+            return f"{lieu_lisible(ride.departure_location)} → {lieu_lisible(ride.arrival_location)}"
         if obj.parcel:
             return "Livraison de colis"
         return "Service Zemy"
@@ -802,7 +839,7 @@ class DriverPayoutSerializer(serializers.ModelSerializer):
 
     def get_ride_route(self, obj):
         if obj.ride:
-            return f"{obj.ride.departure_location} → {obj.ride.arrival_location}"
+            return f"{lieu_lisible(obj.ride.departure_location)} → {lieu_lisible(obj.ride.arrival_location)}"
         return ""
 
 # updated

@@ -6,6 +6,7 @@ import { theme } from '../../../styles/theme';
 import { getNotificationStyle } from '../constants/notificationTypes';
 import { formatTimeAgo } from '../utils/notificationHelpers';
 import { CustomAlert } from '../../../utils/CustomAlert';
+import { sansSeparateurLieu } from '@/src/utils/lieu';
 
 interface Props {
   notification: Notification;
@@ -70,12 +71,12 @@ export const NotificationCard = ({ notification, onRead, onDelete, onPress }: Pr
         <View style={styles.content}>
           <View style={styles.headerRow}>
             <Text style={[styles.title, !notification.is_read && styles.textBold]} numberOfLines={1}>
-              {notification.title}
+              {sansSeparateurLieu(notification.title)}
             </Text>
             <Text style={styles.time}>{formatTimeAgo(notification.created_at)}</Text>
           </View>
           <Text style={[styles.message, !notification.is_read && styles.textBold]} numberOfLines={2}>
-            {notification.message}
+            {sansSeparateurLieu(notification.message)}
           </Text>
         </View>
       </TouchableOpacity>

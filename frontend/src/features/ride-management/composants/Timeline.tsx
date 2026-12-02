@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFadeSlide } from './AnimationsGestion';
 import { C, SHsm } from './theme-gestion';
+import { nomLieu, precisionLieu } from '@/src/utils/lieu';
 
 interface TimelineProps {
   ride: any;
@@ -15,27 +16,27 @@ interface TimelineProps {
 export function Timeline({ ride }: TimelineProps) {
   const anim = useFadeSlide(150);
   const stops = ride.stopovers || [];
-  const depCity = ride.departure_location?.split(',')[0];
-  const arrCity = ride.arrival_location?.split(',')[0];
+  const depCity = nomLieu(ride.departure_location, { court: true });
+  const arrCity = nomLieu(ride.arrival_location, { court: true });
 
   const allStops = [
     {
       city: depCity,
-      sub: ride.departure_location?.split(',')[1]?.trim() || '',
+      sub: precisionLieu(ride.departure_location) || nomLieu(ride.departure_location).split(',')[1]?.trim() || '',
       time: ride.departure_time?.substring(0, 5),
       label: 'Départ',
       dot: C.primary
     },
     ...stops.map((st: any) => ({
-      city: (st.name || st.location || 'Escale').split(',')[0],
-      sub: '',
+      city: nomLieu(st.name || st.location, { court: true, defaut: 'Escale' }),
+      sub: precisionLieu(st.name || st.location),
       time: st.arrival_time?.substring(0, 5) || '',
       label: 'Escale',
       dot: C.warning
     })),
     {
       city: arrCity,
-      sub: ride.arrival_location?.split(',')[1]?.trim() || '',
+      sub: precisionLieu(ride.arrival_location) || nomLieu(ride.arrival_location).split(',')[1]?.trim() || '',
       time: '',
       label: 'Arrivée',
       dot: C.error

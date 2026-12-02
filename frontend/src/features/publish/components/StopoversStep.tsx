@@ -8,6 +8,8 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { lieuSurUneLigne, nomLieu, precisionLieu } from '../../../utils/lieu';
+import NomLieu from '../../../components/common/NomLieu';
 import { theme } from '../../../../src/styles/theme';
 
 interface Stopover {
@@ -77,14 +79,11 @@ const formatDuration = (totalMin: number): string => {
   return `${h}h${m.toString().padStart(2, '0')}`;
 };
 
-const getCityName = (value?: string) => {
-  if (!value) return 'Étape';
+// Nom court du lieu (sans la précision « ||| », affichée en dessous)
+const getCityName = (value?: string) => nomLieu(value, { court: true, defaut: 'Étape' });
 
-  return value
-    .split(',')
-    .map((part) => part.trim())
-    .filter(Boolean)[0] || 'Étape';
-};
+// Ligne sous le nom : la précision saisie, sinon l'adresse complète
+const sousTitreLieu = (value?: string) => precisionLieu(value) || nomLieu(value);
 
 const hasPosition = (stopover: Stopover) => {
   return (
@@ -135,19 +134,6 @@ export function StopoversStep({
           souhaitez réellement desservir.
         </Text>
 
-        {/* NB Card */}
-        <View style={styles.nbCard}>
-          <Ionicons
-            name="information-circle-outline"
-            size={18}
-            color="#D97706"
-          />
-
-          <Text style={styles.nbText}>
-            <Text style={{ fontWeight: '800' }}>NB :</Text> Cochez les arrêts proposés que vous souhaitez desservir. À l'étape suivante, vous pourrez réorganiser leur ordre à l'aide des flèches <Text style={{ fontWeight: '800' }}>↑</Text> et <Text style={{ fontWeight: '800' }}>↓</Text>.
-          </Text>
-        </View>
-
         {/* Récapitulatif trajet */}
         <View style={styles.recapContainer}>
           <View style={styles.recapRow}>
@@ -159,9 +145,7 @@ export function StopoversStep({
 
             <View style={styles.recapTextContainer}>
               <Text style={styles.recapLabel}>Départ</Text>
-              <Text style={styles.recapText} numberOfLines={1}>
-                {departure || 'Non défini'}
-              </Text>
+              <NomLieu valeur={departure} defaut="Non défini" style={styles.recapText} />
             </View>
           </View>
 
@@ -182,9 +166,7 @@ export function StopoversStep({
 
             <View style={styles.recapTextContainer}>
               <Text style={styles.recapLabel}>Arrivée</Text>
-              <Text style={styles.recapText} numberOfLines={1}>
-                {arrival || 'Non défini'}
-              </Text>
+              <NomLieu valeur={arrival} defaut="Non défini" style={styles.recapText} />
             </View>
           </View>
 
@@ -265,7 +247,7 @@ export function StopoversStep({
                           style={styles.checklistText}
                           numberOfLines={1}
                         >
-                          {s.name}
+                          {lieuSurUneLigne(s.name)}
                         </Text>
                       </View>
 
@@ -442,7 +424,7 @@ export function StopoversStep({
               style={styles.timelineNodeAddressText}
               numberOfLines={2}
             >
-              {departure}
+              {sousTitreLieu(departure)}
             </Text>
           </View>
         </View>
@@ -551,7 +533,7 @@ export function StopoversStep({
                   style={styles.timelineNodeAddressText}
                   numberOfLines={2}
                 >
-                  {s.address || s.name || 'Position non définie'}
+                  {nomLieu(s.address || s.name) || 'Position non définie'}
                 </Text>
 
                 {/* Position */}
@@ -638,7 +620,7 @@ export function StopoversStep({
                       onPress={() =>
                         Alert.alert(
                           'Supprimer l’arrêt',
-                          `Voulez-vous supprimer "${s.name}" ?`,
+                          `Voulez-vous supprimer « ${lieuSurUneLigne(s.name, { court: true })} » ?`,
                           [
                             {
                               text: 'Annuler',
@@ -718,7 +700,7 @@ export function StopoversStep({
               style={styles.timelineNodeAddressText}
               numberOfLines={2}
             >
-              {arrival}
+              {sousTitreLieu(arrival)}
             </Text>
           </View>
         </View>
@@ -865,26 +847,6 @@ const styles = StyleSheet.create({
     color: theme.colors.textLight,
     marginBottom: 20,
     lineHeight: 21,
-  },
-
-  nbCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1,
-    borderColor: '#F59E0B',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 16,
-    gap: 8,
-  },
-
-  nbText: {
-    flex: 1,
-    fontSize: 12,
-    color: '#B45309',
-    lineHeight: 17,
   },
 
   recapContainer: {

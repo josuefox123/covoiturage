@@ -261,7 +261,17 @@ class RideViewSet(RideActionsMixin, SuiviDirectMixin, viewsets.ModelViewSet):
         if distance_km <= 0:
             return Response({'error': 'distance_km doit être un nombre positif.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        result = RidePublicationController.suggest_price(distance_km)
+        # Aperçu du dashboard : un admin peut tester des réglages pas encore enregistrés
+        apercu = {}
+        if getattr(request.user, 'is_staff', False):
+            for param, cle in (('price_per_km', 'price_per_km'), ('margin_percent', 'margin')):
+                if query_params.get(param) not in (None, ''):
+                    try:
+                        apercu[cle] = max(0.0, float(query_params.get(param)))
+                    except (TypeError, ValueError):
+                        return Response({'error': f'{param} invalide.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        result = RidePublicationController.suggest_price(distance_km, **apercu)
         return Response(result, status=status.HTTP_200_OK)
 
     def update(self, request, *args, **kwargs):

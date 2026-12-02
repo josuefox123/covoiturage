@@ -28,6 +28,7 @@ import { CustomAlert } from '../../src/utils/CustomAlert';
 import { avecJours, BarreSaisie, BulleMessage, ElementDiscussion, MessageAffiche, SeparateurJour } from '../../src/features/messagerie/Discussion';
 import FenetrePosition from '../../src/features/messagerie/FenetrePosition';
 import { PositionPartagee } from '../../src/features/messagerie/position';
+import { nomLieu } from '@/src/utils/lieu';
 
 /**
  * Composant ChatScreen.
@@ -340,11 +341,11 @@ export default function ChatScreen() {
             {(conversation?.booking_details || rideInfo) && (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text style={[styles.rideInfoText, { flexShrink: 1 }]} numberOfLines={1}>
-                  {(conversation?.booking_details?.departure_location || rideInfo?.departure_location)?.split(',')[0]}
+                  {nomLieu(conversation?.booking_details?.departure_location || rideInfo?.departure_location, { court: true })}
                 </Text>
                 <Ionicons name="arrow-forward" size={10} color="#6B7280" style={{ marginHorizontal: 3 }} />
                 <Text style={[styles.rideInfoText, { flexShrink: 1 }]} numberOfLines={1}>
-                  {(conversation?.booking_details?.arrival_location || rideInfo?.arrival_location)?.split(',')[0]}
+                  {nomLieu(conversation?.booking_details?.arrival_location || rideInfo?.arrival_location, { court: true })}
                 </Text>
                 <Text style={styles.rideInfoText}>
                   {` • ${otherUser?.is_online ? 'En ligne' : 'Hors ligne'}`}

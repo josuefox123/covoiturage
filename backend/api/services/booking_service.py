@@ -7,6 +7,7 @@ from ..models import Booking, Ride, Conversation, Message, RefundRequest
 from ..fcm import create_and_send_notification
 from .feexpay_service import FeexPayService
 import logging
+from api.textes.lieux import lieu_lisible
 
 logger = logging.getLogger(__name__)
 
@@ -203,7 +204,7 @@ class BookingService:
                     create_and_send_notification(
                         user=passenger,
                         title="Réservation annulée",
-                        message=f"Le conducteur a annulé votre réservation pour le trajet {ride.departure_location} -> {ride.arrival_location}. Remboursement intégral garanti.",
+                        message=f"Le conducteur a annulé votre réservation pour le trajet {lieu_lisible(ride.departure_location)} -> {lieu_lisible(ride.arrival_location)}. Remboursement intégral garanti.",
                         data={'type': 'booking_cancelled', 'booking_id': str(booking.id), 'screen': 'trips'}
                     )
                     
@@ -227,14 +228,14 @@ class BookingService:
                     Message.objects.create(
                         conversation=conversation,
                         sender=driver,
-                        content=f"Bonjour, j'ai malheureusement dû annuler votre réservation pour le trajet {ride.departure_location} -> {ride.arrival_location}.",
+                        content=f"Bonjour, j'ai malheureusement dû annuler votre réservation pour le trajet {lieu_lisible(ride.departure_location)} -> {lieu_lisible(ride.arrival_location)}.",
                         message_type='text'
                     )
                 else:
                     create_and_send_notification(
                         user=driver,
                         title="Réservation annulée",
-                        message=f"Le passager {passenger.full_name or passenger.phone} a annulé sa réservation sur votre trajet {ride.departure_location} -> {ride.arrival_location}.",
+                        message=f"Le passager {passenger.full_name or passenger.phone} a annulé sa réservation sur votre trajet {lieu_lisible(ride.departure_location)} -> {lieu_lisible(ride.arrival_location)}.",
                         data={'type': 'booking_cancelled_driver', 'booking_id': str(booking.id), 'screen': 'trips'}
                     )
                     
@@ -258,7 +259,7 @@ class BookingService:
                     Message.objects.create(
                         conversation=conversation,
                         sender=passenger,
-                        content=f"Bonjour, j'ai annulé ma réservation pour le trajet {ride.departure_location} -> {ride.arrival_location}. Bonne route !",
+                        content=f"Bonjour, j'ai annulé ma réservation pour le trajet {lieu_lisible(ride.departure_location)} -> {lieu_lisible(ride.arrival_location)}. Bonne route !",
                         message_type='text'
                     )
                     

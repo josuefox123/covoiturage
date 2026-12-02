@@ -2,6 +2,7 @@ import logging
 from celery import shared_task
 from ..models import Ride
 from ..fcm import create_and_send_notification
+from api.textes.lieux import lieu_lisible
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +36,7 @@ def notify_compatible_passengers_task(self, ride_id, freed_from_leg_idx, freed_s
                     title="Place disponible sur votre trajet",
                     message=(
                         f"Une place vient de se libérer sur le trajet "
-                        f"{ride.departure_location} → {ride.arrival_location} "
+                        f"{lieu_lisible(ride.departure_location)} → {lieu_lisible(ride.arrival_location)} "
                         f"le {ride.departure_date.strftime('%d/%m/%Y')} ! Réservez maintenant."
                     ),
                     data={

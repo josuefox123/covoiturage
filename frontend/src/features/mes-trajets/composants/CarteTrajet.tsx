@@ -9,6 +9,7 @@ import { BadgeStatut } from './BadgeStatut';
 import { BoutonsAction } from './BoutonsAction';
 import { BarreProgression } from './BarreProgression';
 import { theme } from '../../../styles/theme';
+import NomLieu from '@/src/components/common/NomLieu';
 
 interface CarteTrajetProps {
   item: any;
@@ -79,18 +80,14 @@ export function CarteTrajet({
       <View style={styles.conteneurItineraire}>
         <View style={styles.ligneRoute}>
           <Ionicons name="location-outline" size={16} color={theme.colors.primary} />
-          <Text style={styles.texteRoute} numberOfLines={1}>
-            {data.departureLocation}
-          </Text>
+          <NomLieu valeur={data.departureLocation} court style={styles.texteRoute} styleConteneur={{ flex: 1 }} />
           <Ionicons
             name="arrow-forward-outline"
             size={14}
             color={theme.colors.grayDark}
             style={{ marginHorizontal: 6 }}
           />
-          <Text style={styles.texteRoute} numberOfLines={1}>
-            {data.arrivalLocation}
-          </Text>
+          <NomLieu valeur={data.arrivalLocation} court style={styles.texteRoute} styleConteneur={{ flex: 1 }} />
         </View>
 
         <View style={styles.ligneHoraire}>

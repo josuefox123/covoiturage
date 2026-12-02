@@ -15,6 +15,7 @@ import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, Vie
 import { Ionicons } from '@expo/vector-icons';
 import CartePosition from './CartePosition';
 import { PhotoMessage } from './PhotoMessage';
+import { sansSeparateurLieu } from '@/src/utils/lieu';
 
 /** Message prêt à afficher, quelle que soit sa provenance (serveur, temps réel, envoi en cours). */
 export interface MessageAffiche {
@@ -123,7 +124,7 @@ export function BulleMessage({ m, suiteDuPrecedent, onReessayer }: { m: MessageA
         ) : null}
 
         {m.type === 'text' && (
-          <Text style={[styles.texte, m.estMoi ? styles.texteMoi : styles.texteAutre]} selectable>{m.contenu}</Text>
+          <Text style={[styles.texte, m.estMoi ? styles.texteMoi : styles.texteAutre]} selectable>{sansSeparateurLieu(m.contenu)}</Text>
         )}
 
         {m.type === 'location' && m.lat != null && m.lng != null && (

@@ -4,515 +4,509 @@ Fichier :
 index.vue
 
 Description :
-Composant / Vue de l'application Dashboard Zemy.
-Paramètres Financiers & Commissions — Layout à onglets.
+Commissions et prix conseillé : les réglages qui pilotent l'application mobile.
+- Trajets : commission ajoutée au prix fixé par le conducteur (le passager paie
+  la somme ; le conducteur ne voit jamais la commission dans l'app).
+- Colis : même principe sur le prix du transport d'un colis.
+- Prix conseillé : prix par km et marge ; l'aperçu est calculé par le serveur,
+  exactement comme l'app le propose au conducteur à la publication.
+Modifications visibles avant enregistrement, erreurs affichées sous chaque champ.
 
 Projet :
 Zemy
 ==========================================================
 -->
 <template>
-  <div class="max-w-4xl mx-auto space-y-6">
-    <!-- Toast Notification -->
-    <ToastNotification
-      :show="toast.show"
-      :type="toast.type"
-      :title="toast.title"
-      :message="toast.message"
-      @close="toast.show = false"
-    />
+  <div class="max-w-5xl mx-auto space-y-6">
+    <ToastNotification :show="toast.show" :type="toast.type" :title="toast.title" :message="toast.message" @close="toast.show = false" />
 
-    <!-- HEADER -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold text-text">Paramètres Financiers</h1>
-        <p class="text-textMuted mt-1">Gérez les commissions et la tarification de l'application Zemy.</p>
+    <!-- En-tête -->
+    <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+      <div class="min-w-0">
+        <h1 class="text-2xl font-bold text-text">Commissions et prix</h1>
+        <p class="text-textMuted mt-1 max-w-2xl">
+          Ces réglages s'appliquent tout de suite à l'application mobile : commission sur chaque place et chaque colis, prix conseillé aux conducteurs.
+        </p>
       </div>
-      <button
-        @click="saveSettings"
-        :disabled="loading || !settings"
-        class="inline-flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-primaryDark transition-all shadow-sm disabled:opacity-50 w-fit self-start sm:self-auto"
-      >
-        <Icon v-if="loading" name="ph:spinner" class="w-4 h-4 animate-spin" />
-        <Icon v-else name="ph:floppy-disk-bold" class="w-4 h-4" />
-        <span>{{ loading ? 'Sauvegarde...' : 'Sauvegarder' }}</span>
-      </button>
-    </div>
-
-    <!-- Error -->
-    <div v-if="error" class="bg-red-50 border border-red-200 text-red-700 p-4 rounded-xl flex items-start gap-3">
-      <Icon name="ph:warning-circle" class="w-5 h-5 flex-shrink-0 mt-0.5" />
-      <p>{{ error }}</p>
-    </div>
-
-    <!-- Loading -->
-    <div v-if="!settings && !error" class="bg-card rounded-2xl border border-border p-8 flex items-center justify-center min-h-64">
-      <div class="flex flex-col items-center gap-3 text-textMuted">
-        <Icon name="ph:spinner" class="w-8 h-8 animate-spin text-primary" />
-        <p class="text-sm">Chargement des paramètres...</p>
+      <div v-if="brouillon" class="flex flex-wrap items-center gap-2">
+        <span v-if="modifie" class="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          <Icon name="ph:pencil-simple-line" class="w-4 h-4" /> Modifications non enregistrées
+        </span>
+        <span v-else-if="enregistreLe" class="inline-flex items-center gap-1.5 text-sm text-textMuted px-1">
+          <Icon name="ph:check-circle" class="w-4 h-4 text-green-600" /> Enregistré {{ enregistreLe }}
+        </span>
+        <button v-if="modifie" type="button" class="btn-secondary" :disabled="enregistrement" @click="annuler">Annuler</button>
+        <button type="button" class="btn-primary" :disabled="!modifie || enregistrement" @click="enregistrer">
+          <Icon :name="enregistrement ? 'ph:spinner' : 'ph:floppy-disk'" class="w-4 h-4" :class="{ 'animate-spin': enregistrement }" />
+          {{ enregistrement ? 'Enregistrement…' : 'Enregistrer' }}
+        </button>
       </div>
     </div>
 
-    <!-- TAB LAYOUT -->
-    <div v-if="settings" class="bg-card rounded-2xl border border-border overflow-hidden shadow-sm">
+    <!-- Chargement / erreur -->
+    <div v-if="erreurChargement" class="bg-red-50 border border-red-200 text-red-700 p-4 rounded-xl flex items-start gap-3">
+      <Icon name="ph:warning-circle" class="w-5 h-5 shrink-0 mt-0.5" />
+      <div class="flex-1">
+        <p class="font-semibold">{{ erreurChargement }}</p>
+        <button type="button" class="text-sm font-semibold underline mt-1" @click="charger">Réessayer</button>
+      </div>
+    </div>
+    <div v-else-if="!brouillon" class="bg-card rounded-2xl border border-border p-10 flex items-center justify-center text-textMuted gap-3">
+      <Icon name="ph:spinner" class="w-6 h-6 animate-spin text-primary" /> Chargement des réglages…
+    </div>
 
-      <!-- Tab Nav -->
-      <div class="border-b border-border bg-gray-50/60">
-        <nav class="flex overflow-x-auto px-2 pt-2 gap-1">
-          <button
-            v-for="tab in tabs"
-            :key="tab.key"
-            type="button"
-            @click="activeTab = tab.key"
-            class="relative flex items-center gap-2 px-4 py-3 text-sm font-semibold rounded-t-xl transition-all whitespace-nowrap"
-            :class="activeTab === tab.key
-              ? 'bg-card text-primary border border-border border-b-card -mb-px shadow-sm'
-              : 'text-textMuted hover:text-text hover:bg-gray-100'"
-          >
-            <Icon :name="tab.icon" class="w-4 h-4" />
-            {{ tab.label }}
-            <span
-              v-if="tab.key === 'trajets'"
-              class="w-2 h-2 rounded-full flex-shrink-0"
-              :class="settings.is_commission_active ? 'bg-green-400' : 'bg-gray-300'"
-            />
-            <span
-              v-if="tab.key === 'colis'"
-              class="w-2 h-2 rounded-full flex-shrink-0"
-              :class="settings.is_parcel_commission_active ? 'bg-green-400' : 'bg-gray-300'"
-            />
-          </button>
-        </nav>
+    <template v-else>
+      <div v-if="erreurGenerale" class="bg-red-50 border border-red-200 text-red-700 p-4 rounded-xl flex items-start gap-3">
+        <Icon name="ph:warning-circle" class="w-5 h-5 shrink-0 mt-0.5" />
+        <p>{{ erreurGenerale }}</p>
       </div>
 
-      <!-- Tab Content -->
-      <div class="p-6">
+      <!-- Onglets -->
+      <div class="flex gap-1 p-1 bg-background border border-border rounded-xl w-full sm:w-fit overflow-x-auto" role="tablist">
+        <button
+          v-for="o in onglets" :key="o.cle" type="button" role="tab" :aria-selected="onglet === o.cle"
+          class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors"
+          :class="onglet === o.cle ? 'bg-card text-primary shadow-sm' : 'text-textMuted hover:text-text'"
+          @click="onglet = o.cle"
+        >
+          <Icon :name="o.icone" class="w-4 h-4" />
+          {{ o.libelle }}
+          <span v-if="o.actif !== undefined" class="w-2 h-2 rounded-full" :class="o.actif ? 'bg-green-500' : 'bg-gray-300'" :title="o.actif ? 'Activée' : 'Désactivée'" />
+          <span v-if="erreursOnglet(o.cle)" class="w-2 h-2 rounded-full bg-red-500" title="Champ à corriger" />
+        </button>
+      </div>
 
-        <!-- ===== ONGLET: TRAJETS ===== -->
-        <div v-show="activeTab === 'trajets'" class="space-y-6">
-          <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-200">
-            <div>
-              <h3 class="font-semibold text-text">Activer les commissions sur les trajets</h3>
-              <p class="text-sm text-textMuted mt-0.5">Si désactivé, Zemy ne prendra aucune commission sur les trajets passagers.</p>
+      <!-- ===================== TRAJETS / COLIS ===================== -->
+      <template v-for="c in commissions" :key="c.cle">
+      <section v-if="onglet === c.cle" class="space-y-6">
+        <div class="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-6">
+          <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+              <h2 class="text-lg font-bold text-text">{{ c.titre }}</h2>
+              <p class="text-sm text-textMuted mt-1 max-w-2xl">{{ c.explication }}</p>
             </div>
-            <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
-              <input type="checkbox" v-model="settings.is_commission_active" class="sr-only peer">
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-1" :title="brouillon[c.actif] ? 'Désactiver' : 'Activer'">
+              <input v-model="brouillon[c.actif]" type="checkbox" class="sr-only peer" :aria-label="`Activer la ${c.titre.toLowerCase()}`">
+              <span class="w-11 h-6 bg-gray-300 rounded-full peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-transform peer-checked:after:translate-x-5" />
             </label>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4" :class="{ 'opacity-40 pointer-events-none': !settings.is_commission_active }">
-            <!-- Pourcentage -->
-            <div class="bg-gray-50 rounded-xl border border-gray-100 p-4 space-y-3">
-              <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Icon name="ph:percent" class="w-3.5 h-3.5 text-primary" />
-                </div>
-                <label class="text-sm font-semibold text-text">Pourcentage</label>
-              </div>
-              <div class="relative">
-                <input v-model="settings.commission_percentage" type="number" step="0.1" min="0" max="100"
-                  class="w-full bg-white border border-border rounded-lg px-3 py-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
-                <span class="absolute right-3 top-2.5 text-xs text-textLight">%</span>
-              </div>
-              <div class="flex flex-wrap gap-1">
-                <button v-for="v in [5, 8, 10, 12, 15]" :key="v" type="button"
-                  @click="settings.commission_percentage = v"
-                  class="px-2 py-0.5 text-xs rounded-md border transition-all"
-                  :class="settings.commission_percentage == v ? 'bg-primary text-white border-primary' : 'bg-white text-textMuted border-border hover:bg-gray-50'">
-                  {{ v }}%
-                </button>
-              </div>
-            </div>
-
-            <!-- Minimum -->
-            <div class="bg-gray-50 rounded-xl border border-gray-100 p-4 space-y-3">
-              <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center">
-                  <Icon name="ph:arrow-down" class="w-3.5 h-3.5 text-amber-500" />
-                </div>
-                <label class="text-sm font-semibold text-text">Minimum</label>
-              </div>
-              <div class="relative">
-                <input v-model="settings.min_commission" type="number" min="0"
-                  class="w-full bg-white border border-border rounded-lg px-3 py-2 pr-14 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
-                <span class="absolute right-3 top-2.5 text-xs text-textLight">FCFA</span>
-              </div>
-              <div class="flex flex-wrap gap-1">
-                <button v-for="v in [50, 100, 200, 500]" :key="v" type="button"
-                  @click="settings.min_commission = v"
-                  class="px-2 py-0.5 text-xs rounded-md border transition-all"
-                  :class="settings.min_commission == v ? 'bg-primary text-white border-primary' : 'bg-white text-textMuted border-border hover:bg-gray-50'">
-                  {{ v }}F
-                </button>
-              </div>
-              <p class="text-xs text-textMuted">Montant minimal garanti.</p>
-            </div>
-
-            <!-- Maximum -->
-            <div class="bg-gray-50 rounded-xl border border-gray-100 p-4 space-y-3">
-              <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-lg bg-green-50 flex items-center justify-center">
-                  <Icon name="ph:arrow-up" class="w-3.5 h-3.5 text-green-500" />
-                </div>
-                <label class="text-sm font-semibold text-text">Maximum</label>
-              </div>
-              <div class="relative">
-                <input v-model="settings.max_commission" type="number" min="0"
-                  class="w-full bg-white border border-border rounded-lg px-3 py-2 pr-14 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
-                <span class="absolute right-3 top-2.5 text-xs text-textLight">FCFA</span>
-              </div>
-              <div class="flex flex-wrap gap-1">
-                <button v-for="v in [500, 1000, 2000, 5000]" :key="v" type="button"
-                  @click="settings.max_commission = v"
-                  class="px-2 py-0.5 text-xs rounded-md border transition-all"
-                  :class="settings.max_commission == v ? 'bg-primary text-white border-primary' : 'bg-white text-textMuted border-border hover:bg-gray-50'">
-                  {{ v }}F
-                </button>
-              </div>
-              <p class="text-xs text-textMuted">Laisser 0 pour aucune limite.</p>
-            </div>
+          <div v-if="!brouillon[c.actif]" class="flex items-center gap-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+            <Icon name="ph:info" class="w-4 h-4 shrink-0" />
+            Commission désactivée : Zemy ne prend rien, {{ c.payeur }} paie seulement le prix du conducteur.
           </div>
 
-          <!-- Simulateur Trajets -->
-          <div class="bg-primary/5 border border-primary/15 rounded-xl p-4">
-            <p class="text-xs font-bold text-primary uppercase tracking-wider mb-3 flex items-center gap-1.5">
-              <Icon name="ph:calculator" class="w-3.5 h-3.5" />
-              Simulateur — Payout conducteur : 1 000 FCFA
-            </p>
-            <div class="flex items-center gap-4 flex-wrap text-sm">
-              <span>Commission : <strong class="text-primary font-mono">{{ simulatedCommission }} F</strong></span>
-              <Icon name="ph:plus" class="w-3 h-3 text-textMuted" />
-              <span>Payout : <strong class="font-mono">1 000 F</strong></span>
-              <Icon name="ph:equals" class="w-3 h-3 text-textMuted" />
-              <span class="font-bold text-green-700 bg-green-50 border border-green-200 px-3 py-1 rounded-lg">
-                {{ (1000 + simulatedCommission).toLocaleString('fr-FR') }} F payés par le passager
-              </span>
-            </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4" :class="{ 'opacity-50': !brouillon[c.actif] }">
+            <ChampReglage
+              v-model="brouillon[c.pourcentage]" libelle="Pourcentage" unite="%" :pas="0.5" :raccourcis="[5, 8, 10, 12, 15]"
+              aide="Part du prix du conducteur ajoutée pour Zemy." :erreur="erreurs[c.pourcentage]" :desactive="!brouillon[c.actif]"
+            />
+            <ChampReglage
+              v-model="brouillon[c.minimum]" libelle="Minimum" unite="FCFA" :raccourcis="[50, 100, 200, 500]"
+              aide="Commission prise même sur un petit prix." :erreur="erreurs[c.minimum]" :desactive="!brouillon[c.actif]"
+            />
+            <ChampReglage
+              v-model="brouillon[c.maximum]" libelle="Maximum" unite="FCFA" :raccourcis="[1000, 2000, 5000]" vide-possible
+              aide="Laisser vide pour aucune limite." :erreur="erreurs[c.maximum]" :desactive="!brouillon[c.actif]"
+            />
           </div>
         </div>
 
-        <!-- ===== ONGLET: COLIS ===== -->
-        <div v-show="activeTab === 'colis'" class="space-y-6">
-          <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-200">
+        <!-- Simulateur -->
+        <div class="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <h3 class="font-semibold text-text">Activer les commissions sur les colis</h3>
-              <p class="text-sm text-textMuted mt-0.5">Si désactivé, Zemy ne prendra aucune commission sur les colis.</p>
+              <h3 class="font-bold text-text">Simuler</h3>
+              <p class="text-sm text-textMuted mt-0.5">Avec les réglages ci-dessus, même non enregistrés.</p>
             </div>
-            <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
-              <input type="checkbox" v-model="settings.is_parcel_commission_active" class="sr-only peer">
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+            <label class="block">
+              <span class="text-xs font-semibold text-textMuted">{{ c.libellePrix }}</span>
+              <div class="relative mt-1">
+                <input v-model.number="simulation[c.cle]" type="number" min="0" step="50" inputmode="numeric"
+                  class="w-full sm:w-48 bg-white border border-border rounded-lg px-3 py-2 pr-14 font-bold text-text focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary">
+                <span class="absolute right-3 top-2.5 text-xs text-textMuted">FCFA</span>
+              </div>
             </label>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4" :class="{ 'opacity-40 pointer-events-none': !settings.is_parcel_commission_active }">
-            <div class="bg-gray-50 rounded-xl border border-gray-100 p-4 space-y-3">
-              <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Icon name="ph:percent" class="w-3.5 h-3.5 text-primary" />
-                </div>
-                <label class="text-sm font-semibold text-text">Pourcentage</label>
-              </div>
-              <div class="relative">
-                <input v-model="settings.parcel_commission_percentage" type="number" step="0.1" min="0" max="100"
-                  class="w-full bg-white border border-border rounded-lg px-3 py-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
-                <span class="absolute right-3 top-2.5 text-xs text-textLight">%</span>
-              </div>
-              <div class="flex flex-wrap gap-1">
-                <button v-for="v in [5, 8, 10, 12, 15]" :key="v" type="button"
-                  @click="settings.parcel_commission_percentage = v"
-                  class="px-2 py-0.5 text-xs rounded-md border transition-all"
-                  :class="settings.parcel_commission_percentage == v ? 'bg-primary text-white border-primary' : 'bg-white text-textMuted border-border hover:bg-gray-50'">
-                  {{ v }}%
-                </button>
-              </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="rounded-xl border border-border p-4">
+              <p class="text-xs font-semibold text-textMuted">{{ c.recoit }}</p>
+              <p class="text-xl font-black text-text mt-1 tabular-nums">{{ fcfa(simule(c).prix) }}</p>
             </div>
-
-            <div class="bg-gray-50 rounded-xl border border-gray-100 p-4 space-y-3">
-              <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center">
-                  <Icon name="ph:arrow-down" class="w-3.5 h-3.5 text-amber-500" />
-                </div>
-                <label class="text-sm font-semibold text-text">Minimum</label>
-              </div>
-              <div class="relative">
-                <input v-model="settings.min_parcel_commission" type="number" min="0"
-                  class="w-full bg-white border border-border rounded-lg px-3 py-2 pr-14 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
-                <span class="absolute right-3 top-2.5 text-xs text-textLight">FCFA</span>
-              </div>
-              <div class="flex flex-wrap gap-1">
-                <button v-for="v in [50, 100, 200, 500]" :key="v" type="button"
-                  @click="settings.min_parcel_commission = v"
-                  class="px-2 py-0.5 text-xs rounded-md border transition-all"
-                  :class="settings.min_parcel_commission == v ? 'bg-primary text-white border-primary' : 'bg-white text-textMuted border-border hover:bg-gray-50'">
-                  {{ v }}F
-                </button>
-              </div>
-              <p class="text-xs text-textMuted">Montant minimal garanti.</p>
+            <div class="rounded-xl border border-primary/30 bg-primary/5 p-4">
+              <p class="text-xs font-semibold text-primary">Commission Zemy</p>
+              <p class="text-xl font-black text-primary mt-1 tabular-nums">+ {{ fcfa(simule(c).commission) }}</p>
+              <p class="text-xs text-textMuted mt-0.5">{{ simule(c).taux }} du prix</p>
             </div>
-
-            <div class="bg-gray-50 rounded-xl border border-gray-100 p-4 space-y-3">
-              <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-lg bg-green-50 flex items-center justify-center">
-                  <Icon name="ph:arrow-up" class="w-3.5 h-3.5 text-green-500" />
-                </div>
-                <label class="text-sm font-semibold text-text">Maximum</label>
-              </div>
-              <div class="relative">
-                <input v-model="settings.max_parcel_commission" type="number" min="0"
-                  class="w-full bg-white border border-border rounded-lg px-3 py-2 pr-14 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
-                <span class="absolute right-3 top-2.5 text-xs text-textLight">FCFA</span>
-              </div>
-              <div class="flex flex-wrap gap-1">
-                <button v-for="v in [500, 1000, 2000, 5000]" :key="v" type="button"
-                  @click="settings.max_parcel_commission = v"
-                  class="px-2 py-0.5 text-xs rounded-md border transition-all"
-                  :class="settings.max_parcel_commission == v ? 'bg-primary text-white border-primary' : 'bg-white text-textMuted border-border hover:bg-gray-50'">
-                  {{ v }}F
-                </button>
-              </div>
-              <p class="text-xs text-textMuted">Laisser 0 pour aucune limite.</p>
+            <div class="rounded-xl border border-green-200 bg-green-50 p-4">
+              <p class="text-xs font-semibold text-green-800">{{ c.paie }}</p>
+              <p class="text-xl font-black text-green-700 mt-1 tabular-nums">{{ fcfa(simule(c).total) }}</p>
             </div>
           </div>
 
-          <!-- Simulateur Colis -->
-          <div class="bg-primary/5 border border-primary/15 rounded-xl p-4">
-            <p class="text-xs font-bold text-primary uppercase tracking-wider mb-3 flex items-center gap-1.5">
-              <Icon name="ph:calculator" class="w-3.5 h-3.5" />
-              Simulateur — Valeur colis : 1 000 FCFA
+          <div class="overflow-x-auto -mx-1">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-left text-xs text-textMuted border-b border-border">
+                  <th class="py-2 px-1 font-semibold">{{ c.libellePrix }}</th>
+                  <th class="py-2 px-1 font-semibold text-right">Commission</th>
+                  <th class="py-2 px-1 font-semibold text-right">{{ c.paie }}</th>
+                  <th class="py-2 px-1 font-semibold text-right">Taux réel</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="prix in EXEMPLES" :key="prix" class="border-b border-border/60 last:border-0">
+                  <td class="py-2 px-1 tabular-nums">{{ fcfa(prix) }}</td>
+                  <td class="py-2 px-1 text-right tabular-nums font-semibold text-primary">{{ fcfa(commissionDe(c, prix)) }}</td>
+                  <td class="py-2 px-1 text-right tabular-nums">{{ fcfa(prix + commissionDe(c, prix)) }}</td>
+                  <td class="py-2 px-1 text-right tabular-nums text-textMuted">{{ taux(commissionDe(c, prix), prix) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      </template>
+
+      <!-- ===================== PRIX CONSEILLÉ ===================== -->
+      <section v-if="onglet === 'prix'" class="space-y-6">
+        <div class="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-6">
+          <div>
+            <h2 class="text-lg font-bold text-text">Prix conseillé aux conducteurs</h2>
+            <p class="text-sm text-textMuted mt-1 max-w-2xl">
+              À la publication d'un trajet, l'app propose un prix par place : distance × prix par km, avec un minimum et un maximum autour.
+              Le conducteur reste libre de son prix.
             </p>
-            <div class="flex items-center gap-4 flex-wrap text-sm">
-              <span>Commission : <strong class="text-primary font-mono">{{ simulatedParcelCommission }} F</strong></span>
-              <Icon name="ph:plus" class="w-3 h-3 text-textMuted" />
-              <span>Valeur : <strong class="font-mono">1 000 F</strong></span>
-              <Icon name="ph:equals" class="w-3 h-3 text-textMuted" />
-              <span class="font-bold text-green-700 bg-green-50 border border-green-200 px-3 py-1 rounded-lg">
-                {{ (1000 + simulatedParcelCommission).toLocaleString('fr-FR') }} F payés par l'expéditeur
-              </span>
-            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <ChampReglage
+              v-model="brouillon.price_per_km" libelle="Prix par kilomètre" unite="FCFA / km" :raccourcis="[10, 15, 20, 25, 30, 40, 50]"
+              aide="Prix conseillé = distance × ce montant, arrondi à 25, 50 ou 100 F selon le montant." :erreur="erreurs.price_per_km"
+            />
+            <ChampReglage
+              v-model="brouillon.price_margin_percent" libelle="Marge autour du prix conseillé" unite="%" :raccourcis="[10, 15, 20, 25, 30]"
+              aide="Écart du minimum et du maximum proposés au conducteur." :erreur="erreurs.price_margin_percent"
+            />
           </div>
         </div>
 
-        <!-- ===== ONGLET: PRIX CONSEILLÉ ===== -->
-        <div v-show="activeTab === 'prix'" class="space-y-6">
-          <div class="p-4 bg-blue-50 border border-blue-200 rounded-xl flex items-start gap-3">
-            <Icon name="ph:info" class="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
-            <p class="text-sm text-blue-800">
-              Ces paramètres définissent le <strong>prix suggéré</strong> affiché aux conducteurs lors de la publication d'un trajet.
-              L'application mobile utilise exclusivement ces valeurs — aucun algorithme local n'est actif.
-            </p>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <!-- Prix / km -->
-            <div class="bg-gray-50 rounded-xl border border-gray-100 p-5 space-y-3">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-                  <Icon name="ph:road-horizon" class="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <h3 class="font-bold text-text text-sm">Prix par kilomètre</h3>
-                  <p class="text-xs text-textMuted">Taux de base utilisé pour le calcul</p>
-                </div>
-              </div>
-              <div class="relative">
-                <input v-model="settings.price_per_km" type="number" min="0"
-                  class="w-full bg-white border border-border rounded-xl px-4 py-3 pr-16 text-xl font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
-                <span class="absolute right-4 top-3.5 text-sm text-textLight font-medium">FCFA</span>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                <button v-for="p in [10, 15, 20, 25, 30, 40, 50, 100]" :key="p" type="button"
-                  @click="settings.price_per_km = p"
-                  class="px-3 py-1 text-xs font-semibold rounded-lg border transition-all"
-                  :class="settings.price_per_km === p ? 'bg-primary text-white border-primary shadow-sm' : 'bg-white text-textMuted border-border hover:bg-gray-50'">
-                  {{ p }} F
-                </button>
-              </div>
-              <p class="text-xs text-textMuted">Formule : prix_conseillé = distance_km × tarif/km</p>
-            </div>
-
-            <!-- Marge -->
-            <div class="bg-gray-50 rounded-xl border border-gray-100 p-5 space-y-3">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center">
-                  <Icon name="ph:arrows-out-line-horizontal" class="w-5 h-5 text-amber-500" />
-                </div>
-                <div>
-                  <h3 class="font-bold text-text text-sm">Marge autorisée</h3>
-                  <p class="text-xs text-textMuted">Fourchette min / max autour du conseillé</p>
-                </div>
-              </div>
-              <div class="relative">
-                <input v-model="settings.price_margin_percent" type="number" min="0" max="100"
-                  class="w-full bg-white border border-border rounded-xl px-4 py-3 pr-10 text-xl font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
-                <span class="absolute right-4 top-3.5 text-sm text-textLight font-medium">%</span>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                <button v-for="m in [10, 15, 20, 25, 30]" :key="m" type="button"
-                  @click="settings.price_margin_percent = m"
-                  class="px-3 py-1 text-xs font-semibold rounded-lg border transition-all"
-                  :class="settings.price_margin_percent === m ? 'bg-primary text-white border-primary shadow-sm' : 'bg-white text-textMuted border-border hover:bg-gray-50'">
-                  {{ m }}%
-                </button>
-              </div>
-              <p class="text-xs text-textMuted">Min = conseillé × (1 − marge%) · Max = conseillé × (1 + marge%)</p>
-            </div>
-          </div>
-
-          <!-- Prévisualisation dynamique -->
-          <div class="bg-gradient-to-br from-primary/5 to-primary/10 border border-primary/20 rounded-xl p-5 space-y-4">
-            <div class="flex items-center justify-between">
-              <p class="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
-                <Icon name="ph:chart-bar" class="w-3.5 h-3.5" />
-                Prévisualisation des prix
+        <div class="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <h3 class="font-bold text-text">Ce que verra le conducteur</h3>
+              <p class="text-sm text-textMuted mt-0.5">
+                <template v-if="apercuServeur">Calculé par le serveur avec les réglages ci-dessus, comme dans l'app.</template>
+                <template v-else>Aperçu calculé ici (le serveur ne propose pas encore l'aperçu).</template>
               </p>
-              <span class="text-sm font-bold text-text bg-white border border-border rounded-lg px-3 py-1">{{ previewDist }} km</span>
             </div>
-            <input type="range" v-model="previewDist" min="10" max="500" step="10" class="w-full accent-primary" />
-            <div class="grid grid-cols-3 gap-3">
-              <div class="bg-white rounded-xl border border-red-100 p-3 text-center">
-                <p class="text-xs text-textMuted font-medium mb-1">Minimum</p>
-                <p class="text-xl font-black text-red-500">{{ previewMin.toLocaleString('fr-FR') }}</p>
-                <p class="text-xs text-textMuted">FCFA</p>
+            <label class="block">
+              <span class="text-xs font-semibold text-textMuted">Autre distance</span>
+              <div class="relative mt-1">
+                <input v-model.number="distanceLibre" type="number" min="1" max="2000" inputmode="numeric" placeholder="Ex. 35"
+                  class="w-full sm:w-40 bg-white border border-border rounded-lg px-3 py-2 pr-10 font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary">
+                <span class="absolute right-3 top-2.5 text-xs text-textMuted">km</span>
               </div>
-              <div class="bg-white rounded-xl border border-primary/30 p-3 text-center ring-2 ring-primary/20">
-                <p class="text-xs text-primary font-bold mb-1 uppercase tracking-wide">Conseillé ✦</p>
-                <p class="text-xl font-black text-primary">{{ previewSuggested.toLocaleString('fr-FR') }}</p>
-                <p class="text-xs text-textMuted">FCFA</p>
-              </div>
-              <div class="bg-white rounded-xl border border-green-100 p-3 text-center">
-                <p class="text-xs text-textMuted font-medium mb-1">Maximum</p>
-                <p class="text-xl font-black text-green-600">{{ previewMax.toLocaleString('fr-FR') }}</p>
-                <p class="text-xs text-textMuted">FCFA</p>
-              </div>
-            </div>
+            </label>
+          </div>
+
+          <div class="overflow-x-auto -mx-1">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-left text-xs text-textMuted border-b border-border">
+                  <th class="py-2 px-1 font-semibold">Distance</th>
+                  <th class="py-2 px-1 font-semibold text-right">Minimum</th>
+                  <th class="py-2 px-1 font-semibold text-right">Conseillé</th>
+                  <th class="py-2 px-1 font-semibold text-right">Maximum</th>
+                  <th class="py-2 px-1 font-semibold text-right hidden sm:table-cell">Exemple</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="ligne in apercu" :key="ligne.km" class="border-b border-border/60 last:border-0" :class="{ 'bg-primary/5': ligne.libre }">
+                  <td class="py-2.5 px-1 font-semibold text-text tabular-nums">{{ ligne.km }} km</td>
+                  <td class="py-2.5 px-1 text-right tabular-nums text-textMuted">{{ ligne.chargement ? '…' : fcfa(ligne.min) }}</td>
+                  <td class="py-2.5 px-1 text-right tabular-nums font-bold text-primary">{{ ligne.chargement ? '…' : fcfa(ligne.conseille) }}</td>
+                  <td class="py-2.5 px-1 text-right tabular-nums text-textMuted">{{ ligne.chargement ? '…' : fcfa(ligne.max) }}</td>
+                  <td class="py-2.5 px-1 text-right text-xs text-textMuted hidden sm:table-cell">{{ ligne.exemple }}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
-
-      </div>
-    </div>
+      </section>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, reactive } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import ChampReglage from '~/components/reglages/ChampReglage.vue'
+
+interface Reglages {
+  is_commission_active: boolean
+  commission_percentage: number | null
+  min_commission: number | null
+  max_commission: number | null
+  is_parcel_commission_active: boolean
+  parcel_commission_percentage: number | null
+  min_parcel_commission: number | null
+  max_parcel_commission: number | null
+  price_per_km: number | null
+  price_margin_percent: number | null
+  updated_at?: string
+}
+
+const CHAMPS: (keyof Reglages)[] = [
+  'is_commission_active', 'commission_percentage', 'min_commission', 'max_commission',
+  'is_parcel_commission_active', 'parcel_commission_percentage', 'min_parcel_commission', 'max_parcel_commission',
+  'price_per_km', 'price_margin_percent',
+]
+const EXEMPLES = [500, 1000, 2500, 5000, 10000, 20000]
+const DISTANCES = [
+  { km: 5, exemple: 'Dans Cotonou' },
+  { km: 15, exemple: 'Cotonou → Calavi' },
+  { km: 40, exemple: 'Cotonou → Porto-Novo' },
+  { km: 130, exemple: 'Cotonou → Bohicon' },
+  { km: 230, exemple: 'Cotonou → Dassa' },
+  { km: 420, exemple: 'Cotonou → Parakou' },
+]
 
 const { fetchApi } = useApi()
 
-const toast = reactive({
-  show: false,
-  type: 'success' as 'success' | 'error' | 'warning' | 'info',
-  title: '',
-  message: '',
-})
-function showToast(type: typeof toast.type, title: string, message = '') {
-  toast.type = type
-  toast.title = title
-  toast.message = message
-  toast.show = true
+const toast = reactive({ show: false, type: 'success' as 'success' | 'error' | 'warning' | 'info', title: '', message: '' })
+const afficherToast = (type: typeof toast.type, title: string, message = '') => Object.assign(toast, { type, title, message, show: true })
+
+const onglet = ref<'trajets' | 'colis' | 'prix'>('trajets')
+const original = ref<Reglages | null>(null)
+const brouillon = ref<Reglages | null>(null)
+const erreurs = ref<Record<string, string>>({})
+const erreurGenerale = ref('')
+const erreurChargement = ref('')
+const enregistrement = ref(false)
+const simulation = reactive<Record<string, number>>({ trajets: 2000, colis: 1500 })
+const distanceLibre = ref<number | null>(null)
+
+const commissions = [
+  {
+    cle: 'trajets', titre: 'Commission sur les trajets',
+    explication: "Ajoutée au prix fixé par le conducteur : le passager paie les deux. Le conducteur ne voit que son propre prix dans l'app.",
+    actif: 'is_commission_active', pourcentage: 'commission_percentage', minimum: 'min_commission', maximum: 'max_commission',
+    libellePrix: 'Prix fixé par le conducteur', recoit: 'Le conducteur reçoit', paie: 'Le passager paie', payeur: 'le passager',
+  },
+  {
+    cle: 'colis', titre: 'Commission sur les colis',
+    explication: "Ajoutée au prix du transport d'un colis fixé par le conducteur : l'expéditeur paie les deux.",
+    actif: 'is_parcel_commission_active', pourcentage: 'parcel_commission_percentage', minimum: 'min_parcel_commission', maximum: 'max_parcel_commission',
+    libellePrix: 'Prix du transport', recoit: 'Le conducteur reçoit', paie: "L'expéditeur paie", payeur: "l'expéditeur",
+  },
+] as const
+
+const onglets = computed(() => [
+  { cle: 'trajets' as const, libelle: 'Trajets', icone: 'ph:car', actif: brouillon.value?.is_commission_active },
+  { cle: 'colis' as const, libelle: 'Colis', icone: 'ph:package', actif: brouillon.value?.is_parcel_commission_active },
+  { cle: 'prix' as const, libelle: 'Prix conseillé', icone: 'ph:lightbulb', actif: undefined },
+])
+
+const CHAMPS_ONGLET: Record<string, string[]> = {
+  trajets: ['commission_percentage', 'min_commission', 'max_commission'],
+  colis: ['parcel_commission_percentage', 'min_parcel_commission', 'max_parcel_commission'],
+  prix: ['price_per_km', 'price_margin_percent'],
 }
+const erreursOnglet = (cle: string) => CHAMPS_ONGLET[cle]?.some((c) => erreurs.value[c])
 
-const activeTab = ref<'trajets' | 'colis' | 'prix'>('trajets')
-const tabs: { key: 'trajets' | 'colis' | 'prix'; label: string; icon: string }[] = [
-  { key: 'trajets', label: 'Commissions Trajets', icon: 'ph:car' },
-  { key: 'colis', label: 'Commissions Colis', icon: 'ph:package' },
-  { key: 'prix', label: 'Prix Conseillé', icon: 'ph:currency-circle-dollar' },
-]
-
-const previewDist = ref(100)
-
-interface FinSettings {
-  is_commission_active: boolean;
-  commission_percentage: number;
-  min_commission: number;
-  max_commission: number | null;
-  is_parcel_commission_active: boolean;
-  parcel_commission_percentage: number;
-  min_parcel_commission: number;
-  max_parcel_commission: number | null;
-  price_per_km: number;
-  price_margin_percent: number;
-}
-
-const settings = ref<FinSettings | null>(null)
-const loading = ref(false)
-const error = ref('')
-
-onMounted(async () => {
-  try {
-    const data = await fetchApi('/financial-settings/1/')
-    settings.value = data
-  } catch (err: any) {
-    if (err.message?.includes('404')) {
-      settings.value = {
-        is_commission_active: true,
-        commission_percentage: 10,
-        min_commission: 100,
-        max_commission: null,
-        is_parcel_commission_active: true,
-        parcel_commission_percentage: 8,
-        min_parcel_commission: 100,
-        max_parcel_commission: null,
-        price_per_km: 30,
-        price_margin_percent: 20
-      }
-    } else {
-      error.value = "Impossible de charger les paramètres financiers."
-    }
+// ---------------------------------------------------------------- chargement
+const normaliser = (d: any): Reglages => {
+  const r: any = {}
+  for (const c of CHAMPS) {
+    const v = d?.[c]
+    r[c] = typeof v === 'boolean' ? v : v === null || v === undefined || v === '' ? null : Number(v)
   }
-})
+  // Maximum à 0 = aucune limite : affiché vide
+  if (!r.max_commission) r.max_commission = null
+  if (!r.max_parcel_commission) r.max_parcel_commission = null
+  r.updated_at = d?.updated_at
+  return r
+}
 
-const simulatedCommission = computed(() => {
-  if (!settings.value || !settings.value.is_commission_active) return 0
-  let comm = Math.floor(1000 * (settings.value.commission_percentage / 100))
-  if (comm < settings.value.min_commission) comm = settings.value.min_commission
-  if (settings.value.max_commission && comm > settings.value.max_commission) comm = settings.value.max_commission
-  return comm
-})
-
-const simulatedParcelCommission = computed(() => {
-  if (!settings.value || !settings.value.is_parcel_commission_active) return 0
-  let comm = Math.floor(1000 * (settings.value.parcel_commission_percentage / 100))
-  if (comm < settings.value.min_parcel_commission) comm = settings.value.min_parcel_commission
-  if (settings.value.max_parcel_commission && comm > settings.value.max_parcel_commission) comm = settings.value.max_parcel_commission
-  return comm
-})
-
-const previewSuggested = computed(() => {
-  if (!settings.value) return 0
-  return Math.round((previewDist.value * settings.value.price_per_km) / 100) * 100
-})
-const previewMin = computed(() => {
-  if (!settings.value) return 0
-  return Math.round(previewSuggested.value * (1 - settings.value.price_margin_percent / 100) / 100) * 100
-})
-const previewMax = computed(() => {
-  if (!settings.value) return 0
-  return Math.round(previewSuggested.value * (1 + settings.value.price_margin_percent / 100) / 100) * 100
-})
-
-async function saveSettings() {
-  if (!settings.value) return
-  loading.value = true
-  error.value = ''
+async function charger() {
+  erreurChargement.value = ''
   try {
-    await fetchApi('/financial-settings/1/', { method: 'PUT', body: settings.value })
-    showToast('success', 'Sauvegardé', 'Les paramètres financiers ont été sauvegardés avec succès.')
+    const d = await fetchApi('/financial-settings/1/')
+    original.value = normaliser(d)
+    brouillon.value = normaliser(d)
+  } catch (e: any) {
+    erreurChargement.value = 'Impossible de charger les réglages. Vérifiez votre connexion puis réessayez.'
+  }
+}
+onMounted(charger)
+
+const modifie = computed(() => !!brouillon.value && !!original.value && CHAMPS.some((c) => brouillon.value![c] !== original.value![c]))
+const enregistreLe = computed(() => {
+  const d = original.value?.updated_at ? new Date(original.value.updated_at) : null
+  if (!d || Number.isNaN(d.getTime())) return ''
+  return `le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+})
+
+function annuler() {
+  if (original.value) brouillon.value = { ...original.value }
+  erreurs.value = {}
+  erreurGenerale.value = ''
+}
+
+// ---------------------------------------------------------------- validation
+function verifier(r: Reglages): Record<string, string> {
+  const e: Record<string, string> = {}
+  const requis = (c: keyof Reglages, msg: string) => { if (r[c] === null || Number.isNaN(r[c] as number)) e[c] = msg }
+  requis('commission_percentage', 'Indiquez un pourcentage.')
+  requis('min_commission', 'Indiquez un minimum (0 si aucun).')
+  requis('parcel_commission_percentage', 'Indiquez un pourcentage.')
+  requis('min_parcel_commission', 'Indiquez un minimum (0 si aucun).')
+  requis('price_per_km', 'Indiquez un prix par kilomètre.')
+  requis('price_margin_percent', 'Indiquez une marge (0 si aucune).')
+  for (const c of ['commission_percentage', 'parcel_commission_percentage'] as const) {
+    const v = r[c] as number
+    if (!e[c] && (v < 0 || v > 100)) e[c] = 'Entre 0 et 100 %.'
+  }
+  for (const [mini, maxi] of [['min_commission', 'max_commission'], ['min_parcel_commission', 'max_parcel_commission']] as const) {
+    if (!e[mini] && (r[mini] as number) < 0) e[mini] = 'Le minimum ne peut pas être négatif.'
+    const vmax = r[maxi]
+    if (vmax !== null && vmax < 0) e[maxi] = 'Le maximum ne peut pas être négatif.'
+    else if (vmax && r[mini] !== null && vmax < (r[mini] as number)) e[maxi] = 'Le maximum doit être au moins égal au minimum.'
+  }
+  if (!e.price_per_km && ((r.price_per_km as number) < 1 || (r.price_per_km as number) > 10000)) e.price_per_km = 'Entre 1 et 10 000 FCFA.'
+  if (!e.price_margin_percent && ((r.price_margin_percent as number) < 0 || (r.price_margin_percent as number) > 90)) e.price_margin_percent = 'Entre 0 et 90 %.'
+  return e
+}
+
+watch(brouillon, (r) => {
+  // On efface l'erreur d'un champ dès qu'il redevient correct
+  if (!r || !Object.keys(erreurs.value).length) return
+  const e = verifier(r)
+  erreurs.value = Object.fromEntries(Object.entries(erreurs.value).filter(([c]) => e[c]))
+}, { deep: true })
+
+async function enregistrer() {
+  if (!brouillon.value) return
+  erreurGenerale.value = ''
+  const e = verifier(brouillon.value)
+  erreurs.value = e
+  if (Object.keys(e).length) {
+    const premier = Object.keys(CHAMPS_ONGLET).find((o) => CHAMPS_ONGLET[o]!.some((c) => e[c]))
+    if (premier) onglet.value = premier as any
+    afficherToast('warning', 'Réglages à corriger', 'Un ou plusieurs champs sont incorrects.')
+    return
+  }
+  enregistrement.value = true
+  try {
+    const corps: Record<string, any> = {}
+    for (const c of CHAMPS) corps[c] = brouillon.value[c]
+    const d = await fetchApi('/financial-settings/1/', { method: 'PUT', body: corps })
+    original.value = normaliser(d)
+    brouillon.value = normaliser(d)
+    afficherToast('success', 'Réglages enregistrés', "L'application mobile les utilise dès maintenant.")
   } catch (err: any) {
-    if (err.status === 404 || err.message?.includes('404')) {
-      try {
-        await fetchApi('/financial-settings/', { method: 'POST', body: { id: 1, ...settings.value } })
-        showToast('success', 'Créé', 'Les paramètres financiers ont été créés avec succès.')
-      } catch (e: any) {
-        error.value = e.message || 'Erreur lors de la sauvegarde.'
-        showToast('error', 'Erreur', error.value)
-      }
-    } else {
-      error.value = err.message || 'Erreur lors de la sauvegarde.'
-      showToast('error', 'Erreur', error.value)
+    const data = err?.data
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      const champs: Record<string, string> = {}
+      for (const [c, v] of Object.entries(data)) champs[c] = Array.isArray(v) ? String(v[0]) : String(v)
+      erreurs.value = champs
+      erreurGenerale.value = champs.detail || champs.error || champs.non_field_errors || ''
     }
+    if (!Object.keys(erreurs.value).length || erreurGenerale.value) {
+      erreurGenerale.value = erreurGenerale.value || "L'enregistrement a échoué. Vérifiez votre connexion puis réessayez."
+    }
+    afficherToast('error', 'Réglages non enregistrés', erreurGenerale.value || 'Corrigez les champs indiqués.')
   } finally {
-    loading.value = false
+    enregistrement.value = false
   }
 }
+
+// ---------------------------------------------------------------- simulateurs
+const fr = new Intl.NumberFormat('fr-FR')
+const fcfa = (v: number | null | undefined) => (v === null || v === undefined || Number.isNaN(v) ? '—' : `${fr.format(Math.round(v))} F`)
+const taux = (commission: number, prix: number) => (prix > 0 ? `${(Math.round((commission / prix) * 1000) / 10).toLocaleString('fr-FR')} %` : '—')
+
+/** Même calcul que le serveur (calculer_commission_zemy). */
+function commissionDe(c: (typeof commissions)[number], prix: number): number {
+  const r = brouillon.value
+  if (!r || !r[c.actif] || !(prix > 0)) return 0
+  let commission = Math.floor(prix * ((Number(r[c.pourcentage]) || 0) / 100))
+  const mini = Number(r[c.minimum]) || 0
+  const maxi = Number(r[c.maximum]) || 0
+  if (commission < mini) commission = mini
+  if (maxi && commission > maxi) commission = maxi
+  return commission
+}
+function simule(c: (typeof commissions)[number]) {
+  const prix = Math.max(0, Number(simulation[c.cle]) || 0)
+  const commission = commissionDe(c, prix)
+  return { prix, commission, total: prix + commission, taux: taux(commission, prix) }
+}
+
+// ---------------------------------------------------------------- aperçu du prix conseillé
+interface LigneApercu { km: number; exemple: string; libre?: boolean; min?: number; conseille?: number; max?: number; chargement?: boolean }
+const resultats = ref<Record<number, { min: number; conseille: number; max: number }>>({})
+const apercuServeur = ref(true)
+const chargementApercu = ref(false)
+
+/** Même formule que le serveur (calculer_prix_suggeres), pour un aperçu sans réseau. */
+function calculLocal(km: number, prixKm: number, margePct: number) {
+  const brut = km * prixKm
+  const pas = brut < 1000 ? 25 : brut < 5000 ? 50 : 100
+  const arrondi = (v: number) => Math.max(pas, Math.round(v / pas) * pas)
+  const conseille = arrondi(brut)
+  const marge = Math.min(Math.max(margePct, 0), 90)
+  if (!marge) return { min: conseille, conseille, max: conseille }
+  let min = arrondi(conseille * (1 - marge / 100))
+  let max = arrondi(conseille * (1 + marge / 100))
+  if (min >= conseille) min = conseille > pas ? Math.max(pas, conseille - pas) : conseille
+  if (max <= conseille) max = conseille + pas
+  return { min, conseille, max }
+}
+
+const distances = computed(() => {
+  const liste: LigneApercu[] = DISTANCES.map((d) => ({ ...d }))
+  const libre = Number(distanceLibre.value)
+  if (libre > 0 && !liste.some((d) => d.km === libre)) liste.push({ km: Math.round(libre * 10) / 10, exemple: 'Votre distance', libre: true })
+  return liste.sort((a, b) => a.km - b.km)
+})
+
+const apercu = computed<LigneApercu[]>(() => distances.value.map((d) => {
+  const r = resultats.value[d.km]
+  return r ? { ...d, ...r } : { ...d, chargement: true }
+}))
+
+let minuterieApercu: ReturnType<typeof setTimeout> | null = null
+async function calculerApercu() {
+  const r = brouillon.value
+  if (!r || !(Number(r.price_per_km) > 0)) return
+  const prixKm = Number(r.price_per_km)
+  const marge = Number(r.price_margin_percent) || 0
+  chargementApercu.value = true
+  const suivants: Record<number, { min: number; conseille: number; max: number }> = {}
+  try {
+    await Promise.all(distances.value.map(async (d) => {
+      const res: any = await fetchApi(`/rides/suggest-price/?distance_km=${d.km}&price_per_km=${prixKm}&margin_percent=${marge}`)
+      // Un serveur pas encore mis à jour ignore l'aperçu (pas de champ « pas ») : calcul local
+      if (res?.pas === undefined) throw new Error('apercu-indisponible')
+      suivants[d.km] = { min: Number(res.min_price), conseille: Number(res.suggested_price), max: Number(res.max_price) }
+    }))
+    apercuServeur.value = true
+  } catch {
+    apercuServeur.value = false
+    for (const d of distances.value) suivants[d.km] = calculLocal(d.km, prixKm, marge)
+  } finally {
+    resultats.value = suivants
+    chargementApercu.value = false
+  }
+}
+
+watch(
+  () => [brouillon.value?.price_per_km, brouillon.value?.price_margin_percent, distances.value.map((d) => d.km).join(',')],
+  () => {
+    if (minuterieApercu) clearTimeout(minuterieApercu)
+    minuterieApercu = setTimeout(calculerApercu, 350)
+  },
+  { immediate: true },
+)
 </script>

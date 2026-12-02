@@ -29,6 +29,7 @@ import { theme } from '../../../styles/theme';
 import { API_URL } from '../../../services/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getStoredAccessToken } from '../../../context/AuthContext';
+import { nomLieu } from '@/src/utils/lieu';
 
 const { width, height } = Dimensions.get('window');
 
@@ -160,9 +161,9 @@ export const TripConfirmationModal: React.FC<TripConfirmationModalProps> = ({
 
                 <Text style={styles.title}>VOTRE TRAJET PART DANS 30 MIN</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginVertical: 4 }}>
-                  <Text style={[styles.route, { flexShrink: 1 }]} numberOfLines={1}>{departureLocation}</Text>
+                  <Text style={[styles.route, { flexShrink: 1 }]} numberOfLines={1}>{nomLieu(departureLocation, { court: true })}</Text>
                   <Ionicons name="arrow-forward" size={14} color="#374151" style={{ marginHorizontal: 6 }} />
-                  <Text style={[styles.route, { flexShrink: 1 }]} numberOfLines={1}>{arrivalLocation}</Text>
+                  <Text style={[styles.route, { flexShrink: 1 }]} numberOfLines={1}>{nomLieu(arrivalLocation, { court: true })}</Text>
                 </View>
 
                 <View style={styles.messageBubble}>
@@ -208,9 +209,9 @@ export const TripConfirmationModal: React.FC<TripConfirmationModalProps> = ({
 
                 <Text style={styles.title}>LE TRAJET TIENT-IL TOUJOURS ?</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginVertical: 4 }}>
-                  <Text style={[styles.route, { flexShrink: 1 }]} numberOfLines={1}>{departureLocation}</Text>
+                  <Text style={[styles.route, { flexShrink: 1 }]} numberOfLines={1}>{nomLieu(departureLocation, { court: true })}</Text>
                   <Ionicons name="arrow-forward" size={14} color="#374151" style={{ marginHorizontal: 6 }} />
-                  <Text style={[styles.route, { flexShrink: 1 }]} numberOfLines={1}>{arrivalLocation}</Text>
+                  <Text style={[styles.route, { flexShrink: 1 }]} numberOfLines={1}>{nomLieu(arrivalLocation, { court: true })}</Text>
                 </View>
 
                 {error && (

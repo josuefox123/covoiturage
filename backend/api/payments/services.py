@@ -8,6 +8,7 @@ from django.conf import settings
 from ..models import Booking, Payment, Ride
 from ..fcm import create_and_send_notification
 from .feexpay import FeexPayClient
+from api.textes.lieux import lieu_lisible
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +71,7 @@ class PaymentService:
                 )
 
             amount_to_pay = existing_payment.amount
-            description = f"Paiement Zemy - Trajet {booking.ride.departure_location} -> {booking.ride.arrival_location}"
+            description = f"Paiement Zemy - Trajet {lieu_lisible(booking.ride.departure_location)} -> {lieu_lisible(booking.ride.arrival_location)}"
 
             # Signer le payload pour sécuriser le checkout de paiement contre la modification des paramètres
             from django.core.signing import Signer

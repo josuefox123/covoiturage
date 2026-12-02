@@ -18,6 +18,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Ride } from '../../../../src/types';
 import { theme } from '../../../../src/styles/theme';
+import NomLieu from '@/src/components/common/NomLieu';
 
 interface PricingBreakdown {
   driver_price?: number;
@@ -296,12 +297,7 @@ export function BookingConfirmModal({
                       <Text style={styles.routeSmallLabel}>
                         DÉPART
                       </Text>
-                      <Text
-                        style={styles.routeLocation}
-                        numberOfLines={2}
-                      >
-                        {departureText}
-                      </Text>
+                      <NomLieu valeur={departureText} style={styles.routeLocation} lignes={2} />
                     </View>
                   </View>
 
@@ -321,12 +317,7 @@ export function BookingConfirmModal({
                       <Text style={styles.routeSmallLabel}>
                         DESTINATION
                       </Text>
-                      <Text
-                        style={styles.routeLocation}
-                        numberOfLines={2}
-                      >
-                        {destinationText}
-                      </Text>
+                      <NomLieu valeur={destinationText} style={styles.routeLocation} lignes={2} />
                     </View>
                   </View>
 

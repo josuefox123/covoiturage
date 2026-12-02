@@ -41,6 +41,7 @@ import {
   RideEarning,
   PayoutItem,
 } from '../../../../services/earnings.service';
+import { nomLieu } from '@/src/utils/lieu';
 
 // ---------------------------------------------------------------
 // Palette & constantes
@@ -165,8 +166,8 @@ const RideEarningCard = ({ item }: { item: RideEarning }) => {
   const [expanded, setExpanded] = useState(false);
   const hasPayouts = Array.isArray(item.payouts) && item.payouts.length > 0;
 
-  const depCity = (item.departure_location || 'Départ').split(',')[0].trim();
-  const arrCity = (item.arrival_location || 'Arrivée').split(',')[0].trim();
+  const depCity = nomLieu(item.departure_location, { court: true, defaut: 'Départ' });
+  const arrCity = nomLieu(item.arrival_location, { court: true, defaut: 'Arrivée' });
 
   return (
     <View style={styles.rideCard}>

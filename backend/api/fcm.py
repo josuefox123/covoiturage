@@ -262,6 +262,10 @@ def create_and_send_notification(user, title: str, message: str, data: dict | No
     """
     notif_id = None
     notif_obj = None
+    # Jamais de séparateur technique « ||| » (lieu|||précision) dans un texte lu
+    from .textes.lieux import sans_separateur
+    title = sans_separateur(title)
+    message = sans_separateur(message)
     try:
         from .models import Notification
         notif_type = None

@@ -5,6 +5,7 @@ from django.db import models
 import uuid
 from typing import TYPE_CHECKING
 from .utilisateur import User, Vehicle
+from api.textes.lieux import lieu_lisible
 
 if TYPE_CHECKING:
     from typing import Any
@@ -180,7 +181,7 @@ class Ride(models.Model):
         ]
 
     def __str__(self):
-        return f"Trajet {self.departure_location} -> {self.arrival_location}"
+        return f"Trajet {lieu_lisible(self.departure_location)} -> {lieu_lisible(self.arrival_location)}"
 
     def get_segment_price(self, departure, destination):
         """
@@ -371,7 +372,7 @@ class SearchAlert(models.Model):
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"Alerte {self.passenger} : {self.departure_location} -> {self.arrival_location} ({self.desired_date})"
+        return f"Alerte {self.passenger} : {lieu_lisible(self.departure_location)} -> {lieu_lisible(self.arrival_location)} ({self.desired_date})"
 
 
 

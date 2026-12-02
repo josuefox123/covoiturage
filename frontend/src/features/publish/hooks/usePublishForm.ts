@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { CustomAlert } from '../../../../src/utils/CustomAlert';
 import { appendFileToFormData } from '../../../../src/utils/media';
+import { nomLieu, raccourcirLieu } from '../../../utils/lieu';
 
 const BENIN_CITIES_COORDS = [
   { name: 'Allada', lat: 6.6655, lon: 2.1514 },
@@ -326,26 +327,48 @@ export function usePublishForm(authCtx: any) {
     }
   }, [price]);
 
+  // Répartit un prix total entre les portions, au prorata de leur distance.
+  // Arrondi adapté au montant (25 F / 50 F / 100 F, comme le serveur) et somme exacte :
+  // l'ancien arrondi à 100 F donnait « 100 F puis 0 F » pour un trajet de 100 F.
+  const repartirSurPortions = (total: number, portions: any[]) => {
+    const n = portions.length;
+    if (n === 0 || total <= 0) return portions.map(() => 0);
+    const pas = total / n < 1000 ? 25 : total / n < 5000 ? 50 : 100;
+    const distTotale = portions.reduce((s, l) => s + (Number(l.distanceKm) || 0), 0);
+    const parts = portions.map((l) => (distTotale > 0 ? (Number(l.distanceKm) || 0) / distTotale : 1 / n));
+    const prix = parts.map((part) => Math.max(total >= pas * n ? pas : 0, Math.round((total * part) / pas) * pas));
+    // Ajuste la plus longue portion pour que la somme tombe juste
+    const ecart = total - prix.reduce((s, v) => s + v, 0);
+    const plusLongue = parts.indexOf(Math.max(...parts));
+    prix[plusLongue] = Math.max(0, prix[plusLongue] + ecart);
+    return prix;
+  };
+
   // Distribute overall price to legs
   const updateOverallPrice = (valStr: string) => {
     const valNum = parseInt(valStr, 10) || 0;
     setPrice(valStr);
-    
+
     if (legs.length > 1) {
-      const totalDist = legs.reduce((sum, l) => sum + (l.distanceKm || 0), 0);
-      let distributedSum = 0;
-      const nextPrices = legs.map((leg, idx) => {
-        if (idx === legs.length - 1) {
-          return Math.max(0, valNum - distributedSum);
-        }
-        let share = totalDist > 0 ? (leg.distanceKm || 0) / totalDist : 1 / legs.length;
-        const legVal = Math.max(0, Math.round((valNum * share) / 100) * 100);
-        distributedSum += legVal;
-        return legVal;
-      });
-      setLegPrices(nextPrices);
+      setLegPrices(repartirSurPortions(valNum, legs));
     }
   };
+
+  // Prix conseillé reçu (réglages du dashboard) : on le propose d'emblée tant que le
+  // conducteur n'a rien saisi — prix global ou portions. Il peut ensuite le modifier.
+  const prixPreRempli = useRef<string | null>(null);
+  useEffect(() => {
+    const conseille = Number(priceSuggestion?.suggested_price || 0);
+    if (!conseille) return;
+    const cle = `${conseille}-${legs.length}`;
+    if (prixPreRempli.current === cle) return;
+    const rienSaisi = !(parseInt(price, 10) > 0) && legPrices.every((v) => !v);
+    if (!rienSaisi) return;
+    prixPreRempli.current = cle;
+    setLocalPriceText(String(conseille));
+    updateOverallPrice(String(conseille));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [priceSuggestion, legs.length, legPrices.length]);
 
   // Build legs based on stopovers (fallback when WebView hasn't recalculated)
   useEffect(() => {
@@ -356,7 +379,8 @@ export function usePublishForm(authCtx: any) {
     const activeRoute = googleRoutes[selectedRouteIndex];
     const numLegs = stopovers.length + 1;
 
-    const getShortName = (s: string) => (s || '').split(',')[0].trim();
+    // Nom court en gardant la précision « ||| » (affichée en sous-titre par NomLieu)
+    const getShortName = (s: string) => raccourcirLieu(s);
 
     let computedLegs: any[] = [];
 
@@ -1027,7 +1051,7 @@ export function usePublishForm(authCtx: any) {
         });
       }
 
-      let message = `Votre trajet de ${departure} vers ${arrival} a été publié !`;
+      let message = `Votre trajet de ${nomLieu(departure, { court: true })} vers ${nomLieu(arrival, { court: true })} a été publié !`;
 
       if (isRecurrent) {
         if (daySchedules.length === 0) {

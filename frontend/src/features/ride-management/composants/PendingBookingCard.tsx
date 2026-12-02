@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { getMediaUrl } from '../../../utils/media';
 import { useFadeSlide } from './AnimationsGestion';
 import { C, SHsm } from './theme-gestion';
+import { nomLieu } from '@/src/utils/lieu';
 
 interface PendingBookingCardProps {
   booking: any;
@@ -60,11 +61,11 @@ export function PendingBookingCard({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2, flex: 1 }}>
               <View style={[styles.miniDot, { backgroundColor: C.success }]} />
               <Text style={{ fontSize: 11, color: C.textSec, flexShrink: 1 }} numberOfLines={1}>
-                {booking.departure_location?.split(',')[0]}
+                {nomLieu(booking.departure_location, { court: true })}
               </Text>
               <Ionicons name="arrow-forward" size={10} color={C.textSec} />
               <Text style={{ fontSize: 11, color: C.textSec, flexShrink: 1 }} numberOfLines={1}>
-                {booking.arrival_location?.split(',')[0]}
+                {nomLieu(booking.arrival_location, { court: true })}
               </Text>
             </View>
           )}

@@ -9,6 +9,7 @@ import { theme } from '../../../styles/theme';
 import { getNotificationStyle } from '../constants/notificationTypes';
 import { formatTimeAgo } from '../utils/notificationHelpers';
 import { TripConfirmationModal } from '../../mes-trajets/composants/TripConfirmationModal';
+import { sansSeparateurLieu } from '@/src/utils/lieu';
 
 interface Props {
   notification: Notification | null;
@@ -144,13 +145,13 @@ export const NotificationModal = ({ notification, onClose }: Props) => {
           <Text style={styles.date}>{formatTimeAgo(notification.created_at)}</Text>
         </View>
 
-        <Text style={styles.title}>{notification.title}</Text>
+        <Text style={styles.title}>{sansSeparateurLieu(notification.title)}</Text>
 
         <View style={styles.divider} />
 
         <View style={styles.detailsContainer}>
           <Text style={styles.sectionTitle}>Détails</Text>
-          <Text style={styles.message}>{notification.message}</Text>
+          <Text style={styles.message}>{sansSeparateurLieu(notification.message)}</Text>
 
           {rideId ? (
             <View style={styles.detailRow}>

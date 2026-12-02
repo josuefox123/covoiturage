@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional
+from api.textes.lieux import lieu_lisible
 
 class TrajetDomainValidation:
     """Règles de validation métier du domaine des trajets sans accès SQL."""
@@ -37,7 +38,7 @@ class TrajetDomainValidation:
             if is_overlapping:
                 if str(ride['driver_id']) == str(driver_id):
                     return (
-                        f"Vous avez déjà un trajet prévu ({ride['departure_location']} -> {ride['arrival_location']}) "
+                        f"Vous avez déjà un trajet prévu ({lieu_lisible(ride['departure_location'])} -> {lieu_lisible(ride['arrival_location'])}) "
                         f"sur cette plage horaire ({r_start.strftime('%H:%M')} - {r_end.strftime('%H:%M')})."
                     )
                 if vehicle_id and ride.get('vehicle_id') and str(ride['vehicle_id']) == str(vehicle_id):

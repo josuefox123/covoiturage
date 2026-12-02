@@ -33,6 +33,7 @@ import {
   FiltreModalRecherche
 } from '../src/features/search/composants/FiltreModalRecherche';
 import { CarteTrajetCorrespondance } from '../src/features/search/composants/CarteTrajetCorrespondance';
+import { nomLieu } from '@/src/utils/lieu';
 
 const getHour = (t?: string) => (t ? parseInt(t.split(':')[0], 10) : 0);
 
@@ -506,7 +507,7 @@ export default function SearchResultsScreen() {
                   <Text style={styles.modalSectionTitle}>Premier Trajet</Text>
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                  <Text style={styles.modalLocation}>{selectedConnection?.ride_1.departure_location.split(',')[0]}</Text>
+                  <Text style={styles.modalLocation}>{nomLieu(selectedConnection?.ride_1.departure_location, { court: true })}</Text>
                   <Ionicons name="arrow-forward" size={13} color="#4B5563" />
                   <Text style={styles.modalLocation}>{selectedConnection?.connection_point_name}</Text>
                 </View>
@@ -546,7 +547,7 @@ export default function SearchResultsScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                   <Text style={styles.modalLocation}>{selectedConnection?.connection_point_name}</Text>
                   <Ionicons name="arrow-forward" size={13} color="#4B5563" />
-                  <Text style={styles.modalLocation}>{selectedConnection?.ride_2.arrival_location.split(',')[0]}</Text>
+                  <Text style={styles.modalLocation}>{nomLieu(selectedConnection?.ride_2.arrival_location, { court: true })}</Text>
                 </View>
                 <Text style={styles.modalTime}>Départ : {selectedConnection?.departure_time_2.substring(0, 5)} | Arrivée : {selectedConnection?.arrival_time_2.substring(0, 5)}</Text>
                 <Text style={styles.modalDriver}>Conducteur : {selectedConnection?.ride_2.driver_details?.full_name} ({selectedConnection?.ride_2.vehicle_details?.brand || 'Véhicule'} {selectedConnection?.ride_2.vehicle_details?.model || ''})</Text>

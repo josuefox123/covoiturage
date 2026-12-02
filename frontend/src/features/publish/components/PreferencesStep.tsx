@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../../../src/styles/theme';
+import { nomLieu } from '../../../utils/lieu';
 
 interface PreferencesStepProps {
   music: boolean;
@@ -255,7 +256,7 @@ export function PreferencesStep({
             style={styles.tripSummaryRoute}
             numberOfLines={2}
           >
-            {departure || 'Départ'} → {arrival || 'Arrivée'}
+            {nomLieu(departure, { court: true, defaut: 'Départ' })} → {nomLieu(arrival, { court: true, defaut: 'Arrivée' })}
           </Text>
         </View>
 

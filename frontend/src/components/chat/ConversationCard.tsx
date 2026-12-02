@@ -16,6 +16,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { getMediaUrl } from '../../utils/media';
+import { nomLieu } from '@/src/utils/lieu';
 
 interface ConversationCardProps {
   item: any;
@@ -87,8 +88,8 @@ function ConversationCardComponent({ item, currentUserId }: ConversationCardProp
   // Contexte de trajet
   const booking = item.booking_details;
   const ride = item.ride_details;
-  const depCity = (booking?.departure_location || ride?.departure_location || '').split(',')[0].trim();
-  const arrCity = (booking?.arrival_location || ride?.arrival_location || '').split(',')[0].trim();
+  const depCity = nomLieu(booking?.departure_location || ride?.departure_location, { court: true });
+  const arrCity = nomLieu(booking?.arrival_location || ride?.arrival_location, { court: true });
   const hasRoute = !!depCity && !!arrCity;
 
   const rideStatus = booking?.status || ride?.status;

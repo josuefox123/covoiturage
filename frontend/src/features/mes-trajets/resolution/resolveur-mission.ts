@@ -2,6 +2,7 @@ import { Mission, DonneesMission } from '../types/types-mission';
 import { ResolveurPassager } from './resolveur-passager';
 import { ResolveurConducteur } from './resolveur-conducteur';
 import { theme } from '../../../styles/theme';
+import { nomLieu } from '@/src/utils/lieu';
 
 /**
  * Orchestrateur principal de résolution de missions.
@@ -32,8 +33,8 @@ export class ResolveurMission {
     const rideArr = ride?.arrival_location || '';
 
     const isIntermediaire = bookingDep && bookingArr && (
-      bookingDep.split(',')[0].trim().toLowerCase() !== rideDep.split(',')[0].trim().toLowerCase() ||
-      bookingArr.split(',')[0].trim().toLowerCase() !== rideArr.split(',')[0].trim().toLowerCase()
+      nomLieu(bookingDep, { court: true }).toLowerCase() !== nomLieu(rideDep, { court: true }).toLowerCase() ||
+      nomLieu(bookingArr, { court: true }).toLowerCase() !== nomLieu(rideArr, { court: true }).toLowerCase()
     );
 
     let montant: number = 0;

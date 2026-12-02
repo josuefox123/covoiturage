@@ -16,6 +16,7 @@ import time
 import os
 from datetime import datetime, timedelta
 import logging
+from api.textes.lieux import lieu_lisible
 
 logger = logging.getLogger(__name__)
 
@@ -353,7 +354,7 @@ def check_upcoming_departures():
                             create_and_send_notification(
                                 user=ride.driver,
                                 title="Trajet prévu demain",
-                                message=f"Rappel : Votre trajet {ride.departure_location} -> {ride.arrival_location} est prévu demain à {ride.departure_time.strftime('%H:%M')}.",
+                                message=f"Rappel : Votre trajet {lieu_lisible(ride.departure_location)} -> {lieu_lisible(ride.arrival_location)} est prévu demain à {ride.departure_time.strftime('%H:%M')}.",
                                 data={'type': 'departure_tomorrow', 'ride_id': str(ride.id), 'screen': 'trips'}
                             )
                         

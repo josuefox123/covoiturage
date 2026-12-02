@@ -215,7 +215,7 @@ const detailSections = computed<DrawerSection[]>(() => {
       { label: 'E-mail', value: p.user_details?.email || '' },
     ] },
     ...(b ? [{ title: 'Réservation', items: [
-      { label: 'Trajet', value: `${b.departure_location || b.ride_details?.departure_location} → ${b.arrival_location || b.ride_details?.arrival_location}` },
+      { label: 'Trajet', value: `${lieuLisible(b.departure_location || b.ride_details?.departure_location)} → ${lieuLisible(b.arrival_location || b.ride_details?.arrival_location)}` },
       { label: 'Places', value: b.seats_booked },
       { label: 'Commission Zemy', value: b.pricing_breakdown?.zemy_amount != null ? formatFcfa(b.pricing_breakdown.zemy_amount) : null },
     ] }] : []),
