@@ -147,6 +147,8 @@ export default function RideManagementScreen() {
       return;
     }
 
+    // Le nom vient de la réservation (le QR ne contient plus de données personnelles).
+    passengerName = booking.passenger_details?.full_name || passengerName;
     CustomAlert.alert('Validation', `Valider l'embarquement de ${passengerName} ?`, [
       { text: 'Annuler', style: 'cancel', onPress: () => setScanned(false) },
       {

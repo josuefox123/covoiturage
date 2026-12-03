@@ -24,6 +24,7 @@ import { PersonalInfoModal } from './components/PersonalInfoModal';
 import { VehicleModal } from './components/VehicleModal';
 import { PreferencesModal } from './components/PreferencesModal';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
+import Constants from 'expo-constants';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -510,7 +511,23 @@ export default function ProfileScreen() {
             <MenuItem
               icon="document-text-outline"
               title="Conditions d'utilisation"
-              onPress={() => router.push('/terms')}
+              onPress={() => router.push('/legal/cgu')}
+            />
+            <View style={styles.menuDivider} />
+            <MenuItem
+              icon="lock-closed-outline"
+              title="Politique de confidentialité"
+              subtitle="Vos données et vos droits"
+              onPress={() => router.push('/legal/confidentialite')}
+            />
+            <View style={styles.menuDivider} />
+            <MenuItem
+              icon="trash-outline"
+              title="Supprimer mon compte"
+              subtitle="Demande traitée par l'équipe Zemy"
+              iconColor={theme.colors.error}
+              isDestructive
+              onPress={() => router.push('/contact?sujet=suppression')}
             />
             <View style={styles.menuDivider} />
             <MenuItem
@@ -528,7 +545,7 @@ export default function ProfileScreen() {
           <Text style={styles.logoutBtnText}>Se déconnecter</Text>
         </TouchableOpacity>
 
-        <Text style={styles.versionText}>Version 1.0.0</Text>
+        <Text style={styles.versionText}>Version {Constants.expoConfig?.version ?? ''}</Text>
       </Animated.ScrollView>
 
       <PersonalInfoModal

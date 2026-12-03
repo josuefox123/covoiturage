@@ -37,6 +37,8 @@ import AnimatedSplash from '../src/components/AnimatedSplash';
 import { AuthProvider } from '../src/context/AuthContext';
 import { BadgeProvider } from '../src/context/BadgeContext';
 import { RappelsProvider } from '../src/features/rappels/RappelsContext';
+import { ConsentementProvider } from '../src/features/legal/ConsentementContext';
+import EcranConsentement from '../src/features/legal/EcranConsentement';
 import { theme } from '../src/styles/theme';
 import LiveRideModal from '../src/components/LiveRideModal';
 import BookingRequestModal from '../src/components/BookingRequestModal';
@@ -98,6 +100,7 @@ export default function RootLayout() {
           <AuthProvider>
             <BadgeProvider>
             <RappelsProvider>
+            <ConsentementProvider>
         <StatusBar style="dark" />
 
         {/* Initialisation silencieuse des notifications push */}
@@ -124,9 +127,12 @@ export default function RootLayout() {
         </Stack>
         <LiveRideModal />
         <BookingRequestModal />
+        {/* Acceptation des CGU et de la politique de confidentialité (une fois par version) */}
+        <EcranConsentement />
         <CustomAlertProvider />
         {/* Vérification et alerte de mise à jour instantanée EAS Update (au premier plan) */}
         <UpdatesInitializer />
+            </ConsentementProvider>
             </RappelsProvider>
             </BadgeProvider>
           </AuthProvider>

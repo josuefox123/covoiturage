@@ -16,6 +16,7 @@ Zemy
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
+from .views.legal import legal_consents, admin_consentements, definir_date_naissance
 from .views import (
     verify_code, register_user, login_user, logout_user, get_current_user, check_availability,
     request_verification, verification_status,
@@ -78,6 +79,10 @@ urlpatterns = [
     path('mobile-settings/', MobileSettingsView.as_view(), name='mobile_settings'),
     path('payments/', include('api.payments.urls')),
     path('contact/', contact_view, name='contact'),
+    # Acceptation des CGU et de la politique de confidentialité (preuve)
+    path('legal/consents/', legal_consents, name='legal_consents'),
+    path('admin/consentements/', admin_consentements, name='admin_consentements'),
+    path('auth/date-naissance/', definir_date_naissance, name='definir_date_naissance'),
     path('driver/earnings/', DriverEarningsView.as_view(), name='driver_earnings'),
     path('driver/claim/', DriverClaimPayoutView.as_view(), name='driver_claim_payout'),
     path('driver/payouts/', DriverPayoutsListView.as_view(), name='driver_payouts_list'),

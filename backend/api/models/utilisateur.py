@@ -71,6 +71,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     tokens_valid_after = models.DateTimeField(blank=True, null=True, editable=False)
     # Compte créé avec un mot de passe provisoire : il doit être changé à la première connexion
     doit_changer_mot_de_passe = models.BooleanField(default=False)
+    # Date de naissance : demandée à l'inscription (18 ans minimum, voir api/utilisateurs/age.py).
+    # Vide pour les comptes créés avant : l'application la demande avant de continuer.
+    date_of_birth = models.DateField(blank=True, null=True, verbose_name="Date de naissance")
 
     objects: UserManager = UserManager()  # type: ignore[assignment]
 

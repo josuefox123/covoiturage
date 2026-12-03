@@ -62,8 +62,8 @@ class UserViewSet(viewsets.ModelViewSet):
                     qs = qs.filter(is_staff=True)
                 elif is_staff_param == 'false':
                     qs = qs.filter(is_staff=False)
-                return qs.order_by('-created_at')
-            return User.objects.all().order_by('-created_at')
+                return qs.prefetch_related('legal_consents').order_by('-created_at')
+            return User.objects.all().prefetch_related('legal_consents').order_by('-created_at')
         if user.is_authenticated:
             return User.objects.filter(id=user.id, is_archived=False)
         return User.objects.none()

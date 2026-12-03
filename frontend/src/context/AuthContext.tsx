@@ -36,6 +36,11 @@ export interface User {
   reviews_count?: number;
   /** Total FCFA dépensé en covoiturage */
   total_spent?: number;
+  /**
+   * Date de naissance AAAA-MM-JJ, renvoyée seulement au titulaire du compte.
+   * null : le serveur confirme qu'elle manque (l'app la demande) ; absente : profil pas encore relu.
+   */
+  date_of_birth?: string | null;
 }
 
 interface AuthContextData {

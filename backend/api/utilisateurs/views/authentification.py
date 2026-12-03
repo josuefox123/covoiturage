@@ -6,6 +6,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.views.decorators.csrf import csrf_exempt
 from django.utils import timezone
+from django.db import transaction
 from django.conf import settings
 from datetime import timedelta
 import hmac
@@ -24,6 +25,21 @@ from .helpers import send_zemy_reset_email, get_phone_candidates, normalize_phon
 
 import firebase_admin
 from firebase_admin import auth as firebase_auth
+
+
+def donnees_du_compte(user):
+    """
+    Profil renvoyé à l'utilisateur lui-même (connexion, inscription, auth/me).
+    Ajoute ce qui ne doit pas apparaître dans les profils vus par les autres
+    utilisateurs (UserSerializer est aussi imbriqué dans les réservations, messages…).
+    """
+    data = UserSerializer(user).data
+    data['is_staff'] = getattr(user, 'is_staff', False)
+    data['is_superuser'] = getattr(user, 'is_superuser', False)
+    data['doit_changer_mot_de_passe'] = bool(getattr(user, 'doit_changer_mot_de_passe', False))
+    naissance = getattr(user, 'date_of_birth', None)
+    data['date_of_birth'] = naissance.isoformat() if naissance else None
+    return data
 
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
@@ -74,7 +90,7 @@ def verify_code(request):
         return Response({
             'refresh': str(refresh),
             'access': str(refresh.access_token),
-            'user': UserSerializer(user).data,
+            'user': donnees_du_compte(user),
             'is_new_user': created
         })
     except Exception as e:
@@ -94,17 +110,38 @@ def verify_code(request):
 def register_user(request):
     """
     Enregistre un nouvel utilisateur.
+
+    `consentements` (facultatif) : documents légaux acceptés sur l'écran « Confidentialité
+    et conditions » juste avant la création du compte, [{document, version}, ...]. La preuve
+    est enregistrée avec le compte, dans la même transaction (source « inscription »).
     """
+    from ...views.legal import DocumentsInvalides, enregistrer_consentements, lire_documents
+
     serializer = RegisterSerializer(data=request.data)
-    if serializer.is_valid():
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    documents = []
+    if request.data.get('consentements'):
+        try:
+            documents = lire_documents(request.data.get('consentements'))
+        except DocumentsInvalides as e:
+            return Response({'consentements': [str(e)]}, status=status.HTTP_400_BAD_REQUEST)
+
+    with transaction.atomic():
         user = serializer.save()
-        refresh = RefreshToken.for_user(user)
-        return Response({
-            'refresh': str(refresh),
-            'access': str(refresh.access_token),
-            'user': UserSerializer(user).data
-        }, status=status.HTTP_201_CREATED)
-    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        if documents:
+            enregistrer_consentements(
+                user, documents, request, source='inscription',
+                platform=request.data.get('platform', ''),
+                app_version=request.data.get('app_version', ''),
+            )
+    refresh = RefreshToken.for_user(user)
+    return Response({
+        'refresh': str(refresh),
+        'access': str(refresh.access_token),
+        'user': donnees_du_compte(user)
+    }, status=status.HTTP_201_CREATED)
 
 @extend_schema(request=dict, responses={200: dict, 400: dict}, tags=['Authentification'])
 @api_view(['POST'])
@@ -136,10 +173,7 @@ def login_user(request):
 
     if user and user.check_password(password):
         refresh = RefreshToken.for_user(user)
-        user_data = UserSerializer(user).data
-        user_data['is_staff'] = getattr(user, 'is_staff', False)
-        user_data['is_superuser'] = getattr(user, 'is_superuser', False)
-        user_data['doit_changer_mot_de_passe'] = bool(getattr(user, 'doit_changer_mot_de_passe', False))
+        user_data = donnees_du_compte(user)
         return Response({
             'refresh': str(refresh),
             'access': str(refresh.access_token),
@@ -352,9 +386,5 @@ def get_current_user(request):
     """
     Retourne le profil de l'utilisateur actuellement authentifié (validation de session / auth/me).
     """
-    user_data = UserSerializer(request.user).data
-    user_data['is_staff'] = getattr(request.user, 'is_staff', False)
-    user_data['is_superuser'] = getattr(request.user, 'is_superuser', False)
-    user_data['doit_changer_mot_de_passe'] = bool(getattr(request.user, 'doit_changer_mot_de_passe', False))
-    return Response(user_data, status=status.HTTP_200_OK)
+    return Response(donnees_du_compte(request.user), status=status.HTTP_200_OK)
 

@@ -728,8 +728,8 @@ export function BookingConfirmModal({
               </View>
 
               <Text style={styles.bottomHint}>
-                En continuant, vous acceptez les conditions de
-                réservation de Zemy.
+                En continuant, vous acceptez les conditions générales
+                d'utilisation de Zemy.
               </Text>
             </ScrollView>
           </View>

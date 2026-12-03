@@ -166,15 +166,17 @@ class AdminUserSerializer(serializers.ModelSerializer):
     """
     password = serializers.CharField(write_only=True, required=False, allow_blank=True)
     archived_by_name = serializers.SerializerMethodField()
+    legal_consents = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             'id', 'full_name', 'email', 'phone', 'avatar', 'rating', 
             'is_verified', 'is_active', 'is_staff', 'created_at', 'password',
-            'is_archived', 'archived_at', 'archive_reason', 'archived_by_name'
+            'is_archived', 'archived_at', 'archive_reason', 'archived_by_name',
+            'legal_consents', 'date_of_birth',
         ]
-        read_only_fields = ['id', 'created_at', 'rating', 'archived_at', 'archived_by_name']
+        read_only_fields = ['id', 'created_at', 'rating', 'archived_at', 'archived_by_name', 'legal_consents']
 
     def validate_phone(self, value):
         if not value:
@@ -192,6 +194,21 @@ class AdminUserSerializer(serializers.ModelSerializer):
         if obj.archived_by:
             return obj.archived_by.full_name or obj.archived_by.phone
         return None
+
+    def get_legal_consents(self, obj):
+        """Dernière version acceptée de chaque document légal (CGU, confidentialité), avec la date."""
+        from .models.juridique import VERSIONS_EN_VIGUEUR
+        latest = {}
+        # .all() puis tri en Python : profite du prefetch_related de la liste des utilisateurs
+        for consent in sorted(obj.legal_consents.all(), key=lambda c: c.accepted_at, reverse=True):
+            latest.setdefault(consent.document, {
+                'document': consent.document,
+                'version': consent.version,
+                'accepted_at': consent.accepted_at,
+                'source': consent.source,
+                'a_jour': consent.version == VERSIONS_EN_VIGUEUR.get(consent.document),
+            })
+        return list(latest.values())
 
     def create(self, validated_data):
         password = validated_data.pop('password', None)
@@ -563,11 +580,23 @@ class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True)
     # Code pays optionnel – défaut Bénin si non fourni
     country = serializers.CharField(max_length=5, required=False, default='BJ')
-    
+    # Date de naissance (AAAA-MM-JJ), 18 ans minimum. Facultative ici pour ne pas bloquer une
+    # ancienne version de l'application : l'app la demande ensuite avant de continuer.
+    date_of_birth = serializers.DateField(
+        required=False, allow_null=True, input_formats=['%Y-%m-%d'],
+        error_messages={'invalid': 'Date de naissance invalide (format AAAA-MM-JJ attendu).'},
+    )
+
     class Meta:
         model = User
-        fields = ['full_name', 'email', 'phone', 'password', 'country']
-        
+        fields = ['full_name', 'email', 'phone', 'password', 'country', 'date_of_birth']
+
+    def validate_date_of_birth(self, value):
+        if value is None:
+            return value
+        from .utilisateurs.age import valider_date_naissance
+        return valider_date_naissance(value)
+
     def create(self, validated_data):
         # BUG-010 FIX : email doit être None (pas "") pour respecter la contrainte
         # UNIQUE nullable. Deux comptes sans email produisaient un IntegrityError
@@ -577,7 +606,8 @@ class RegisterSerializer(serializers.ModelSerializer):
             email=validated_data.get('email') or None,
             full_name=validated_data.get('full_name', ''),
             country=validated_data.get('country', 'BJ'),
-            password=validated_data['password']
+            password=validated_data['password'],
+            date_of_birth=validated_data.get('date_of_birth'),
         )
         return user
 

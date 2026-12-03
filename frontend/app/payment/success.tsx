@@ -223,17 +223,14 @@ export default function PaymentSuccessScreen() {
 
     const finalAmount = bookingDetails?.portion_price || bookingDetails?.amount_paid_online || bookingDetails?.total_amount || amount;
 
-    // Données pour le QR Code du ticket
+    // QR code du billet : seulement le numéro de billet et la réservation, lus par le
+    // conducteur au scan. L'image est fabriquée par un service externe (api.qrserver.com) :
+    // aucune donnée personnelle (nom, trajet, montant) ne doit y être envoyée.
     const qrData = JSON.stringify({
         ticket: ticketNumber,
         booking: bookingId,
-        passenger: bookingDetails?.passenger_details?.full_name || 'Passager Zemy',
-        departure: ride.departure_location,
-        arrival: ride.arrival_location,
-        seats: bookingDetails?.seats_booked || 1,
-        amount: finalAmount
     });
-    
+
     const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(qrData)}`;
 
     return (

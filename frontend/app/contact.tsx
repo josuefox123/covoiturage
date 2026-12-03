@@ -7,7 +7,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '../src/styles/theme';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CustomAlert } from '../src/utils/CustomAlert';
 import { useAuth } from '../src/context/AuthContext';
 import { fetchApi } from '../src/services/api';
@@ -28,9 +28,16 @@ export default function ContactScreen() {
   // Form states
   const [name, setName] = useState(user?.full_name || '');
   const [email, setEmail] = useState(user?.email || '');
-  const [category, setCategory] = useState('');
-  const [subject, setSubject] = useState('');
-  const [message, setMessage] = useState('');
+  // « Supprimer mon compte » (Profil) ouvre ce formulaire déjà rempli : /contact?sujet=suppression
+  const { sujet } = useLocalSearchParams<{ sujet?: string }>();
+  const demandeSuppression = sujet === 'suppression';
+  const [category, setCategory] = useState(demandeSuppression ? 'account' : '');
+  const [subject, setSubject] = useState(demandeSuppression ? 'Suppression de mon compte' : '');
+  const [message, setMessage] = useState(
+    demandeSuppression
+      ? `Je demande la suppression de mon compte Zemy et de mes données personnelles.${user?.phone ? `\nNuméro du compte : ${user.phone}` : ''}`
+      : ''
+  );
 
   // UI/API States
   const [isSending, setIsSending] = useState(false);

@@ -365,6 +365,7 @@ const detailSections = computed<DrawerSection[]>(() => {
       { label: 'Téléphone', value: u.phone },
       { label: 'E-mail', value: u.email || '' },
       { label: 'Inscription', value: formatDate(u.created_at, true) },
+      { label: 'Date de naissance', value: u.date_of_birth ? formatDate(u.date_of_birth) : 'Pas encore renseignée', tone: u.date_of_birth ? undefined : ('warning' as const) },
       { label: 'Note moyenne', value: u.rating != null ? `${u.rating} / 5` : '' },
     ] },
   ]
@@ -377,7 +378,11 @@ const detailSections = computed<DrawerSection[]>(() => {
   }
   if (Array.isArray(u.legal_consents)) {
     sections.push({ title: 'Documents légaux acceptés', items: u.legal_consents.length
-      ? u.legal_consents.map((c: any) => ({ label: DOCUMENTS[c.document] || c.document, value: `le ${formatDate(c.accepted_at, true)}`, tone: 'success' as const }))
+      ? u.legal_consents.map((c: any) => ({
+          label: DOCUMENTS[c.document] || c.document,
+          value: c.a_jour === false ? `ancienne version, le ${formatDate(c.accepted_at, true)}` : `le ${formatDate(c.accepted_at, true)}`,
+          tone: (c.a_jour === false ? 'warning' : 'success') as 'warning' | 'success',
+        }))
       : [{ label: 'Statut', value: 'Pas encore acceptés', tone: 'warning' as const }] })
   }
   sections.push({ title: 'Référence', items: [{ label: 'Identifiant', value: u.id, mono: true }] })

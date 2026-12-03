@@ -25,7 +25,9 @@ import {
   Platform,
   ScrollView,
   ActivityIndicator,
+  Modal,
 } from 'react-native';
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { theme } from '../../src/styles/theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -54,6 +56,11 @@ import * as Location from 'expo-location';
 import { API_URL } from '../../src/services/api';
 import { getPostAuthRoute } from '../../src/utils/authNavigation';
 import { formatPhoneNumber } from '../../src/utils/phoneFormatter';
+import { VERSIONS_EN_VIGUEUR } from '../../src/features/legal/documents';
+import { noterAcceptationInscription, oublierAcceptationInscription } from '../../src/features/legal/stockageConsentement';
+import ChampDateNaissance from '../../src/features/legal/ChampDateNaissance';
+import PageConditions, { PageConditionsRef } from '../../src/features/legal/PageConditions';
+import { lireDateNaissance, SAISIE_VIDE, SaisieDate } from '../../src/features/legal/dateNaissance';
 
 // ─────────────────────────────────────────────────────────────
 // Constantes
@@ -126,6 +133,10 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  /** Date de naissance (Jour / Mois / Année) : 18 ans minimum. */
+  const [dateNaissance, setDateNaissance] = useState<SaisieDate>(SAISIE_VIDE);
+  /** Erreur affichée sous la date, une fois la saisie complète (ou à l'envoi). */
+  const [erreurDate, setErreurDate] = useState<string | null>(null);
 
   // ── Téléphone international ───────────────────────────────────
   /** Code ISO du pays sélectionné (ex: 'BJ', 'TG', 'CI') */
@@ -150,7 +161,9 @@ export default function RegisterScreen() {
     message: '',
     type: 'error' as any,
   });
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  /** Page « Confidentialité et conditions » : dernière étape, le compte est créé au clic sur « J'accepte ». */
+  const [showConditions, setShowConditions] = useState(false);
+  const refConditions = useRef<PageConditionsRef>(null);
 
   // Refs pour les timers debounce
   const emailDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -319,8 +332,17 @@ export default function RegisterScreen() {
   const hasPasswordNumber = /[0-9]/.test(password);
   const isPasswordValid = isPasswordLengthValid && hasPasswordLetter && hasPasswordNumber;
 
+  const lectureDate = lireDateNaissance(dateNaissance);
+
   const isFormValid =
-    !!(lastName && firstName && email && phoneLocal && isPasswordValid && confirmPassword === password && acceptedTerms);
+    !!(lastName && firstName && email && phoneLocal && isPasswordValid && confirmPassword === password && lectureDate.iso);
+
+  const changerDateNaissance = (valeur: SaisieDate) => {
+    setDateNaissance(valeur);
+    const lu = lireDateNaissance(valeur);
+    // Erreur montrée dès que la date est complète (moins de 18 ans, date impossible)
+    setErreurDate(lu.iso || lu.incomplete ? null : lu.erreur ?? null);
+  };
 
   const handleRegister = async () => {
     if (!lastName || !firstName || !email || !phoneLocal || !password) {
@@ -328,6 +350,17 @@ export default function RegisterScreen() {
         visible: true,
         title: 'Attention',
         message: 'Veuillez remplir tous les champs obligatoires.',
+        type: 'warning',
+      });
+      return;
+    }
+
+    if (!lectureDate.iso) {
+      setErreurDate(lectureDate.erreur ?? null);
+      setAlertConfig({
+        visible: true,
+        title: 'Date de naissance',
+        message: lectureDate.erreur ?? 'Indiquez votre date de naissance.',
         type: 'warning',
       });
       return;
@@ -382,11 +415,23 @@ export default function RegisterScreen() {
       return;
     }
 
+    // Dernière étape, comme à la création d'un compte Google : lire et accepter
+    // les conditions. Le compte est créé au clic sur « J'accepte ».
+    setShowConditions(true);
+  };
+
+  /** « J'accepte » sur la page des conditions : création du compte avec la preuve d'acceptation. */
+  const creerCompte = async () => {
+    if (loading || !lectureDate.iso) return;
     setLoading(true);
     try {
       // Formatage E.164 : +{indicatif}{chiffres locaux}
       const digits = phoneLocal.replace(/\D/g, '');
       const formattedPhone = `+${callingCode}${digits}`;
+
+      // Acceptation notée sur le téléphone avant la création du compte : si le serveur ne
+      // l'a pas enregistrée avec le compte, elle lui est renvoyée juste après la connexion.
+      await noterAcceptationInscription(VERSIONS_EN_VIGUEUR);
 
       const registeredUser = await registerWithPassword({
         full_name: `${firstName} ${lastName}`,
@@ -394,6 +439,10 @@ export default function RegisterScreen() {
         phone: formattedPhone,
         country: countryCode,
         password: password,
+        date_of_birth: lectureDate.iso,
+        consentements: Object.entries(VERSIONS_EN_VIGUEUR).map(([document, version]) => ({ document, version })),
+        platform: Platform.OS,
+        app_version: Constants.expoConfig?.version ?? '',
       });
 
       // Rediriger selon le statut de vérification d'identité
@@ -402,12 +451,17 @@ export default function RegisterScreen() {
         router.dismissAll();
       }
       router.replace(route as any);
-    } catch {
+    } catch (e: any) {
+      await oublierAcceptationInscription();
+      setShowConditions(false);
+      const refusDate = e?.data?.date_of_birth?.[0];
+      if (refusDate) setErreurDate(String(refusDate));
       setAlertConfig({
         visible: true,
         title: 'Erreur',
-        message:
-          "Impossible de créer le compte. Vérifiez si ce numéro ou cet email n'est pas déjà utilisé.",
+        message: refusDate
+          ? String(refusDate)
+          : "Impossible de créer le compte. Vérifiez si ce numéro ou cet email n'est pas déjà utilisé.",
         type: 'error',
       });
     } finally {
@@ -531,6 +585,20 @@ export default function RegisterScreen() {
                   onChangeText={setFirstName}
                 />
               </View>
+            </View>
+
+            {/* Date de naissance : 18 ans minimum (CGU, article 3) */}
+            <View style={styles.inputContainer}>
+              <Text style={styles.label}>Date de naissance</Text>
+              <ChampDateNaissance
+                valeur={dateNaissance}
+                onChange={changerDateNaissance}
+                erreur={erreurDate}
+                fondChamp={theme.colors.background}
+              />
+              {!erreurDate && (
+                <Text style={styles.aideDate}>Zemy est réservé aux personnes de 18 ans ou plus.</Text>
+              )}
             </View>
 
             {/* ── Email avec vérification ── */}
@@ -771,21 +839,10 @@ export default function RegisterScreen() {
               )}
             </View>
 
-            {/* Checkbox Conditions d'utilisation */}
-            <TouchableOpacity 
-              style={{ flexDirection: 'row', alignItems: 'center', marginBottom: theme.spacing.xl, marginTop: theme.spacing.sm }}
-              onPress={() => setAcceptedTerms(!acceptedTerms)}
-              activeOpacity={0.7}
-            >
-              <Ionicons 
-                name={acceptedTerms ? 'checkbox' : 'square-outline'} 
-                size={24} 
-                color={acceptedTerms ? theme.colors.primary : theme.colors.textMuted} 
-              />
-              <Text style={{ marginLeft: 10, color: theme.colors.text, flex: 1, fontSize: 14 }}>
-                J'accepte les <Text style={{ color: theme.colors.primary, fontWeight: '600' }} onPress={() => router.push('/terms')}>Conditions d'utilisation</Text> de Zemy.
-              </Text>
-            </TouchableOpacity>
+            <Text style={styles.noteConditions}>
+              À l'étape suivante, vous lirez et accepterez nos conditions générales d'utilisation et notre
+              politique de confidentialité.
+            </Text>
 
             {/* Bouton d'inscription */}
             <TouchableOpacity
@@ -803,7 +860,7 @@ export default function RegisterScreen() {
                   <Text style={styles.registerButtonText}>Veuillez patienter...</Text>
                 </View>
               ) : (
-                <Text style={styles.registerButtonText}>S'inscrire</Text>
+                <Text style={styles.registerButtonText}>Continuer</Text>
               )}
             </TouchableOpacity>
           </View>
@@ -817,6 +874,25 @@ export default function RegisterScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Dernière étape : confidentialité et conditions (le compte est créé au clic sur « J'accepte ») */}
+      <Modal
+        visible={showConditions}
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => {
+          if (refConditions.current?.retour()) return;
+          if (!loading) setShowConditions(false);
+        }}
+      >
+        <PageConditions
+          ref={refConditions}
+          mode="inscription"
+          onAccepter={creerCompte}
+          onRefuser={() => setShowConditions(false)}
+          envoi={loading}
+        />
+      </Modal>
 
       {/* Alerte personnalisée */}
       <CustomAlert
@@ -993,6 +1069,19 @@ const styles = StyleSheet.create({
     ...theme.typography.bodyMedium,
     color: theme.colors.primary,
     fontWeight: '700',
+  },
+  aideDate: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.textMuted,
+    marginTop: 8,
+    paddingHorizontal: 2,
+  },
+  noteConditions: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.textLight,
+    marginTop: theme.spacing.sm,
+    marginBottom: theme.spacing.lg,
+    lineHeight: 19,
   },
   passwordRulesContainer: {
     marginTop: 8,

@@ -85,11 +85,33 @@ Zemy
                   {{ user.is_active ? 'Actif' : 'Désactivé' }}
                 </span>
               </div>
-              <div class="p-3 bg-background rounded-xl col-span-2">
+              <div class="p-3 bg-background rounded-xl">
                 <p class="text-xs text-textMuted mb-1">Inscrit le</p>
                 <p class="text-sm font-semibold text-text">
                   {{ user.created_at ? new Date(user.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—' }}
                 </p>
+              </div>
+              <!-- Date de naissance : demandée à l'inscription, et à l'ouverture de l'app pour les anciens comptes -->
+              <div class="p-3 bg-background rounded-xl">
+                <p class="text-xs text-textMuted mb-1">Date de naissance</p>
+                <p v-if="user.date_of_birth" class="text-sm font-semibold text-text">
+                  {{ formatNaissance(user.date_of_birth) }}
+                </p>
+                <p v-else class="text-sm font-semibold text-warning">Pas encore renseignée</p>
+              </div>
+              <!-- Preuve d'acceptation des documents légaux (bouton « J'accepte » de l'application) -->
+              <div class="p-3 bg-background rounded-xl col-span-2">
+                <p class="text-xs text-textMuted mb-1.5">Documents légaux acceptés</p>
+                <ul v-if="user.legal_consents?.length" class="space-y-1">
+                  <li v-for="c in user.legal_consents" :key="c.document" class="flex items-start gap-1.5 text-sm text-text">
+                    <Icon name="ph:check-circle-fill" class="w-4 h-4 text-success flex-shrink-0 mt-0.5" />
+                    <span>
+                      <span class="font-semibold">{{ documentLabel(c.document) }}</span>
+                      (version du {{ formatVersion(c.version) }}), le {{ formatDateTime(c.accepted_at) }}
+                    </span>
+                  </li>
+                </ul>
+                <p v-else class="text-sm font-semibold text-warning">Pas encore acceptés dans l'application</p>
               </div>
             </div>
 
@@ -122,6 +144,35 @@ defineEmits<{
   close: []
   edit: [user: any]
 }>()
+
+const DOCUMENTS: Record<string, string> = {
+  cgu: "Conditions générales d'utilisation",
+  confidentialite: 'Politique de confidentialité',
+}
+
+const documentLabel = (code: string) => DOCUMENTS[code] || code
+
+/** « 2026-11-30 » → « 30/11/2026 » */
+const formatVersion = (version: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(version || '')
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : version
+}
+
+/** « 1995-04-12 » → « 12 avril 1995 (31 ans) » */
+const formatNaissance = (iso: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '')
+  if (!m) return iso
+  const naissance = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  const aujourdhui = new Date()
+  let age = aujourdhui.getFullYear() - naissance.getFullYear()
+  if (aujourdhui < new Date(aujourdhui.getFullYear(), naissance.getMonth(), naissance.getDate())) age--
+  return `${naissance.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })} (${age} ans)`
+}
+
+const formatDateTime = (value: string) =>
+  value
+    ? new Date(value).toLocaleString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : '—'
 </script>
 
 <style scoped>
