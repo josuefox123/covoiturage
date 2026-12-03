@@ -5,6 +5,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from datetime import timedelta
+import json
 import logging
 
 logger = logging.getLogger(__name__)
@@ -105,7 +106,8 @@ class BookingViewSet(viewsets.ModelViewSet):
             pickup_location_extra=pickup_location_extra,
             pickup_surcharge=pickup_surcharge,
             dropoff_location_extra=dropoff_location_extra,
-            dropoff_surcharge=dropoff_surcharge
+            dropoff_surcharge=dropoff_surcharge,
+            accompagnants=request.data.get('accompagnants')
         )
         
         if not created:
@@ -161,6 +163,8 @@ class BookingViewSet(viewsets.ModelViewSet):
                 'total_to_pay': str(pricing_res.total_to_pay),
                 'pickup_surcharge': str(booking.pickup_surcharge or 0),
                 'dropoff_surcharge': str(booking.dropoff_surcharge or 0),
+                # Qui voyage avec le passager (JSON : les données push sont des chaînes)
+                'accompagnants': json.dumps(booking.accompagnants or [], ensure_ascii=False),
                 'negotiation_message': booking.negotiation_message or '',
                 'created_at': booking.created_at.isoformat()
             }

@@ -62,6 +62,8 @@ class Booking(models.Model):
     pickup_surcharge = models.IntegerField(default=0, verbose_name="Surcout depart personnalise")
     dropoff_location_extra = models.CharField(max_length=255, blank=True, null=True, verbose_name="Lieu d'arrivee personnalise")
     dropoff_surcharge = models.IntegerField(default=0, verbose_name="Surcout arrivee personnalise")
+    # Personnes qui voyagent avec le passager (2 places ou plus) : [{"nom": "...", "enfant": false}]
+    accompagnants = models.JSONField(default=list, blank=True, verbose_name="Accompagnants")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

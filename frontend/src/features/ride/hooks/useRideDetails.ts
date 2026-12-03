@@ -2,6 +2,7 @@ import { formatPrice } from '../../../utils/money';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import { CustomAlert } from '../../../../src/utils/CustomAlert';
+import type { Accompagnant } from '@/src/types/booking';
 import { useRideSession } from '../../ride-session/hooks/useRideSession';
 import { useRideSynchronization } from '../../ride-session/hooks/useRideSynchronization';
 
@@ -150,7 +151,8 @@ export function useRideDetails(
     pickupLocation?: string,
     pickupSurcharge?: number,
     dropoffLocation?: string,
-    dropoffSurcharge?: number
+    dropoffSurcharge?: number,
+    accompagnants?: Accompagnant[]
   ) => {
     // Composer le message enrichi avec les options de localisation
     const parts: string[] = [];
@@ -178,7 +180,8 @@ export function useRideDetails(
       pickupLocation,
       pickupSurcharge,
       dropoffLocation,
-      dropoffSurcharge
+      dropoffSurcharge,
+      accompagnants
     );
     if (bookingId) {
       CustomAlert.alert(

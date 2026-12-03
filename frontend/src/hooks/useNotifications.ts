@@ -241,6 +241,7 @@ export function useNotifications() {
                   },
                   pickup_surcharge: parseInt(data.pickup_surcharge || '0'),
                   dropoff_surcharge: parseInt(data.dropoff_surcharge || '0'),
+                  accompagnants: data.accompagnants || '[]',
                   pricing_breakdown: {
                     driver_price: parseInt(data.driver_price || '0') || undefined,
                     commission: parseInt(data.commission || '0') || undefined,
@@ -288,6 +289,7 @@ export function useNotifications() {
                   },
                   pickup_surcharge: parseInt(data.pickup_surcharge || '0'),
                   dropoff_surcharge: parseInt(data.dropoff_surcharge || '0'),
+                  accompagnants: data.accompagnants || '[]',
                   pricing_breakdown: {
                     driver_price: parseInt(data.driver_price || '0') || undefined,
                     commission: parseInt(data.commission || '0') || undefined,

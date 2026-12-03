@@ -19,6 +19,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Ride } from '../../../../src/types';
 import { theme } from '../../../../src/styles/theme';
 import NomLieu from '@/src/components/common/NomLieu';
+import ChampsAccompagnants, { accompagnantComplet } from '../composants/ChampsAccompagnants';
+import type { Accompagnant } from '../../../types/booking';
 
 interface PricingBreakdown {
   driver_price?: number;
@@ -42,7 +44,8 @@ interface BookingConfirmModalProps {
     pickupLocation?: string,
     pickupSurcharge?: number,
     dropoffLocation?: string,
-    dropoffSurcharge?: number
+    dropoffSurcharge?: number,
+    accompagnants?: Accompagnant[]
   ) => void;
 }
 
@@ -71,6 +74,10 @@ export function BookingConfirmModal({
   const [customDropoffSurcharge, setCustomDropoffSurcharge] = useState('');
 
   const [passengerMessageText, setPassengerMessageText] = useState('');
+
+  // Personnes qui voyagent avec le passager : une par place en plus de la sienne
+  const [accompagnants, setAccompagnants] = useState<Accompagnant[]>([]);
+  const [montrerErreursAccompagnants, setMontrerErreursAccompagnants] = useState(false);
 
   const spinAnim = React.useRef(new Animated.Value(0)).current;
 
@@ -153,8 +160,22 @@ export function BookingConfirmModal({
       setCustomDropoffText('');
       setCustomDropoffSurcharge('');
       setPassengerMessageText('');
+      setAccompagnants([]);
+      setMontrerErreursAccompagnants(false);
     }
   }, [visible]);
+
+  // Autant de lignes que de places en plus ; on garde ce qui est déjà saisi
+  useEffect(() => {
+    const voulu = Math.max(0, seatsToBook - 1);
+    setAccompagnants((prev) => {
+      if (prev.length === voulu) return prev;
+      if (prev.length > voulu) return prev.slice(0, voulu);
+      return [...prev, ...Array.from({ length: voulu - prev.length }, () => ({ nom: '', enfant: false }))];
+    });
+  }, [seatsToBook]);
+
+  const accompagnantsComplets = accompagnants.every(accompagnantComplet);
 
   useEffect(() => {
     if (availableSeats > 0 && seatsToBook > availableSeats) {
@@ -176,6 +197,10 @@ export function BookingConfirmModal({
   const handleConfirm = async () => {
     if (submitting || bookingLoading) return;
     if (availableSeats <= 0) return;
+    if (!accompagnantsComplets) {
+      setMontrerErreursAccompagnants(true);
+      return;
+    }
 
     // Construire les extras de localisation
     const pickupLoc = customPickupEnabled && customPickupText.trim()
@@ -193,7 +218,11 @@ export function BookingConfirmModal({
 
     const message = passengerMessageText.trim() || undefined;
 
-    onConfirm(seatsToBook, undefined, message, pickupLoc, pickupExtra, dropoffLoc, dropoffExtra);
+    const listeAccompagnants = accompagnants.length
+      ? accompagnants.map((a) => ({ nom: a.nom.trim().replace(/\s+/g, ' '), enfant: a.enfant }))
+      : undefined;
+
+    onConfirm(seatsToBook, undefined, message, pickupLoc, pickupExtra, dropoffLoc, dropoffExtra, listeAccompagnants);
     setSubmitting(false);
   };
 
@@ -406,6 +435,13 @@ export function BookingConfirmModal({
                   </View>
                 </View>
               </View>
+
+              {/* ACCOMPAGNANTS (dès 2 places) */}
+              <ChampsAccompagnants
+                valeurs={accompagnants}
+                onChange={setAccompagnants}
+                montrerErreurs={montrerErreursAccompagnants}
+              />
 
               {/* PRIX */}
               <View style={styles.priceCard}>
@@ -632,6 +668,12 @@ export function BookingConfirmModal({
                   </Text>
                 </View>
               </View>
+
+              {montrerErreursAccompagnants && !accompagnantsComplets && (
+                <Text style={styles.erreurAccompagnants}>
+                  Indiquez le nom et prénom de chaque passager (plus haut) pour continuer.
+                </Text>
+              )}
 
               {/* ACTIONS */}
               <View style={styles.actions}>
@@ -1351,6 +1393,13 @@ const styles = StyleSheet.create({
     color: theme.colors.textLight,
   },
 
+  erreurAccompagnants: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: theme.colors.error,
+    textAlign: 'center',
+    marginBottom: 10,
+  },
   bottomHint: {
     textAlign: 'center',
     fontSize: 9,

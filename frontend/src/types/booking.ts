@@ -19,6 +19,13 @@ export interface BookingPassenger {
   phone?: string;
 }
 
+/** Personne qui voyage avec le passager qui réserve (2 places ou plus). */
+export interface Accompagnant {
+  /** Nom et prénom */
+  nom: string;
+  enfant: boolean;
+}
+
 export interface Booking {
   id: string;
   ride: string | Ride;
@@ -52,4 +59,6 @@ export interface Booking {
   pickup_location_extra?: string;
   dropoff_location_extra?: string;
   total_amount?: number;
+  /** Qui voyage avec le passager (nom et prénom, enfant ou non). */
+  accompagnants?: Accompagnant[];
 }

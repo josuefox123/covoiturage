@@ -6,6 +6,7 @@ import { getMediaUrl } from '../../../utils/media';
 import { useFadeSlide } from './AnimationsGestion';
 import { C, SHsm } from './theme-gestion';
 import { nomLieu } from '@/src/utils/lieu';
+import ListeAccompagnants from '@/src/components/common/ListeAccompagnants';
 
 interface PassengerCardProps {
   booking: any;
@@ -80,6 +81,7 @@ export function PassengerCard({
               </Text>
             </View>
           )}
+          <ListeAccompagnants liste={booking.accompagnants} compact />
           <Text style={{ fontSize: 12, color: C.primary, fontWeight: '700' }}>
             {formatPrice(booking.pricing_breakdown?.driver_amount)}
           </Text>

@@ -6,6 +6,7 @@ import { getMediaUrl } from '../../../utils/media';
 import { useFadeSlide } from './AnimationsGestion';
 import { C, SHsm } from './theme-gestion';
 import { nomLieu } from '@/src/utils/lieu';
+import ListeAccompagnants from '@/src/components/common/ListeAccompagnants';
 
 interface PendingBookingCardProps {
   booking: any;
@@ -69,6 +70,7 @@ export function PendingBookingCard({
               </Text>
             </View>
           )}
+          <ListeAccompagnants liste={booking.accompagnants} compact />
         </View>
         <View style={{ alignItems: 'flex-end', justifyContent: 'flex-end', marginTop: 18, paddingLeft: 6 }}>
           <Text style={styles.paxPrice}>{formatNumber(price * seatsReq)}</Text>

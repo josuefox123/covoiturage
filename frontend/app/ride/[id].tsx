@@ -560,9 +560,9 @@ export default function RideDetailScreen() {
         }
         pricingBreakdown={bookingState?.pricing_breakdown}
         onClose={() => setShowBookModal(false)}
-        onConfirm={async (seats, customPrice, msg, pickupLoc, pickupExtra, dropoffLoc, dropoffExtra) => {
+        onConfirm={async (seats, customPrice, msg, pickupLoc, pickupExtra, dropoffLoc, dropoffExtra, accompagnants) => {
           setShowBookModal(false);
-          await performBooking(seats, customPrice, msg, pickupLoc, pickupExtra, dropoffLoc, dropoffExtra);
+          await performBooking(seats, customPrice, msg, pickupLoc, pickupExtra, dropoffLoc, dropoffExtra, accompagnants);
         }}
       />
       <BookingSuccessModal

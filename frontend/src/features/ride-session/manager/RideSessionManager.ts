@@ -12,6 +12,7 @@ import { RideSessionService } from '../services/rideSession.service';
 import { ErrorManager } from './ErrorManager';
 import { rideCache } from './RideCache';
 import { rideEventBus } from './EventBus';
+import type { Accompagnant } from '@/src/types/booking';
 
 type SessionListener = (session: RideSessionData) => void;
 
@@ -135,7 +136,8 @@ export class RideSessionManager {
     pickupLocationExtra?: string,
     pickupSurcharge?: number,
     dropoffLocationExtra?: string,
-    dropoffSurcharge?: number
+    dropoffSurcharge?: number,
+    accompagnants?: Accompagnant[]
   ): Promise<string | null> {
     if (!this.currentSession || !authFetch) return null;
 
@@ -176,7 +178,8 @@ export class RideSessionManager {
         pickupLocationExtra,
         pickupSurcharge,
         dropoffLocationExtra,
-        dropoffSurcharge
+        dropoffSurcharge,
+        accompagnants
       });
 
       if (res && res.id) {

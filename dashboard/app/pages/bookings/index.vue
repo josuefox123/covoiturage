@@ -337,6 +337,9 @@ const detailSections = computed<DrawerSection[]>(() => {
       { label: 'Nom', value: b.passenger_details?.full_name || '' },
       { label: 'Téléphone', value: b.passenger_details?.phone },
       { label: 'Places', value: b.seats_booked },
+      { label: 'Accompagnants', value: Array.isArray(b.accompagnants) && b.accompagnants.length
+        ? b.accompagnants.map((p: any) => `${p.nom}${p.enfant ? ' (enfant)' : ''}`).join(', ')
+        : null },
     ] },
     { title: 'Montants', items: [
       { label: 'Prix conducteur / place', value: pb.driver_price != null ? formatFcfa(pb.driver_price) : null },

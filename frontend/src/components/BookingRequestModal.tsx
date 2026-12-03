@@ -10,6 +10,7 @@ import { theme } from '../styles/theme';
 import { useAuth } from '../context/AuthContext';
 import * as Speech from 'expo-speech';
 import { nomLieu } from '@/src/utils/lieu';
+import ListeAccompagnants from '@/src/components/common/ListeAccompagnants';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -37,6 +38,8 @@ interface BookingData {
   dropoff_surcharge?: number;
   pickup_location_extra?: string;
   dropoff_location_extra?: string;
+  /** Qui voyage avec le passager (tableau de l'API ou texte JSON de la notification) */
+  accompagnants?: unknown;
 }
 
 /** « Togba|||Supermarché mes glaces » → « Togba · Supermarché mes glaces » */
@@ -315,6 +318,7 @@ export default function BookingRequestModal() {
             dropoff_surcharge: b.dropoff_surcharge,
             pickup_location_extra: b.pickup_location_extra,
             dropoff_location_extra: b.dropoff_location_extra,
+            accompagnants: b.accompagnants,
           }));
 
           if (isMounted) {
@@ -390,6 +394,11 @@ export default function BookingRequestModal() {
                     {lieuLisible(booking.arrival_location)}
                   </Text>
                 </View>
+              </View>
+
+              {/* Qui voyage avec le passager */}
+              <View style={{ width: '100%' }}>
+                <ListeAccompagnants liste={booking.accompagnants} />
               </View>
 
               {/* Message de négociation du passager */}

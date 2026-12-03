@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { rideSessionManager } from '../manager/RideSessionManager';
 import { RideSessionData, SegmentIdentifier } from '../types/rideSession.types';
 import { useAuth } from '../../../context/AuthContext';
+import type { Accompagnant } from '@/src/types/booking';
 
 export function useRideSession(segment: SegmentIdentifier) {
   const { authFetch, user } = useAuth();
@@ -37,7 +38,8 @@ export function useRideSession(segment: SegmentIdentifier) {
       pickupLocationExtra?: string,
       pickupSurcharge?: number,
       dropoffLocationExtra?: string,
-      dropoffSurcharge?: number
+      dropoffSurcharge?: number,
+      accompagnants?: Accompagnant[]
     ): Promise<string | null> => {
       return rideSessionManager.performBooking(
         authFetch,
@@ -50,7 +52,8 @@ export function useRideSession(segment: SegmentIdentifier) {
         pickupLocationExtra,
         pickupSurcharge,
         dropoffLocationExtra,
-        dropoffSurcharge
+        dropoffSurcharge,
+        accompagnants
       );
     },
     [authFetch, user]

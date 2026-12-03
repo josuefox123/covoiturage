@@ -1,4 +1,5 @@
 import { SegmentIdentifier } from '../types/rideSession.types';
+import type { Accompagnant } from '@/src/types/booking';
 
 export class RideSessionService {
   public static async fetchRideAndBookingState(
@@ -51,6 +52,8 @@ export class RideSessionService {
       pickupSurcharge?: number;
       dropoffLocationExtra?: string;
       dropoffSurcharge?: number;
+      /** Qui voyage avec le passager (dès 2 places) */
+      accompagnants?: Accompagnant[];
     }
   ): Promise<any> {
     return authFetch('/bookings/', {
@@ -67,7 +70,8 @@ export class RideSessionService {
         pickup_location_extra: params.pickupLocationExtra,
         pickup_surcharge: params.pickupSurcharge,
         dropoff_location_extra: params.dropoffLocationExtra,
-        dropoff_surcharge: params.dropoffSurcharge
+        dropoff_surcharge: params.dropoffSurcharge,
+        ...(params.accompagnants?.length ? { accompagnants: params.accompagnants } : {})
       })
     });
   }

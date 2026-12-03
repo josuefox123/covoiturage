@@ -325,7 +325,9 @@ class BookingSerializer(serializers.ModelSerializer):
         read_only_fields = [
             'passenger', 'status', 'payment_status', 'transaction_id',
             'custom_price', 'driver_counter_price', 'pickup_surcharge',
-            'dropoff_surcharge'
+            'dropoff_surcharge',
+            # Fixés à la création, après validation (BookingService.create_booking)
+            'accompagnants',
         ]
 
     @extend_schema_field(int)

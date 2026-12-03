@@ -12,7 +12,8 @@ class BookingService:
                        passenger_proposed_price=None, negotiation_message=None,
                        departure_waypoint_order=None, arrival_waypoint_order=None,
                        pickup_location_extra=None, pickup_surcharge=0,
-                       dropoff_location_extra=None, dropoff_surcharge=0):
+                       dropoff_location_extra=None, dropoff_surcharge=0,
+                       accompagnants=None):
         """
         Crée une réservation sécurisée à l'état initial 'pending'.
         Aucune place n'est décrémentée à ce stade.
@@ -30,6 +31,11 @@ class BookingService:
                 raise ValidationError({"error": "Le nombre de places maximum autorisé pour une réservation est de 10."})
         except (ValueError, TypeError):
             raise ValidationError({"error": "Le nombre de places réservées est invalide."})
+
+        # Accompagnants (nom et prénom, enfant ou non) : facultatif côté serveur, pour ne
+        # pas bloquer les anciennes versions de l'app qui ne les envoient pas.
+        from api.bookings.accompagnants import normaliser_accompagnants
+        accompagnants = normaliser_accompagnants(accompagnants, seats_booked)
 
         # SEV-018: Validation du prix proposé (si fourni)
         if passenger_proposed_price is not None:
@@ -256,7 +262,8 @@ class BookingService:
                 pickup_location_extra=pickup_location_extra,
                 pickup_surcharge=pickup_surcharge or 0,
                 dropoff_location_extra=dropoff_location_extra,
-                dropoff_surcharge=dropoff_surcharge or 0
+                dropoff_surcharge=dropoff_surcharge or 0,
+                accompagnants=accompagnants
             )
             
             # Planifier la tâche d'expiration automatique avec délai intelligent
