@@ -293,10 +293,10 @@ class BookingService:
             try:
                 import sys
                 from ..tasks.expire_booking import expire_booking_task as _expire_task
-                if 'test' not in sys.argv and hasattr(_expire_task, 'apply_async'):
-                    _expire_task.apply_async((str(booking.id),), countdown=countdown_secs, retry=False)  # type: ignore[union-attr]
-                elif callable(_expire_task):
-                    pass
+                from ..tasks.programmation import programmer_tache
+                if 'test' not in sys.argv:
+                    # Hors de la requête : une file Redis injoignable faisait attendre 6 s
+                    programmer_tache(_expire_task, (str(booking.id),), countdown=countdown_secs)
             except Exception:
                 pass
 
