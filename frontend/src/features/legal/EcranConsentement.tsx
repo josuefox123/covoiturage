@@ -15,11 +15,21 @@
  * possible. Elles ne s'affichent jamais pendant un paiement (elles
  * attendent l'écran suivant).
  *
+ * Tant qu'on ne sait pas encore si le compte a signé (nouveau téléphone :
+ * réponse du serveur attendue), l'application est bloquée derrière un écran
+ * d'attente : il bloque tout de suite les touches et n'apparaît qu'après
+ * 400 ms, pour ne pas clignoter quand la réponse est immédiate.
+ *
+ * Attente, date de naissance et conditions passent par une seule fenêtre
+ * (Modal) : sur iOS, ouvrir une fenêtre pendant qu'une autre se ferme peut
+ * échouer, et la page d'acceptation ne s'afficherait pas.
+ *
  * Projet : Zemy
  * ==============================================================
  */
-import React, { useRef, useState } from 'react';
-import { Modal } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Image, Modal, StyleSheet, Text, View } from 'react-native';
+import { theme } from '../../theme';
 import { usePathname } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { CustomAlert } from '../../utils/CustomAlert';
@@ -28,7 +38,7 @@ import EcranDateNaissance from './EcranDateNaissance';
 import PageConditions, { PageConditionsRef } from './PageConditions';
 
 export default function EcranConsentement() {
-  const { aAccepter, dejaAccepteAvant, accepter } = useConsentement();
+  const { aAccepter, verificationEnCours, dejaAccepteAvant, accepter } = useConsentement();
   const { user, logout, authFetch, updateUser } = useAuth();
   const pathname = usePathname();
   const refPage = useRef<PageConditionsRef>(null);
@@ -39,7 +49,8 @@ export default function EcranConsentement() {
   const dateManquante = !!user && user.date_of_birth === null;
   const signatureManquante = !!user && aAccepter.length > 0;
 
-  if (!user || pendantPaiement || (!dateManquante && !signatureManquante)) return null;
+  const etape = dateManquante ? 'date' : signatureManquante ? 'conditions' : verificationEnCours ? 'attente' : null;
+  if (!user || pendantPaiement || !etape) return null;
 
   const enregistrerDate = async (iso: string) => {
     const reponse = await authFetch('/auth/date-naissance/', {
@@ -73,24 +84,63 @@ export default function EcranConsentement() {
   return (
     <Modal
       visible
-      animationType="slide"
+      transparent
+      animationType={etape === 'attente' ? 'none' : 'slide'}
       statusBarTranslucent
       onRequestClose={() => {
         // Retour Android : ferme le texte complet d'un document, jamais l'étape elle-même.
         refPage.current?.retour();
       }}
     >
-      {dateManquante ? (
-        <EcranDateNaissance onValider={enregistrerDate} onDeconnexion={() => logout()} />
+      {etape === 'attente' ? (
+        <EcranAttente />
       ) : (
-        <PageConditions
-          ref={refPage}
-          mode={dejaAccepteAvant ? 'mise_a_jour' : 'connexion'}
-          onAccepter={valider}
-          onRefuser={refuser}
-          envoi={envoi}
-        />
+        <View style={attente.page}>
+          {etape === 'date' ? (
+            <EcranDateNaissance onValider={enregistrerDate} onDeconnexion={() => logout()} />
+          ) : (
+            <PageConditions
+              ref={refPage}
+              mode={dejaAccepteAvant ? 'mise_a_jour' : 'connexion'}
+              onAccepter={valider}
+              onRefuser={refuser}
+              envoi={envoi}
+            />
+          )}
+        </View>
       )}
     </Modal>
   );
 }
+
+/** Bloque l'application pendant la vérification de la signature ; visible seulement si elle dure. */
+function EcranAttente() {
+  const opacite = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const animation = Animated.timing(opacite, { toValue: 1, duration: 200, delay: 400, useNativeDriver: true });
+    animation.start();
+    return () => animation.stop();
+  }, [opacite]);
+
+  // La fenêtre (transparente) bloque déjà les touches ; ce contenu apparaît en fondu s'il le faut.
+  return (
+    <Animated.View style={[attente.fond, { opacity: opacite }]} accessibilityLiveRegion="polite">
+      <Image source={require('../../../assets/images/logozemy.png')} style={attente.logo} resizeMode="contain" />
+      <ActivityIndicator color={theme.colors.primary} />
+      <Text style={attente.texte}>Vérification de votre compte…</Text>
+    </Animated.View>
+  );
+}
+
+const attente = StyleSheet.create({
+  page: { flex: 1, backgroundColor: theme.colors.white },
+  fond: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: theme.colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 16,
+  },
+  logo: { width: 110, height: 40, marginBottom: 8 },
+  texte: { fontSize: 14, color: theme.colors.textMuted },
+});

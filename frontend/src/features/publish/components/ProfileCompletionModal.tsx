@@ -135,10 +135,16 @@ export function ProfileCompletionModal({
               <Ionicons name="person-outline" size={20} color={theme.colors.textMuted} style={styles.inputIcon} />
               <TextInput style={styles.modalInputModern} value={editName} onChangeText={setEditName} placeholder="Nom complet" placeholderTextColor={theme.colors.textMuted} />
             </View>
-            <View style={styles.inputWrapper}>
+            <View style={[styles.inputWrapper, user?.email ? { opacity: 0.7 } : null]}>
               <Ionicons name="mail-outline" size={20} color={theme.colors.textMuted} style={styles.inputIcon} />
-              <TextInput style={styles.modalInputModern} value={editEmail} onChangeText={setEditEmail} placeholder="votre@email.com" placeholderTextColor={theme.colors.textMuted} keyboardType="email-address" autoCapitalize="none" />
+              {/* Un email déjà enregistré se change dans Profil › Informations personnelles (mot de passe demandé) */}
+              <TextInput style={styles.modalInputModern} value={editEmail} onChangeText={setEditEmail} editable={!user?.email} placeholder="votre@email.com" placeholderTextColor={theme.colors.textMuted} keyboardType="email-address" autoCapitalize="none" />
             </View>
+            {user?.email ? (
+              <Text style={{ fontSize: 12, color: theme.colors.textMuted, marginTop: -6, marginBottom: 12, marginLeft: 4 }}>
+                Pour changer d'email : Profil › Informations personnelles.
+              </Text>
+            ) : null}
             <TouchableOpacity style={styles.modalBtn} onPress={handleSavePersonal} disabled={isSavingProfile}>
               <LinearGradient colors={[theme.colors.primary, '#3B82F6']} style={styles.modalBtnGradient}>
                 {isSavingProfile ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.modalBtnText}>Continuer →</Text>}

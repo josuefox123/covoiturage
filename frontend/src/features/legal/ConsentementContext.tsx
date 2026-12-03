@@ -36,6 +36,11 @@ import {
 interface ConsentementState {
   /** Documents dont la version en vigueur reste à accepter (vide si tout est en ordre). */
   aAccepter: DocumentId[];
+  /**
+   * Vrai tant qu'on ne sait pas encore si l'utilisateur connecté a signé : l'application
+   * reste bloquée derrière un écran d'attente, personne n'y accède avant d'avoir accepté.
+   */
+  verificationEnCours: boolean;
   /** Vrai si l'utilisateur a déjà accepté une version précédente (texte « nos conditions évoluent »). */
   dejaAccepteAvant: boolean;
   accepter: () => Promise<void>;
@@ -43,11 +48,24 @@ interface ConsentementState {
 
 const ConsentementContext = createContext<ConsentementState>({
   aAccepter: [],
+  verificationEnCours: false,
   dejaAccepteAvant: false,
   accepter: async () => {},
 });
 
 const TOUS: DocumentId[] = ['cgu', 'confidentialite'];
+/** Au-delà, on considère le serveur injoignable : la page d'acceptation s'affiche. */
+const DELAI_SERVEUR_MS = 8000;
+
+function avecDelai<T>(promesse: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resoudre, rejeter) => {
+    const minuteur = setTimeout(() => rejeter(new Error('délai dépassé')), ms);
+    promesse.then(
+      (v) => { clearTimeout(minuteur); resoudre(v); },
+      (e) => { clearTimeout(minuteur); rejeter(e); },
+    );
+  });
+}
 
 function manquants(versions: Partial<Record<DocumentId, string>>): DocumentId[] {
   return TOUS.filter((doc) => versions[doc] !== VERSIONS_EN_VIGUEUR[doc]);
@@ -58,6 +76,8 @@ export function ConsentementProvider({ children }: { children: React.ReactNode }
   const userId = user?.id ? String(user.id) : null;
   const [aAccepter, setAAccepter] = useState<DocumentId[]>([]);
   const [dejaAccepteAvant, setDejaAccepteAvant] = useState(false);
+  /** Compte dont la vérification est terminée (dérivé : aucun instant sans blocage après la connexion). */
+  const [verifiePour, setVerifiePour] = useState<string | null>(null);
   const envoiEnCours = useRef(false);
 
   /** Envoie au serveur une acceptation notée sur le téléphone ; la marque comme enregistrée si tout va bien. */
@@ -86,7 +106,8 @@ export function ConsentementProvider({ children }: { children: React.ReactNode }
     }
   }, [authFetch]);
 
-  const verifier = useCallback(async (id: string) => {
+  /** Met à jour `aAccepter` pour ce compte (téléphone, inscription, puis serveur). */
+  const lireEtat = useCallback(async (id: string) => {
     const local = await lireConsentement(id);
     if (local && manquants(local.versions).length === 0) {
       setAAccepter([]);
@@ -111,7 +132,7 @@ export function ConsentementProvider({ children }: { children: React.ReactNode }
 
     // Le serveur connaît-il déjà l'acceptation (autre téléphone, réinstallation) ?
     try {
-      const reponse = await authFetch('/legal/consents/');
+      const reponse = await avecDelai(authFetch('/legal/consents/'), DELAI_SERVEUR_MS);
       const versions: Partial<Record<DocumentId, string>> = {};
       for (const c of reponse?.consents ?? []) {
         if (c.version === VERSIONS_EN_VIGUEUR[c.document as DocumentId]) versions[c.document as DocumentId] = c.version;
@@ -133,10 +154,22 @@ export function ConsentementProvider({ children }: { children: React.ReactNode }
     setAAccepter(manquants(local?.versions ?? {}));
   }, [authFetch, envoyer]);
 
+  const verifier = useCallback(async (id: string) => {
+    try {
+      await lireEtat(id);
+    } catch {
+      // lecture locale impossible : on demande l'acceptation plutôt que de laisser passer
+      setAAccepter(TOUS);
+    } finally {
+      setVerifiePour(id);
+    }
+  }, [lireEtat]);
+
   // À chaque connexion (ou changement de compte)
   useEffect(() => {
     if (!userId) {
       setAAccepter([]);
+      setVerifiePour(null);
       return;
     }
     verifier(userId);
@@ -168,11 +201,26 @@ export function ConsentementProvider({ children }: { children: React.ReactNode }
     envoyer(userId, local);
   }, [userId, envoyer, dejaAccepteAvant]);
 
-  const valeur = useMemo(() => ({ aAccepter, dejaAccepteAvant, accepter }), [aAccepter, dejaAccepteAvant, accepter]);
+  const verificationEnCours = !!userId && verifiePour !== userId;
+  const valeur = useMemo(
+    () => ({ aAccepter, verificationEnCours, dejaAccepteAvant, accepter }),
+    [aAccepter, verificationEnCours, dejaAccepteAvant, accepter],
+  );
 
   return <ConsentementContext.Provider value={valeur}>{children}</ConsentementContext.Provider>;
 }
 
 export function useConsentement() {
   return useContext(ConsentementContext);
+}
+
+/**
+ * Vrai tant qu'une étape obligatoire (date de naissance, signature des documents, ou
+ * vérification en cours) est affichée par-dessus l'application. Les fenêtres de l'accueil
+ * (vérification d'identité, bienvenue) attendent : sinon elles s'ouvriraient par-dessus.
+ */
+export function useEtapesObligatoires(): boolean {
+  const { user } = useAuth();
+  const { aAccepter, verificationEnCours } = useConsentement();
+  return !!user && (user.date_of_birth === null || aAccepter.length > 0 || verificationEnCours);
 }

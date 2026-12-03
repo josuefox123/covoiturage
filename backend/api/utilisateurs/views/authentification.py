@@ -313,19 +313,40 @@ def reset_password(request):
 @permission_classes([permissions.IsAuthenticated])
 def change_password(request):
     """
-    Permet à l'administrateur de modifier son mot de passe depuis le profil.
+    Modifie le mot de passe de l'utilisateur connecté (profil de l'application ou du dashboard).
+
+    L'identité est confirmée soit par l'ancien mot de passe (`old_password`), soit, si
+    l'utilisateur ne s'en souvient plus, par le code reçu sur son email et déjà vérifié
+    via /auth/verify-reset-code/ (`code`). Contrairement à /auth/reset-password/ (mot de
+    passe oublié, hors connexion), la session en cours d'un utilisateur de l'application
+    reste ouverte.
     """
     user = request.user
     old_password = request.data.get('old_password')
+    code = str(request.data.get('code') or '').strip()
     new_password = request.data.get('new_password')
-    
-    if not old_password or not new_password:
-        return Response({"error": "Veuillez fournir l'ancien et le nouveau mot de passe."}, status=status.HTTP_400_BAD_REQUEST)
-        
-    if not user.check_password(old_password):
-        return Response({"error": "L'ancien mot de passe est incorrect."}, status=status.HTTP_400_BAD_REQUEST)
 
-    if new_password == old_password:
+    if not new_password or not (old_password or code):
+        return Response({"error": "Veuillez fournir l'ancien et le nouveau mot de passe."}, status=status.HTTP_400_BAD_REQUEST)
+
+    otp = None
+    if old_password:
+        if not user.check_password(old_password):
+            return Response({"error": "L'ancien mot de passe est incorrect."}, status=status.HTTP_400_BAD_REQUEST)
+    else:
+        email = (user.email or '').strip()
+        otp = PasswordResetOTP.objects.filter(email__iexact=email).first() if email else None
+        if (
+            not otp or not otp.is_verified
+            or not hmac.compare_digest(str(otp.code), code)
+            or timezone.now() - otp.created_at > timedelta(minutes=10)
+        ):
+            return Response(
+                {"error": "Code de validation incorrect ou expiré. Demandez un nouveau code."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+    if user.has_usable_password() and user.check_password(new_password):
         return Response({"error": "Le nouveau mot de passe doit être différent de l'ancien."}, status=status.HTTP_400_BAD_REQUEST)
     # SÉCURITÉ : règles AUTH_PASSWORD_VALIDATORS (8 caractères minimum, pas de mot de passe courant...)
     try:
@@ -336,6 +357,8 @@ def change_password(request):
     user.set_password(new_password)
     user.doit_changer_mot_de_passe = False
     user.save()
+    if otp is not None:
+        otp.delete()
 
     # Pour un administrateur, toutes les sessions (y compris celle-ci) sont fermées par
     # api/signals.py : le client doit demander une nouvelle connexion.

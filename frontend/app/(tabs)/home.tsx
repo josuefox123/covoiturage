@@ -43,6 +43,7 @@ import BandeauRappels from '../../src/features/rappels/BandeauRappels';
 import { BusSection } from '../../src/components/home/BusSection';
 import LocationPicker from '../../src/components/LocationPicker';
 import { CustomAlert } from '../../src/utils/CustomAlert';
+import { useEtapesObligatoires } from '../../src/features/legal/ConsentementContext';
 
 // Indicateur pour n'afficher le pop-up de bienvenue qu'une seule fois au lancement de l'application
 let hasShownWelcomeOnLaunch = false;
@@ -124,13 +125,27 @@ export default function HomeScreen() {
 
   const [showVerifModal, setShowVerifModal] = useState(false);
 
+  // Date de naissance et signature des conditions d'abord : les fenêtres de l'accueil attendent
+  // qu'elles soient faites (sinon elles s'ouvriraient par-dessus), puis un court délai le temps
+  // que la fenêtre des étapes se ferme.
+  const etapesObligatoires = useEtapesObligatoires();
+  const [fenetresPermises, setFenetresPermises] = useState(false);
+  useEffect(() => {
+    if (etapesObligatoires) {
+      setFenetresPermises(false);
+      return;
+    }
+    const t = setTimeout(() => setFenetresPermises(true), 600);
+    return () => clearTimeout(t);
+  }, [etapesObligatoires]);
+
   // Pop-up de bienvenue facile à fermer au lancement pour les utilisateurs connectés
   useEffect(() => {
     if (!user) {
       hasShownWelcomeOnLaunch = false;
       return;
     }
-    if (!hasShownWelcomeOnLaunch) {
+    if (!hasShownWelcomeOnLaunch && fenetresPermises) {
       hasShownWelcomeOnLaunch = true;
       const timer = setTimeout(() => {
         const firstName = user.full_name ? user.full_name.trim().split(' ')[0] : '';
@@ -144,7 +159,7 @@ export default function HomeScreen() {
       }, 1000);
       return () => clearTimeout(timer);
     }
-  }, [user]);
+  }, [user, fenetresPermises]);
 
   // Affiche la modal dès l'arrivée sur home si l'utilisateur n'est pas vérifié
   React.useEffect(() => {
@@ -605,7 +620,7 @@ export default function HomeScreen() {
       ====================================================== */}
 
       <VerificationModal
-        visible={showVerifModal}
+        visible={showVerifModal && fenetresPermises}
         onDismiss={() => setShowVerifModal(false)}
         onVerify={() => {
           setShowVerifModal(false);

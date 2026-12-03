@@ -73,18 +73,16 @@ class UserSerializer(serializers.ModelSerializer):
             'rides_count', 'reviews_count', 'total_spent',
             'verification_status',
         ]
+        # Unicité de l'email vérifiée dans validate_email, sans tenir compte des majuscules
+        extra_kwargs = {'email': {'validators': []}}
 
     def validate_phone(self, value):
-        if not value:
-            return value
-        from .utilisateurs.views.helpers import normalize_phone
-        normalized = normalize_phone(value)
-        qs = User.objects.filter(phone=normalized)
-        if self.instance:
-            qs = qs.exclude(id=self.instance.id)
-        if qs.exists():
-            raise serializers.ValidationError("Ce numéro de téléphone est déjà associé à un autre compte.")
-        return normalized
+        from .utilisateurs.identifiants import valider_telephone
+        return valider_telephone(value, self.instance)
+
+    def validate_email(self, value):
+        from .utilisateurs.identifiants import valider_email
+        return valider_email(value, self.instance)
 
     @extend_schema_field(dict)
     def get_vehicles(self, obj):
@@ -177,18 +175,26 @@ class AdminUserSerializer(serializers.ModelSerializer):
             'legal_consents', 'date_of_birth',
         ]
         read_only_fields = ['id', 'created_at', 'rating', 'archived_at', 'archived_by_name', 'legal_consents']
+        # Unicité de l'email vérifiée dans validate_email, sans tenir compte des majuscules
+        extra_kwargs = {
+            'email': {'validators': []},
+            'date_of_birth': {'input_formats': ['%Y-%m-%d']},
+        }
 
     def validate_phone(self, value):
-        if not value:
+        from .utilisateurs.identifiants import valider_telephone
+        return valider_telephone(value, self.instance)
+
+    def validate_email(self, value):
+        from .utilisateurs.identifiants import valider_email
+        return valider_email(value, self.instance)
+
+    def validate_date_of_birth(self, value):
+        """Même règle qu'à l'inscription : date passée, 18 ans ou plus. Vide = effacée."""
+        if value is None:
             return value
-        from .utilisateurs.views.helpers import normalize_phone
-        normalized = normalize_phone(value)
-        qs = User.objects.filter(phone=normalized)
-        if self.instance:
-            qs = qs.exclude(id=self.instance.id)
-        if qs.exists():
-            raise serializers.ValidationError("Ce numéro de téléphone est déjà associé à un autre compte.")
-        return normalized
+        from .utilisateurs.age import valider_date_naissance
+        return valider_date_naissance(value)
 
     def get_archived_by_name(self, obj):
         if obj.archived_by:

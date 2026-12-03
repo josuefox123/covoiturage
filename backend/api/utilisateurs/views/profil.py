@@ -35,6 +35,16 @@ class UserViewSet(viewsets.ModelViewSet):
             return AdminUserSerializer
         return UserSerializer
 
+    def update(self, request, *args, **kwargs):
+        # Depuis l'application, changer son email ou son numéro demande le mot de passe actuel
+        # (current_password). Les administrateurs modifient les comptes sans cette étape.
+        if not getattr(request.user, 'is_staff', False):
+            from ..identifiants import refus_sans_mot_de_passe
+            refus = refus_sans_mot_de_passe(self.get_object(), request.data)
+            if refus is not None:
+                return refus
+        return super().update(request, *args, **kwargs)
+
     def perform_update(self, serializer):
         # Pour les utilisateurs non-administrateurs, on bloque la modification de champs de privilège ou de réputation
         if not getattr(self.request.user, 'is_staff', False):
@@ -376,19 +386,26 @@ def update_profile(request):
     """
     Permet à l'utilisateur connecté de modifier ses informations.
     """
+    from rest_framework import serializers as drf_serializers
+    from ..identifiants import refus_sans_mot_de_passe, valider_email, valider_telephone
+
     user = request.user
     full_name = request.data.get('full_name')
     email = request.data.get('email')
     phone = request.data.get('phone')
 
-    if email and email != user.email and User.objects.filter(email=email).exclude(id=user.id).exists():
-        return Response({'error': 'Cet email est déjà utilisé.'}, status=status.HTTP_400_BAD_REQUEST)
-    
-    if phone:
-        from .helpers import normalize_phone
-        phone = normalize_phone(phone)
-        if phone != user.phone and User.objects.filter(phone=phone).exclude(id=user.id).exists():
-            return Response({'error': 'Ce numéro de téléphone est déjà utilisé.'}, status=status.HTTP_400_BAD_REQUEST)
+    if not user.is_staff:
+        refus = refus_sans_mot_de_passe(user, request.data)
+        if refus is not None:
+            return refus
+
+    try:
+        if email:
+            email = valider_email(email, user)
+        if phone:
+            phone = valider_telephone(phone, user)
+    except drf_serializers.ValidationError as exc:
+        return Response({'error': exc.detail[0]}, status=status.HTTP_400_BAD_REQUEST)
 
     if full_name:
         user.full_name = full_name

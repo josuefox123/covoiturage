@@ -74,6 +74,22 @@ Zemy
               />
             </div>
 
+            <div>
+              <label for="user-form-naissance" class="block text-sm font-medium text-text mb-1">Date de naissance</label>
+              <input
+                id="user-form-naissance"
+                v-model="form.date_of_birth"
+                type="date"
+                :min="naissanceMin"
+                :max="naissanceMax"
+                class="w-full px-4 py-2.5 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-sm transition-all"
+              />
+              <p class="mt-1 text-xs" :class="ageSaisi !== null && ageSaisi < 18 ? 'text-error font-medium' : 'text-textMuted'">
+                <template v-if="ageSaisi !== null">{{ ageSaisi }} ans. </template>
+                Zemy est réservé aux personnes de 18 ans ou plus.
+              </p>
+            </div>
+
             <div v-if="!isEditing">
               <label class="block text-sm font-medium text-text mb-1">
                 Mot de passe <span class="text-error">*</span>
@@ -169,25 +185,57 @@ const defaultForm = () => ({
   full_name: '',
   phone: '',
   email: '',
+  date_of_birth: '',
   password: '',
   is_verified: false,
 })
 
 const form = ref(defaultForm())
 
-watch(() => props.user, (u) => {
-  if (u) {
-    form.value = {
-      full_name: u.full_name || '',
-      phone: u.phone || '',
-      email: u.email || '',
-      password: '',
-      is_verified: u.is_verified || false,
-    }
-  } else {
-    form.value = defaultForm()
-  }
+// Rempli à chaque ouverture : rouvrir le même utilisateur après « Annuler » ne garde pas
+// les saisies abandonnées.
+watch(() => [props.show, props.user] as const, ([show, u]) => {
+  if (!show) return
+  error.value = ''
+  showPassword.value = false
+  form.value = u
+    ? {
+        full_name: u.full_name || '',
+        phone: u.phone || '',
+        email: u.email || '',
+        date_of_birth: u.date_of_birth || '',
+        password: '',
+        is_verified: u.is_verified || false,
+      }
+    : defaultForm()
 }, { immediate: true })
+
+/** AAAA-MM-JJ d'aujourd'hui moins `annees` ans (bornes du champ date). */
+const ilYA = (annees: number) => {
+  const d = new Date()
+  d.setFullYear(d.getFullYear() - annees)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const naissanceMax = ilYA(18)
+const naissanceMin = ilYA(110)
+
+const ageSaisi = computed(() => {
+  const v = form.value.date_of_birth
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return null
+  const [a, m, j] = v.split('-').map(Number) as [number, number, number]
+  const auj = new Date()
+  let age = auj.getFullYear() - a
+  if (auj.getMonth() + 1 < m || (auj.getMonth() + 1 === m && auj.getDate() < j)) age--
+  return age >= 0 ? age : null
+})
+
+const LIBELLES: Record<string, string> = {
+  full_name: 'Nom complet',
+  phone: 'Téléphone',
+  email: 'Email',
+  date_of_birth: 'Date de naissance',
+  password: 'Mot de passe',
+}
 
 const submit = async () => {
   error.value = ''
@@ -197,7 +245,9 @@ const submit = async () => {
     const payload: any = {
       full_name: form.value.full_name,
       phone: form.value.phone,
-      email: form.value.email || undefined,
+      // Vide = effacé (null), pour qu'un champ vidé le soit vraiment
+      email: form.value.email.trim() || null,
+      date_of_birth: form.value.date_of_birth || null,
       is_verified: form.value.is_verified,
     }
     if (!isEditing.value && form.value.password) {
@@ -220,9 +270,10 @@ const submit = async () => {
     emit('saved', saved)
   } catch (e: any) {
     const data = e?.data || e?.response?.data
-    if (data) {
-      const firstKey = Object.keys(data)[0]
-      error.value = Array.isArray(data[firstKey]) ? data[firstKey][0] : String(data[firstKey])
+    if (data && typeof data === 'object') {
+      const firstKey = Object.keys(data)[0] as string
+      const message = Array.isArray(data[firstKey]) ? data[firstKey][0] : String(data[firstKey])
+      error.value = LIBELLES[firstKey] ? `${LIBELLES[firstKey]} : ${message}` : message
     } else {
       error.value = 'Une erreur est survenue. Vérifiez les informations.'
     }
