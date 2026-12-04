@@ -45,28 +45,14 @@ import BookingRequestModal from '../src/components/BookingRequestModal';
 import { CustomAlertProvider } from '../src/utils/CustomAlert';
 import { useNotifications } from '../src/hooks/useNotifications';
 import { useAppUpdates } from '../src/hooks/useAppUpdates';
-import UpdateModal from '../src/components/UpdateModal';
 
 /**
- * Composant interne qui gère les mises à jour Over-The-Air (EAS Update).
+ * Mises à jour Over-The-Air (EAS Update), sans aucune fenêtre : téléchargées en arrière-plan,
+ * installées au prochain lancement ou au retour dans l'app sur un écran sans saisie.
  */
 function UpdatesInitializer() {
-  const updateState = useAppUpdates();
-  const pathname = usePathname();
-  // Jamais d'invitation à redémarrer pendant un paiement : elle attendra l'écran suivant.
-  const duringPayment = /^\/payment/.test(pathname || '');
-  return (
-    <UpdateModal
-      isAvailable={updateState.isAvailable && !duringPayment}
-      isDownloading={updateState.isDownloading}
-      progress={updateState.progress}
-      statusText={updateState.statusText}
-      error={updateState.error}
-      onStartUpdate={updateState.startUpdate}
-      onDismiss={updateState.dismissUpdate}
-      onRetry={updateState.retryUpdate}
-    />
-  );
+  useAppUpdates(usePathname());
+  return null;
 }
 
 /**
