@@ -28,6 +28,8 @@ interface FloatingSuggestionsPanelProps {
   handleSelectSearchResult: (item: any) => void;
   userLocationData?: LocationData | null;
   onSelectCurrentLocation?: () => void;
+  /** Position GPS en cours de recherche (peut prendre quelques secondes) */
+  isLoadingGPS?: boolean;
 }
 
 export default function FloatingSuggestionsPanel({
@@ -44,6 +46,7 @@ export default function FloatingSuggestionsPanel({
   handleSelectSearchResult,
   userLocationData,
   onSelectCurrentLocation,
+  isLoadingGPS = false,
 }: FloatingSuggestionsPanelProps) {
   if (!showSuggestions) return null;
 
@@ -74,6 +77,7 @@ export default function FloatingSuggestionsPanel({
         <TouchableOpacity
           style={styles.currentGpsItem}
           onPress={onSelectCurrentLocation}
+          disabled={isLoadingGPS}
           activeOpacity={0.8}
         >
           <View style={styles.currentGpsBadge}>
@@ -82,12 +86,16 @@ export default function FloatingSuggestionsPanel({
           <View style={{ flex: 1 }}>
             <Text style={styles.currentGpsTitle}>Ma position actuelle</Text>
             <Text style={styles.currentGpsSub} numberOfLines={1}>
-              {userLocationData?.name ? `${userLocationData.name}${userLocationData.city ? `, ${userLocationData.city}` : ''}` : 'Utiliser la position GPS de l\'appareil'}
+              {isLoadingGPS ? 'Recherche de votre position...' : userLocationData?.name ? `${userLocationData.name}${userLocationData.city ? `, ${userLocationData.city}` : ''}` : 'Utiliser la position GPS de l\'appareil'}
             </Text>
           </View>
-          <View style={styles.currentGpsTag}>
-            <Text style={styles.currentGpsTagTxt}>GPS</Text>
-          </View>
+          {isLoadingGPS ? (
+            <ActivityIndicator size="small" color="#2563EB" />
+          ) : (
+            <View style={styles.currentGpsTag}>
+              <Text style={styles.currentGpsTagTxt}>GPS</Text>
+            </View>
+          )}
         </TouchableOpacity>
         {/* Départs récents */}
         {recentLocations.length > 0 && isQueryEmpty && (

@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Animated,
   Dimensions,
+  Keyboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -158,11 +159,19 @@ export default function FloatingFooterCard({
           placeholderTextColor="#9CA3AF"
           value={customLocationName}
           onChangeText={setCustomLocationName}
+          returnKeyType="done"
         />
       </Animated.View>
 
-      {/* Scrollable sheet body content */}
-      <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}>
+      {/* Scrollable sheet body content.
+          « handled » : clavier ouvert (repère en saisie), le premier appui sur un bouton
+          agit tout de suite au lieu de seulement fermer le clavier. */}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
+      >
 
         {/* Bouton de confirmation principal */}
         <TouchableOpacity
@@ -187,6 +196,7 @@ export default function FloatingFooterCard({
                   key={`nearby-${idx}`}
                   style={styles.nearbyItem}
                   onPress={() => {
+                    Keyboard.dismiss();
                     setSelectedLocation(item);
                     setCustomLocationName(item.name);
                     sendToMap({ type: 'setView', lat: item.latitude, lon: item.longitude, zoom: 16 });

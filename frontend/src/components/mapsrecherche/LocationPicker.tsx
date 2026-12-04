@@ -88,7 +88,8 @@ export default function LocationPicker({
   const searchAbort = useRef<AbortController | null>(null);
   const lastReverseRef = useRef({ lat: 0, lon: 0 });
   const searchVersionRef = useRef(0);
-  const isProgrammaticPanningRef = useRef(false);
+  // Numéro du dernier choix de lieu : une réponse arrivée après un autre choix est ignorée
+  const choixRef = useRef(0);
 
   // Animation Pan / Sliders
   const panY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
@@ -199,11 +200,20 @@ export default function LocationPicker({
     }
   }, [selectedLocation]);
 
+  // La page de la carte n'écoute pas les « message » : elle expose window.handleMessage,
+  // appelé directement (sinon la carte ne se déplace pas sur le lieu choisi).
   const sendToMap = useCallback((msg: any) => {
-    if (webviewRef.current) {
-      webviewRef.current.postMessage(JSON.stringify(msg));
-    }
+    webviewRef.current?.injectJavaScript(
+      `window.handleMessage && window.handleMessage(${JSON.stringify(msg)}); true;`
+    );
   }, []);
+
+  // Une adresse encore en recherche (après un glissement de la carte)
+  // ne doit pas remplacer le lieu que l'on vient de choisir.
+  const annulerAdresseEnCours = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+  };
 
   const loadRecentLocations = async () => {
     try {
@@ -373,6 +383,7 @@ export default function LocationPicker({
   };
 
   const handleSelectCurrentLocation = async () => {
+    if (isLoadingGPS) return; // position déjà en cours de recherche
     if (userLocationData) {
       handleSelectSuggestion(userLocationData);
     } else {
@@ -413,17 +424,23 @@ export default function LocationPicker({
   };
 
   const reverseGeocode = async (lat: number, lon: number) => {
+    // La position de la carte devient le choix : une recherche plus ancienne
+    // (adresse ou lieu de la liste) encore en cours est abandonnée.
+    annulerAdresseEnCours();
+    choixRef.current += 1;
+    setIsLoadingAddress(false);
+
     const dLat = Math.abs(lastReverseRef.current.lat - lat);
     const dLon = Math.abs(lastReverseRef.current.lon - lon);
     if (dLat < 0.0001 && dLon < 0.0001) return;
 
-    abortRef.current?.abort();
-    abortRef.current = new AbortController();
+    const controleur = new AbortController();
+    abortRef.current = controleur;
     setIsLoadingAddress(true);
 
     try {
-      const formatted = await getGeocodedLocation(lat, lon, abortRef.current.signal);
-      if (formatted) {
+      const formatted = await getGeocodedLocation(lat, lon, controleur.signal);
+      if (formatted && !controleur.signal.aborted) {
         lastReverseRef.current = { lat, lon };
         setSelectedLocation(formatted);
         setCustomLocationName('');
@@ -434,7 +451,11 @@ export default function LocationPicker({
       }
     } catch (e) {
     } finally {
-      setIsLoadingAddress(false);
+      // Annulée par un choix plus récent : c'est ce choix qui gère l'indicateur
+      if (abortRef.current === controleur) {
+        abortRef.current = null;
+        setIsLoadingAddress(false);
+      }
     }
   };
 
@@ -485,6 +506,12 @@ export default function LocationPicker({
   };
 
   const handleSelectSuggestion = (loc: LocationData) => {
+    // Le clavier de la recherche se ferme : sinon le premier appui sur
+    // « Confirmer cet emplacement » ne servait qu'à le fermer.
+    Keyboard.dismiss();
+    annulerAdresseEnCours();
+    choixRef.current += 1;
+    setIsLoadingAddress(false);
     setSelectedLocation(loc);
     setSearchQuery(loc.name);
     setCustomLocationName('');
@@ -493,29 +520,48 @@ export default function LocationPicker({
   };
 
   const handleSelectSearchResult = async (item: any) => {
+    // Réponse immédiate au premier appui : clavier fermé, liste refermée,
+    // « Recherche du lieu... » pendant que l'on récupère les coordonnées.
+    Keyboard.dismiss();
+    annulerAdresseEnCours();
+    const choix = ++choixRef.current;
+    const parts = (item.display_name || '').split(',');
+    const name = item.name || parts[0] || 'Lieu sélectionné';
+    setSearchQuery(name);
+    setIsSearchFocused(false);
+
     let lat = Number(item.lat);
     let lon = Number(item.lon);
-    
+
     if (item.place_id && (isNaN(lat) || isNaN(lon))) {
+      setIsLoadingAddress(true);
       try {
-        const detailsUrl = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${item.place_id}&key=${GOOGLE_MAPS_KEY}`;
-        const res = await fetch(detailsUrl);
-        const detailsData = await res.json();
-        const geom = detailsData.result?.geometry?.location;
+        let geom = placeCache.current[item.place_id];
+        if (!geom) {
+          const detailsUrl = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${item.place_id}&key=${GOOGLE_MAPS_KEY}`;
+          const res = await fetch(detailsUrl);
+          const detailsData = await res.json();
+          geom = detailsData.result?.geometry?.location;
+          if (geom) placeCache.current[item.place_id] = geom;
+        }
         if (geom) {
           lat = geom.lat;
           lon = geom.lng;
         }
       } catch (e) {
-        Alert.alert("Erreur", "Impossible de récupérer les coordonnées de ce lieu.");
-        return;
+      } finally {
+        if (choix === choixRef.current) setIsLoadingAddress(false);
       }
     }
 
-    if (isNaN(lat) || isNaN(lon)) return;
+    // Un autre lieu a été choisi (ou la carte déplacée) entre-temps
+    if (choix !== choixRef.current) return;
 
-    const parts = (item.display_name || '').split(',');
-    const name = item.name || parts[0] || 'Lieu sélectionné';
+    if (isNaN(lat) || isNaN(lon)) {
+      Alert.alert('Erreur', 'Impossible de récupérer les coordonnées de ce lieu.');
+      return;
+    }
+
     const loc: LocationData = {
       latitude: lat,
       longitude: lon,
@@ -524,13 +570,12 @@ export default function LocationPicker({
       city: item.address?.city || item.address?.town || '',
     };
     setSelectedLocation(loc);
-    setSearchQuery(name);
     setCustomLocationName('');
     sendToMap({ type: 'setView', lat, lon, zoom: 16 });
-    setIsSearchFocused(false);
   };
 
   const handleConfirmLocation = () => {
+    Keyboard.dismiss();
     if (selectedLocation) {
       const confirmed = {
         ...selectedLocation,
@@ -572,10 +617,12 @@ export default function LocationPicker({
           sendToMap({ type: 'setView', lat: userLocation.lat, lon: userLocation.lon, zoom: 14 });
         }
       } else if (data.type === 'centerChanged') {
-        if (!isProgrammaticPanningRef.current && !isSearchFocused) {
+        // Seul un geste sur la carte change le lieu. Un déplacement commandé
+        // (lieu choisi, « Ma position ») ou un redimensionnement de la carte
+        // (ouverture du clavier) ne remplace pas le lieu et n'efface pas le repère.
+        if (data.parUtilisateur && !isSearchFocused) {
           reverseGeocode(data.lat, data.lon);
         }
-        isProgrammaticPanningRef.current = false;
       }
     } catch (err) {}
   };
@@ -663,6 +710,7 @@ export default function LocationPicker({
         handleSelectSearchResult={handleSelectSearchResult}
         userLocationData={userLocationData}
         onSelectCurrentLocation={handleSelectCurrentLocation}
+        isLoadingGPS={isLoadingGPS}
       />
 
       {/* Floating Footer confirmation card */}

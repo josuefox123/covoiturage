@@ -51,6 +51,28 @@ export const getGoogleMapsHtml = (defaultLat: number, defaultLon: number): strin
     var map, userMarker, previewMarker, moveTimeout;
     var markerEl = document.getElementById('centerMarker');
 
+    // Geste du doigt sur la carte : seul un geste qui a fait bouger la carte change
+    // le lieu choisi. Un déplacement commandé par l'application (lieu choisi dans la
+    // liste) ou un redimensionnement (ouverture du clavier) ne le change pas.
+    var gesteUtilisateur = false, carteBougee = false, doigtsPoses = 0, finGesteTimer;
+    document.addEventListener('touchstart', function (e) {
+      clearTimeout(finGesteTimer);
+      gesteUtilisateur = true;
+      carteBougee = false;
+      doigtsPoses = e.touches ? e.touches.length : 1;
+    }, true);
+    function finToucher(e) {
+      doigtsPoses = e.touches ? e.touches.length : 0;
+      if (doigtsPoses > 0) return;
+      // Simple appui sans mouvement : ce n'était pas un déplacement de la carte
+      finGesteTimer = setTimeout(function () {
+        if (!carteBougee) gesteUtilisateur = false;
+      }, 700);
+    }
+    document.addEventListener('touchend', finToucher, true);
+    document.addEventListener('touchcancel', finToucher, true);
+    function mouvement() { if (gesteUtilisateur) carteBougee = true; }
+
     function initMap() {
       map = new google.maps.Map(document.getElementById('map'), {
         center: { lat: ${defaultLat}, lng: ${defaultLon} },
@@ -64,6 +86,9 @@ export const getGoogleMapsHtml = (defaultLat: number, defaultLon: number): strin
         ]
       });
 
+      map.addListener('center_changed', mouvement);
+      map.addListener('zoom_changed', mouvement);
+
       map.addListener('dragstart', function() {
         if (markerEl) markerEl.classList.add('dragging');
         clearTimeout(moveTimeout);
@@ -74,8 +99,10 @@ export const getGoogleMapsHtml = (defaultLat: number, defaultLon: number): strin
         moveTimeout = setTimeout(function() {
           if (markerEl) markerEl.classList.remove('dragging');
           var c = map.getCenter();
+          var parUtilisateur = gesteUtilisateur && carteBougee;
+          if (doigtsPoses === 0) { gesteUtilisateur = false; carteBougee = false; }
           window.ReactNativeWebView.postMessage(JSON.stringify({
-            type: 'centerChanged', lat: c.lat(), lon: c.lng()
+            type: 'centerChanged', lat: c.lat(), lon: c.lng(), parUtilisateur: parUtilisateur
           }));
         }, 120);
       });
@@ -86,6 +113,7 @@ export const getGoogleMapsHtml = (defaultLat: number, defaultLon: number): strin
     window.handleMessage = function(msg) {
       if (!map) return;
       if (msg.type === 'setView') {
+        gesteUtilisateur = false; carteBougee = false;
         map.panTo({ lat: msg.lat, lng: msg.lon });
         if (msg.zoom) map.setZoom(msg.zoom);
       } else if (msg.type === 'previewLocation') {
