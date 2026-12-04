@@ -21,25 +21,25 @@ class SegmentMatcher:
         Vérifie si les points de passage correspondent aux points de recherche,
         vérifie les places disponibles sur le segment et calcule le prix et les temps estimés.
         """
-        dep_wp, dep_dist = (
-            WaypointMatcher.find_closest_waypoint(waypoints, dep_lat, dep_lon, max_radius_km)
-            if dep_lat is not None and dep_lon is not None else (waypoints[0], 0.0)
+        # Montée et descente : la paire de points la plus proche (distances additionnées) qui va
+        # dans le sens du trajet. Avant, on prenait le point le plus proche de chaque côté et on
+        # refusait le trajet s'ils étaient dans le mauvais ordre (passager entre A et B, un peu
+        # plus près de B : refusé alors que la montée en A était possible).
+        departs = (
+            WaypointMatcher.waypoints_proches(waypoints, dep_lat, dep_lon, max_radius_km)
+            if dep_lat is not None and dep_lon is not None else [(waypoints[0], 0.0)]
         )
-        arr_wp, arr_dist = (
-            WaypointMatcher.find_closest_waypoint(waypoints, arr_lat, arr_lon, max_radius_km)
-            if arr_lat is not None and arr_lon is not None else (waypoints[-1], 0.0)
+        arrivees = (
+            WaypointMatcher.waypoints_proches(waypoints, arr_lat, arr_lon, max_radius_km)
+            if arr_lat is not None and arr_lon is not None else [(waypoints[-1], 0.0)]
         )
-
-        if dep_lat is not None and dep_wp is None:
+        paires = [(d, a) for d in departs for a in arrivees if d[0].order < a[0].order]
+        if not paires:
             return None
-        if arr_lat is not None and arr_wp is None:
-            return None
+        (dep_wp, dep_dist), (arr_wp, arr_dist) = min(paires, key=lambda p: (p[0][1] + p[1][1], p[0][1]))
 
-        dep_order = dep_wp.order if dep_wp else 0
-        arr_order = arr_wp.order if arr_wp else len(waypoints) - 1
-
-        if dep_order >= arr_order:
-            return None
+        dep_order = dep_wp.order
+        arr_order = arr_wp.order
 
         dep_leg_idx = dep_wp.leg_index if dep_wp else 0
         arr_leg_idx = arr_wp.leg_index if arr_wp else max(0, ride.legs.count() - 1)

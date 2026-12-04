@@ -15,6 +15,12 @@
 const JOURS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
+/** « 2026-12-04 » : le jour (heure du téléphone) d'une date. toISOString() donnerait le jour en UTC,
+ *  la veille entre minuit et 1 h au Bénin. */
+export function jourLocal(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 /** « 17:14 » à partir de « 17:14:18 » ou « 17:14 ». */
 export function heureCourte(heure?: string | null): string {
   if (!heure) return '';

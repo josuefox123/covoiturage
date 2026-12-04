@@ -32,6 +32,8 @@ export interface Ride {
   description?: string;
   distance_km?: number;
   duration_min?: number;
+  /** Recherche : durée du tronçon du passager (montée → descente), en minutes */
+  duration_segment_min?: number;
   driver_latitude?: number | null;
   driver_longitude?: number | null;
   departure_latitude?: number | null;

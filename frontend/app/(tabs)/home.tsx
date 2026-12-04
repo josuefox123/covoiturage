@@ -43,6 +43,7 @@ import BandeauRappels from '../../src/features/rappels/BandeauRappels';
 import { BusSection } from '../../src/components/home/BusSection';
 import LocationPicker from '../../src/components/LocationPicker';
 import { CustomAlert } from '../../src/utils/CustomAlert';
+import { jourLocal } from '../../src/utils/dates';
 import { useEtapesObligatoires } from '../../src/features/legal/ConsentementContext';
 
 // Indicateur pour n'afficher le pop-up de bienvenue qu'une seule fois au lancement de l'application
@@ -267,7 +268,7 @@ export default function HomeScreen() {
         departure,
         destination,
         vehicleType: searchParams.vehicleType,
-        date: searchParams.date.toISOString().split('T')[0],
+        date: jourLocal(searchParams.date),
         tripType: searchParams.tripType,
         passengers: String(searchParams.passengers),
         departure_latitude:
@@ -345,12 +346,6 @@ export default function HomeScreen() {
         longitude = 2.4183;
       }
 
-      setCoords((previous) => ({
-        ...previous,
-        departure_lat: latitude!,
-        departure_lon: longitude!,
-      }));
-
       // Assurer un temps de chargement fluide et maîtrisé d'environ 1.6s
       const elapsed = Date.now() - startTime;
       if (elapsed < 1600) {
@@ -366,7 +361,7 @@ export default function HomeScreen() {
           longitude: String(longitude),
           radius: '20',
           vehicleType: searchParams.vehicleType,
-          date: searchParams.date.toISOString().split('T')[0],
+          date: jourLocal(searchParams.date),
           tripType: searchParams.tripType,
           passengers: String(searchParams.passengers),
         },

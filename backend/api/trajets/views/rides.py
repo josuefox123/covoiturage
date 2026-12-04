@@ -131,6 +131,11 @@ class RideViewSet(RideActionsMixin, SuiviDirectMixin, viewsets.ModelViewSet):
                     'connections': serialized_connections
                 }, status=status.HTTP_200_OK)
 
+            if search_mode == 'nearby':
+                # Autour de moi sans trajet proche : rien (le repli par texte, sans lieu,
+                # renvoyait tous les trajets du jour, même à l'autre bout du pays)
+                return Response({'directs': [], 'connections': []}, status=status.HTTP_200_OK)
+
             logger.info("GPS search returned 0 results, falling back to text search.")
             return super().list(request, *args, **kwargs)
 
@@ -164,8 +169,9 @@ class RideViewSet(RideActionsMixin, SuiviDirectMixin, viewsets.ModelViewSet):
         if vehicle_type:
             queryset = queryset.filter(vehicle__vehicle_type=vehicle_type)
         if seats_str:
+            # Nombre de places demandé (avant : au moins 1, quel que soit le nombre demandé)
             try:
-                queryset = queryset.filter(seats_available__gte=1)
+                queryset = queryset.filter(seats_available__gte=max(1, int(seats_str)))
             except ValueError:
                 pass
         if ride_type == 'parcel':
@@ -179,8 +185,11 @@ class RideViewSet(RideActionsMixin, SuiviDirectMixin, viewsets.ModelViewSet):
                 if not text:
                     return []
                 ignore = {'bénin', 'benin', 'togo', 'nigeria', 'ghana', 'burkina', 'france', 'rue', 'avenue', 'carrefour'}
+                # Petits mots : « la » de « Place de la Bourse » trouvait « Abomey-Calavi »
+                ignore |= {'de', 'du', 'des', 'la', 'le', 'les', 'l', 'd', 'et', 'en', 'au', 'aux',
+                           'à', 'a', 'sur', 'pour', 'place', 'quartier', 'von'}
                 words = []
-                for w in text.replace(',', ' ').replace('/', ' ').replace('-', ' ').split():
+                for w in text.replace(',', ' ').replace('/', ' ').replace('-', ' ').replace("'", ' ').replace('’', ' ').split():
                     w = w.strip()
                     if len(w) >= 2 and w not in ignore:
                         words.append(w)

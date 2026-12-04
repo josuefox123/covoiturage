@@ -141,8 +141,11 @@ export default function RideSearchCard({
   const rawFullPrice = ride.original_price_per_seat || (ride as any).full_price || (ride as any).full_price_per_seat;
   const fullPriceVal = rawFullPrice && Number(rawFullPrice) > displayPriceVal ? Number(rawFullPrice) : null;
 
-  const getArrivalTime = () => getArrivalTimeHelper(ride.departure_time, ride.duration_min);
-  const getDurationText = () => getDurationTextHelper(ride.duration_min);
+  // Recherche : departure_time est l'heure de passage au point de montée du passager ; la durée
+  // est celle de son tronçon (avant : durée du trajet entier, arrivée trop tardive en cours de route)
+  const dureeMin = ride.duration_segment_min || ride.duration_min;
+  const getArrivalTime = () => getArrivalTimeHelper(ride.departure_time, dureeMin);
+  const getDurationText = () => getDurationTextHelper(dureeMin);
   const arrivalTime = getArrivalTime();
   const durationText = getDurationText();
   
@@ -254,7 +257,7 @@ export default function RideSearchCard({
             <View style={styles.driverLeft}>
               {/* Type de véhicule à gauche */}
               {(() => {
-                const vType = (ride.driver_details?.vehicles?.[0]?.vehicle_type || (ride as any).vehicle_type || 'voiture').toLowerCase();
+                const vType = String(ride.vehicle_details?.vehicle_type || ride.driver_details?.vehicles?.[0]?.vehicle_type || (ride as any).vehicle_type || 'voiture').toLowerCase();
                 const icon = vType === 'moto' ? 'bicycle-outline' : vType === 'tricycle' ? 'car-sport-outline' : 'car-outline';
                 return <Ionicons name={icon} size={18} color="#64748B" style={{ marginRight: 2 }} />;
               })()}

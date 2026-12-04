@@ -47,6 +47,10 @@ const matchesSlot = (r: Ride, slots: ('morning' | 'afternoon' | 'evening')[]) =>
   );
 };
 
+// Type du véhicule du trajet (avant : le premier véhicule du conducteur, faux s'il en a plusieurs)
+const typeVehicule = (r: Ride) =>
+  String(r.vehicle_details?.vehicle_type || r.driver_details?.vehicles?.[0]?.vehicle_type || (r as any).vehicle_type || 'voiture').toLowerCase();
+
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 
@@ -186,8 +190,7 @@ export default function SearchResultsScreen() {
     // Filtrage par type de véhicule (Voiture, Moto, Tricycle)
     if (selectedVehicle !== 'all') {
       list = list.filter((r) => {
-        const vt = (r.driver_details?.vehicles?.[0]?.vehicle_type || (r as any).vehicle_type || 'voiture').toLowerCase();
-        return vt === selectedVehicle;
+        return typeVehicule(r) === selectedVehicle;
       });
     }
 
@@ -198,7 +201,8 @@ export default function SearchResultsScreen() {
     switch (filters.sort) {
       case 'price_asc':  list.sort((a, b) => (a.price_per_seat ?? 0) - (b.price_per_seat ?? 0)); break;
       case 'price_desc': list.sort((a, b) => (b.price_per_seat ?? 0) - (a.price_per_seat ?? 0)); break;
-      default:           list.sort((a, b) => (a.departure_time || '').localeCompare(b.departure_time || '')); break;
+      // Date puis heure (« Voir tout » mélange plusieurs jours)
+      default:           list.sort((a, b) => `${a.departure_date || ''} ${a.departure_time || ''}`.localeCompare(`${b.departure_date || ''} ${b.departure_time || ''}`)); break;
     }
     return list;
   }, [rides, selectedVehicle, filters]);
@@ -302,8 +306,7 @@ export default function SearchResultsScreen() {
             const count = cat.id === 'all'
               ? rides.length
               : rides.filter((r) => {
-                  const vt = (r.driver_details?.vehicles?.[0]?.vehicle_type || (r as any).vehicle_type || 'voiture').toLowerCase();
-                  return vt === cat.id;
+                  return typeVehicule(r) === cat.id;
                 }).length;
 
             return (

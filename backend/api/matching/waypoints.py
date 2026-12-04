@@ -45,3 +45,13 @@ class WaypointMatcher:
                 best_wp = wp
 
         return best_wp, (best_dist if best_wp else 9999.0)
+
+    @staticmethod
+    def waypoints_proches(waypoints: List[Any], lat: float, lon: float, max_radius_km: float) -> List[Tuple[Any, float]]:
+        """Tous les points de passage à moins de max_radius_km, avec leur distance (km)."""
+        proches = []
+        for wp in waypoints:
+            d = haversine_km(lat, lon, wp.latitude, wp.longitude)
+            if d <= max_radius_km:
+                proches.append((wp, d))
+        return proches
