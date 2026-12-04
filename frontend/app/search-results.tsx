@@ -147,24 +147,20 @@ export default function SearchResultsScreen() {
       
       setConnections(connList);
       
-      const now = new Date();
+      const now = Date.now();
       const valid = list.filter((r) => {
         if ((r.seats_available ?? 0) <= 0) return false;
-        if (r.status === 'completed' || r.status === 'cancelled') return false;
+        // En cours, terminé ou annulé : la réservation les refuse, on ne les propose pas
+        if (r.status === 'started' || r.status === 'completed' || r.status === 'cancelled') return false;
 
-        // Si le trajet est 'started', il est toujours disponible pour réservation en cours de route
-        if (r.status === 'started') return true;
-
-        if (r.departure_date && r.departure_time) {
-          const [h, m] = (r.departure_time as string).split(':').map(Number);
-          const dep = new Date(r.departure_date);
-          dep.setHours(h, m, 0, 0);
-
-          const durationMin = r.duration_min || 240; // 4h par défaut si non spécifié
-          const estimatedArrival = new Date(dep.getTime() + (durationMin + 120) * 60 * 1000);
-
-          // Ne pas masquer si l'heure d'arrivée estimée n'est pas encore dépassée
-          if (now > estimatedArrival) return false;
+        // Recherche par carte : le serveur a déjà écarté les trajets passés au point de montée.
+        // Recherche par nom ou « Voir tout » : on écarte ceux partis depuis plus de 10 minutes.
+        const parCarte = (r as any).dep_waypoint_order !== undefined && (r as any).dep_waypoint_order !== null;
+        if (!parCarte && r.departure_date && r.departure_time) {
+          const [an, mois, jour] = r.departure_date.split('-').map(Number);
+          const [h, m] = r.departure_time.split(':').map(Number);
+          const depart = new Date(an, mois - 1, jour, h, m).getTime();
+          if (!Number.isNaN(depart) && depart + 10 * 60 * 1000 < now) return false;
         }
         return true;
       });

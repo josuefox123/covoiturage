@@ -133,7 +133,6 @@ class CorridorMatcher:
 
         seats_ok = True
         min_seats = ride.seats_available
-        calculated_price = 0
 
         for idx_leg in range(dep_leg_idx, arr_leg_idx + 1):
             if idx_leg < len(ride_legs):
@@ -142,28 +141,15 @@ class CorridorMatcher:
                     seats_ok = False
                     break
                 min_seats = min(min_seats, leg.seats_available)
-                calculated_price += leg.price
 
-        if not seats_ok:
+        # Places demandées (aussi pour un trajet sans tronçons)
+        if not seats_ok or min_seats < seats_requested:
             return None
 
-        # Prorata de prix si portion partielle sur la polyline sans tarif de leg explicite
-        if (not calculated_price or calculated_price == ride.price_per_seat) and polyline and len(polyline) > 1:
-            if idx_dep > 0 or idx_arr < len(polyline) - 1:
-                total_poly_dist = sum(
-                    haversine_km(polyline[i][0], polyline[i][1], polyline[i+1][0], polyline[i+1][1])
-                    for i in range(len(polyline) - 1)
-                )
-                seg_poly_dist = sum(
-                    haversine_km(polyline[i][0], polyline[i][1], polyline[i+1][0], polyline[i+1][1])
-                    for i in range(idx_dep, min(idx_arr, len(polyline) - 1))
-                )
-                if total_poly_dist > 0 and seg_poly_dist > 0:
-                    ratio = seg_poly_dist / total_poly_dist
-                    calculated_price = max(100, int(round((ride.price_per_seat * ratio) / 50.0) * 50))
-
-        if not calculated_price:
-            calculated_price = ride.price_per_seat
+        # Trajet sans points de passage : la réservation fait payer le prix complet
+        # (PricingService, montée 0 → 99999). Avant, la recherche affichait un prix réduit
+        # (tronçons ou prorata de distance) plus bas que le prix payé.
+        calculated_price = ride.price_per_seat
 
         max_approach = max(min_dep_dist, min_arr_dist)
         radius_category, approach_text = timing_calculator.categorize_approach(max_approach)

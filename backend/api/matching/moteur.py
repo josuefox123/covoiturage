@@ -84,9 +84,10 @@ class MatchingEngine:
             logger.info(f"Serve search results from cache: {cache_key}")
             return cached_res
 
+        # Trajets à venir seulement : la réservation refuse un trajet en cours (« started »)
         base_filters = {
             'departure_date': target_date,
-            'status__in': ['active', 'started'],
+            'status': 'active',
         }
         
         candidate_rides = (
@@ -148,10 +149,8 @@ class MatchingEngine:
                 seats_requested, max_radius_km=rayon_montee
             )
             if result and heure_limite is not None:
-                # Trajet en cours : heure de départ du trajet (comme avant) ; sinon heure de
-                # passage au point de montée (un trajet parti de Cotonou passe plus tard à Calavi)
-                heure = ride.departure_time if ride.status == 'started' else result['departure_time']
-                if heure_de_passage(ride, heure) < heure_limite:
+                # Heure de passage au point de montée (un trajet parti de Cotonou passe plus tard à Calavi)
+                if heure_de_passage(ride, result['departure_time']) < heure_limite:
                     result = None
             if result:
                 # Si on a calculé la distance, on la transmet au dictionnaire de résultats
