@@ -44,11 +44,11 @@ import LiveRideModal from '../src/components/LiveRideModal';
 import BookingRequestModal from '../src/components/BookingRequestModal';
 import { CustomAlertProvider } from '../src/utils/CustomAlert';
 import { useNotifications } from '../src/hooks/useNotifications';
-import { useAppUpdates } from '../src/hooks/useAppUpdates';
+import { noterToucher, useAppUpdates } from '../src/hooks/useAppUpdates';
 
 /**
  * Mises à jour Over-The-Air (EAS Update), sans aucune fenêtre : téléchargées en arrière-plan,
- * installées au prochain lancement ou au retour dans l'app sur un écran sans saisie.
+ * installées au prochain lancement ou pendant la veille de l'application (voir useAppUpdates).
  */
 function UpdatesInitializer() {
   useAppUpdates(usePathname());
@@ -81,7 +81,8 @@ export default function RootLayout() {
   return (
     <PolicesPretesContext.Provider value={policesChargees && !erreurPolices}>
     <QueryClientProvider client={queryClient}>
-      <GestureHandlerRootView style={{ flex: 1 }}>
+      {/* noterToucher : la mise à jour ne s'installe pas si l'appli vient d'ouvrir autre chose (photo, autorisation…) */}
+      <GestureHandlerRootView style={{ flex: 1 }} onStartShouldSetResponderCapture={noterToucher}>
         <SafeAreaProvider>
           <AuthProvider>
             <BadgeProvider>

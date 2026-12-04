@@ -33,6 +33,7 @@ import { useSuiviDirect, Participant, distanceMetres } from '../features/suivi-d
 import PanneauQuiEstOu from '../features/suivi-direct/PanneauQuiEstOu';
 import { nomLieu } from '@/src/utils/lieu';
 import { SCRIPT_VEHICULE, vehiculeCarte } from './carte/vehiculeCarte';
+import { signalerTrajetEnDirect } from '../hooks/useAppUpdates';
 
 // ============================================================
 // CONSTANTS & CONFIGURATION
@@ -297,6 +298,8 @@ export default function LiveRideModal() {
   const [visible, setVisible] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [activeRide, setActiveRide] = useState<Ride | null>(null);
+  // Aucune mise à jour ne s'installe pendant un trajet en direct (fenêtre ouverte ou réduite)
+  useEffect(() => { signalerTrajetEnDirect(visible || isMinimized); }, [visible, isMinimized]);
   const [isDriver, setIsDriver] = useState(false);
   const [activeBookingId, setActiveBookingId] = useState<string | null>(null);
   
