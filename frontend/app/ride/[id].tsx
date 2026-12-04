@@ -559,6 +559,7 @@ export default function RideDetailScreen() {
             : ride?.price_per_seat
         }
         pricingBreakdown={bookingState?.pricing_breakdown}
+        heureMontee={bookingState?.estimated_departure_time}
         onClose={() => setShowBookModal(false)}
         onConfirm={async (seats, customPrice, msg, pickupLoc, pickupExtra, dropoffLoc, dropoffExtra, accompagnants) => {
           setShowBookModal(false);

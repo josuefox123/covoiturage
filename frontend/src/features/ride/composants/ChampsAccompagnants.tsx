@@ -27,9 +27,11 @@ interface Props {
   onChange: (valeurs: Accompagnant[]) => void;
   /** Affiche les champs vides en rouge (après un essai de validation) */
   montrerErreurs?: boolean;
+  /** Sans titre ni explication : l'écran qui l'affiche les donne déjà (réservation par étapes) */
+  sansEntete?: boolean;
 }
 
-export default function ChampsAccompagnants({ valeurs, onChange, montrerErreurs }: Props) {
+export default function ChampsAccompagnants({ valeurs, onChange, montrerErreurs, sansEntete }: Props) {
   if (valeurs.length === 0) return null;
 
   const modifier = (index: number, changement: Partial<Accompagnant>) =>
@@ -37,16 +39,20 @@ export default function ChampsAccompagnants({ valeurs, onChange, montrerErreurs 
 
   return (
     <View style={styles.section}>
-      <View style={styles.titreLigne}>
-        <Text style={styles.titre}>QUI VOYAGE AVEC VOUS ?</Text>
-        <View style={styles.badge}>
-          <Text style={styles.badgeTexte}>OBLIGATOIRE</Text>
-        </View>
-      </View>
-      <Text style={styles.aide}>
-        Indiquez le nom et prénom de chaque personne. Le conducteur saura qui monte dans son véhicule.
-        Aucune pièce d'identité n'est demandée.
-      </Text>
+      {!sansEntete && (
+        <>
+          <View style={styles.titreLigne}>
+            <Text style={styles.titre}>QUI VOYAGE AVEC VOUS ?</Text>
+            <View style={styles.badge}>
+              <Text style={styles.badgeTexte}>OBLIGATOIRE</Text>
+            </View>
+          </View>
+          <Text style={styles.aide}>
+            Indiquez le nom et prénom de chaque personne. Le conducteur saura qui monte dans son véhicule.
+            Aucune pièce d'identité n'est demandée.
+          </Text>
+        </>
+      )}
 
       {valeurs.map((a, index) => {
         const enErreur = montrerErreurs && !accompagnantComplet(a);

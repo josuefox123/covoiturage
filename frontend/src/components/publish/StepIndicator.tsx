@@ -40,17 +40,20 @@ export function StepIndicator({
       {/* Progress track */}
       <View style={styles.trackContainer}>
         <View style={styles.trackBackground} />
-        <Animated.View
-          style={[
-            styles.trackFill,
-            {
-              width: animatedWidth.interpolate({
-                inputRange: [0, 100],
-                outputRange: ['0%', '100%'],
-              }),
-            },
-          ]}
-        />
+        {/* La progression reste entre le premier et le dernier rond (elle dépassait à droite) */}
+        <View style={styles.trackFillZone} pointerEvents="none">
+          <Animated.View
+            style={[
+              styles.trackFill,
+              {
+                width: animatedWidth.interpolate({
+                  inputRange: [0, 100],
+                  outputRange: ['0%', '100%'],
+                }),
+              },
+            ]}
+          />
+        </View>
         {/* Step circles */}
         <View style={styles.stepsRow}>
           {Array.from({ length: totalSteps }).map((_, index) => {
@@ -132,10 +135,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#E5E7EB',
     borderRadius: 1,
   },
-  trackFill: {
+  trackFillZone: {
     position: 'absolute',
     top: 15,
     left: 20,
+    right: 20,
+    height: 2,
+  },
+  trackFill: {
     height: 2,
     backgroundColor: theme.colors.primary,
     borderRadius: 1,
