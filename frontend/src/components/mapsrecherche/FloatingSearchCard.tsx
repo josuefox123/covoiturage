@@ -1,13 +1,23 @@
+/**
+ * Carte du haut de l'écran de choix d'un lieu : le trajet en deux lignes.
+ * La ligne du lieu que l'on choisit est le champ de recherche ; l'autre extrémité
+ * du trajet (si elle est connue) est rappelée au-dessus ou en dessous.
+ */
 import React from 'react';
 import {
   View,
+  Text,
   TextInput,
   TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
   Keyboard,
+  LayoutChangeEvent,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { nomLieu } from '../../utils/lieu';
+import { MODES } from './modes';
+import type { ModeChoixLieu } from './types';
 
 interface FloatingSearchCardProps {
   cardTopMargin: number;
@@ -17,9 +27,23 @@ interface FloatingSearchCardProps {
   handleSearchChange: (text: string) => void;
   handleFocusSearch: () => void;
   isSearching: boolean;
-  setShowFilters: (show: boolean) => void;
   searchInputRef: React.RefObject<TextInput | null>;
   snapTo: (target: 'expanded' | 'lowered' | 'closed') => void;
+  mode: ModeChoixLieu;
+  /** Nom de l'autre extrémité du trajet (départ en mode arrivée, arrivée en mode départ) */
+  autreLieu?: string | null;
+  /** Hauteur de la carte, pour placer la liste des suggestions juste en dessous */
+  onHauteur?: (hauteur: number) => void;
+}
+
+/** Repère d'un lieu : rond vert (départ), carré rouge (arrivée), rond ambre (étape) */
+export function RepereLieu({ role }: { role: ModeChoixLieu }) {
+  const allure = MODES[role];
+  return (
+    <View style={[styles.repereHalo, { backgroundColor: allure.teinte }]}>
+      <View style={[role === 'arrivee' ? styles.repereCarre : styles.repereRond, { backgroundColor: allure.couleur }]} />
+    </View>
+  );
 }
 
 export default function FloatingSearchCard({
@@ -30,149 +54,203 @@ export default function FloatingSearchCard({
   handleSearchChange,
   handleFocusSearch,
   isSearching,
-  setShowFilters,
   searchInputRef,
   snapTo,
+  mode,
+  autreLieu,
+  onHauteur,
 }: FloatingSearchCardProps) {
-  return (
-    <>
-      {/* Back button visible when search is NOT focused */}
-      {!isSearchFocused && (
-        <View style={[styles.modernBackBtnContainer, { top: cardTopMargin }]}>
-          <TouchableOpacity
-            style={styles.modernBackBtn}
-            onPress={() => snapTo('closed')}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="arrow-back" size={22} color="#1F2937" />
-          </TouchableOpacity>
-        </View>
-      )}
+  const allure = MODES[mode];
+  const autre = autreLieu ? nomLieu(autreLieu) : '';
+  const roleAutre: ModeChoixLieu = mode === 'arrivee' ? 'depart' : 'arrivee';
+  const autreAuDessus = !!autre && mode === 'arrivee';
+  const autreEnDessous = !!autre && mode === 'depart';
 
-      {/* Floating Search Bar */}
-      <View
-        style={[
-          isSearchFocused ? styles.floatingSearchCardFocused : styles.floatingSearchCard,
-          {
-            top: cardTopMargin,
-            left: isSearchFocused ? 16 : 72,
-          },
-        ]}
+  const fermerRecherche = () => {
+    Keyboard.dismiss();
+    setIsSearchFocused(false);
+  };
+
+  const ligneAutre = (
+    <View style={styles.ligneAutre}>
+      <RepereLieu role={roleAutre} />
+      <Text style={styles.texteAutre} numberOfLines={1}>{autre}</Text>
+    </View>
+  );
+
+  return (
+    <View
+      style={[styles.carte, { top: cardTopMargin }]}
+      onLayout={(e: LayoutChangeEvent) => onHauteur?.(e.nativeEvent.layout.height)}
+    >
+      <TouchableOpacity
+        style={styles.retour}
+        onPress={isSearchFocused ? fermerRecherche : () => snapTo('closed')}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        accessibilityRole="button"
+        aria-label={isSearchFocused ? 'Fermer la recherche' : 'Retour'}
       >
-        {isSearchFocused ? (
-          <TouchableOpacity
-            style={styles.floatingBackBtn}
-            onPress={() => {
-              Keyboard.dismiss();
-              setIsSearchFocused(false);
-            }}
-          >
-            <Ionicons name="arrow-back" size={22} color="#1F2937" />
-          </TouchableOpacity>
-        ) : (
-          <Ionicons name="location" size={20} color="#2563EB" style={{ marginRight: 8 }} />
+        <Ionicons name="arrow-back" size={21} color="#0F172A" />
+      </TouchableOpacity>
+
+      <View style={styles.lignes}>
+        {autreAuDessus && (
+          <>
+            {ligneAutre}
+            <View style={styles.liaison} />
+          </>
         )}
-        <TextInput
-          ref={searchInputRef}
-          style={styles.floatingSearchInput}
-          placeholder="Rechercher une ville, quartier..."
-          placeholderTextColor="#9CA3AF"
-          value={searchQuery}
-          onChangeText={handleSearchChange}
-          onFocus={handleFocusSearch}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-          autoFocus={true}
-        />
-        {isSearching ? (
-          <ActivityIndicator size="small" color="#2563EB" style={{ marginRight: 4 }} />
-        ) : searchQuery.length > 0 ? (
-          <TouchableOpacity onPress={() => handleSearchChange('')}>
-            <Ionicons name="close-circle" size={18} color="#9CA3AF" />
-          </TouchableOpacity>
-        ) : !isSearchFocused ? (
-          <TouchableOpacity style={{ padding: 4 }} onPress={() => setShowFilters(true)}>
-            <Ionicons name="options-outline" size={20} color="#6B7280" />
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            onPress={() => {
-              Keyboard.dismiss();
-              setIsSearchFocused(false);
-            }}
+
+        <View style={styles.ligneRecherche}>
+          <RepereLieu role={mode} />
+          <View
+            style={[
+              styles.champ,
+              isSearchFocused && { borderColor: allure.couleur, backgroundColor: '#FFFFFF' },
+            ]}
           >
-            <Ionicons name="chevron-up" size={18} color="#2563EB" />
-          </TouchableOpacity>
+            <TextInput
+              ref={searchInputRef}
+              style={styles.saisie}
+              placeholder={allure.question}
+              placeholderTextColor="#94A3B8"
+              value={searchQuery}
+              onChangeText={handleSearchChange}
+              onFocus={handleFocusSearch}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              autoFocus={true}
+              aria-label={allure.question}
+            />
+            {isSearching ? (
+              <ActivityIndicator size="small" color={allure.couleur} />
+            ) : searchQuery.length > 0 ? (
+              <TouchableOpacity
+                onPress={() => handleSearchChange('')}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                aria-label="Effacer la recherche"
+              >
+                <Ionicons name="close-circle" size={19} color="#94A3B8" />
+              </TouchableOpacity>
+            ) : isSearchFocused ? (
+              <TouchableOpacity
+                onPress={fermerRecherche}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                aria-label="Voir la carte"
+              >
+                <Ionicons name="map-outline" size={19} color={allure.fonce} />
+              </TouchableOpacity>
+            ) : (
+              <Ionicons name="search" size={17} color="#94A3B8" />
+            )}
+          </View>
+        </View>
+
+        {autreEnDessous && (
+          <>
+            <View style={styles.liaison} />
+            {ligneAutre}
+          </>
         )}
       </View>
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  modernBackBtnContainer: {
+  carte: {
     position: 'absolute',
-    left: 16,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    zIndex: 101,
-  },
-  modernBackBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    left: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    paddingVertical: 10,
+    paddingLeft: 8,
+    paddingRight: 12,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 18,
+    elevation: 10,
+    zIndex: 100,
+  },
+  retour: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  floatingSearchCard: {
-    position: 'absolute',
-    right: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    paddingHorizontal: 16,
-    height: 48,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 6,
-    zIndex: 100,
-  },
-  floatingSearchCardFocused: {
-    position: 'absolute',
-    right: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    paddingHorizontal: 16,
-    height: 48,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 6,
-    zIndex: 100,
-  },
-  floatingBackBtn: {
-    padding: 8,
+    marginTop: 2,
     marginRight: 4,
   },
-  floatingSearchInput: {
+  lignes: {
     flex: 1,
-    fontSize: 15,
+  },
+  ligneAutre: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 32,
+    gap: 10,
+  },
+  texteAutre: {
+    flex: 1,
+    fontSize: 13.5,
     fontWeight: '600',
-    color: '#1F2937',
+    color: '#475569',
+  },
+  liaison: {
+    marginLeft: 10,
+    width: 2,
+    height: 8,
+    borderRadius: 1,
+    backgroundColor: '#CBD5E1',
+  },
+  ligneRecherche: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  champ: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 44,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    gap: 8,
+  },
+  saisie: {
+    flex: 1,
+    fontSize: 15.5,
+    fontWeight: '600',
+    color: '#0F172A',
     paddingVertical: 8,
+  },
+  repereHalo: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  repereRond: {
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  repereCarre: {
+    width: 11,
+    height: 11,
+    borderRadius: 3,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
   },
 });

@@ -32,6 +32,7 @@ import { PriceStep } from '@/src/features/publish/components/PriceStep';
 import { PreferencesStep } from '@/src/features/publish/components/PreferencesStep';
 import { PublishSummaryModal } from '@/src/features/publish/components/PublishSummaryModal';
 import { ProfileCompletionModal } from '@/src/features/publish/components/ProfileCompletionModal';
+import { SCRIPT_VEHICULE, vehiculeCarte } from '@/src/components/carte/vehiculeCarte';
 
 const STEP_LABELS = ['Itinéraire', 'Étapes', 'Date', 'Prix', 'Options'];
 
@@ -43,6 +44,13 @@ export default function PublishScreen() {
   const form = usePublishForm(authCtx);
   const formRef = useRef(form);
   formRef.current = form;
+
+  // Véhicule du conducteur (celui choisi, sinon le premier) : dessiné sur les cartes
+  const vehiculeChoisi = useMemo(() => vehiculeCarte(
+    form.availableVehicles.find((v: any) => String(v.id) === String(form.vehicleId)) || form.availableVehicles[0]
+  ), [form.availableVehicles, form.vehicleId]);
+  const vehiculeRef = useRef(vehiculeChoisi);
+  vehiculeRef.current = vehiculeChoisi;
 
   const webviewRef = useRef<WebView>(null);
   const buttonScale = useRef(new Animated.Value(1)).current;
@@ -104,10 +112,29 @@ export default function PublishScreen() {
 <body>
   <div id="map"></div>
   <script>
+${SCRIPT_VEHICULE}
     var map;
     var directionsRenderer;
     var directionsService;
     var directionsResponse;
+
+    // Le conducteur est dessiné au départ avec son véhicule, tourné dans le sens de la route
+    var vehicule = ${JSON.stringify(vehiculeRef.current)};
+    var marqueurDepart = null, capDepart = 0;
+    function iconeDepart() {
+      return vehicule
+        ? zemyIconeVehicule(vehicule.type, zemyCouleurVehicule(vehicule.couleur), capDepart, 46)
+        : zemyIconeLieu('depart');
+    }
+    function orienter(route) {
+      if (!route || !route.overview_path) return;
+      capDepart = zemyCapDebut(route.overview_path);
+      if (marqueurDepart) marqueurDepart.setIcon(iconeDepart());
+    }
+    window.setVehicule = function (v) {
+      vehicule = v;
+      if (marqueurDepart) marqueurDepart.setIcon(iconeDepart());
+    };
  
     function getRouteSteps(r) {
       var steps = [];
@@ -162,8 +189,8 @@ export default function PublishScreen() {
         suppressMarkers: true,
         polylineOptions: {
           strokeColor: '#2563EB',
-          strokeOpacity: 0.9,
-          strokeWeight: 4
+          strokeOpacity: 0.95,
+          strokeWeight: 5
         }
       });
  
@@ -177,6 +204,7 @@ export default function PublishScreen() {
           directionsResponse = response;
           directionsRenderer.setDirections(response);
           directionsRenderer.setRouteIndex(0);
+          orienter(response.routes[0]);
           
           var routes = response.routes.map(function(r, idx) {
             return {
@@ -213,33 +241,29 @@ export default function PublishScreen() {
           bounds.extend({ lat: ${form.departureCords.lat}, lng: ${form.departureCords.lon} });
           bounds.extend({ lat: ${form.arrivalCords.lat}, lng: ${form.arrivalCords.lon} });
           map.fitBounds(bounds);
+          capDepart = zemyCap({ lat: ${form.departureCords.lat}, lng: ${form.departureCords.lon} }, { lat: ${form.arrivalCords.lat}, lng: ${form.arrivalCords.lon} });
+          if (marqueurDepart) marqueurDepart.setIcon(iconeDepart());
         }
       });
- 
+
+      // Départ : pastille verte sous le véhicule du conducteur ; arrivée : épingle à drapeau
       new google.maps.Marker({
         position: { lat: ${form.departureCords.lat}, lng: ${form.departureCords.lon} },
         map: map,
-        icon: {
-          path: google.maps.SymbolPath.CIRCLE,
-          scale: 7,
-          fillColor: '#2563EB',
-          fillOpacity: 1,
-          strokeColor: 'white',
-          strokeWeight: 3
-        }
+        zIndex: 10,
+        icon: zemyIconeLieu('depart', 34)
       });
- 
+      marqueurDepart = new google.maps.Marker({
+        position: { lat: ${form.departureCords.lat}, lng: ${form.departureCords.lon} },
+        map: map,
+        zIndex: 30,
+        icon: iconeDepart()
+      });
       new google.maps.Marker({
         position: { lat: ${form.arrivalCords.lat}, lng: ${form.arrivalCords.lon} },
         map: map,
-        icon: {
-          path: google.maps.SymbolPath.CIRCLE,
-          scale: 7,
-          fillColor: '#EF4444',
-          fillOpacity: 1,
-          strokeColor: 'white',
-          strokeWeight: 3
-        }
+        zIndex: 20,
+        icon: zemyIconeLieu('arrivee')
       });
  
       window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ready' }));
@@ -248,6 +272,7 @@ export default function PublishScreen() {
     window.renderRoute = function(index) {
       if (directionsRenderer) {
         directionsRenderer.setRouteIndex(index);
+        if (directionsResponse) orienter(directionsResponse.routes[index]);
       }
     };
  
@@ -282,6 +307,7 @@ export default function PublishScreen() {
           directionsResponse = response;
           directionsRenderer.setDirections(response);
           directionsRenderer.setRouteIndex(0);
+          orienter(response.routes[0]);
  
           var routes = response.routes.map(function(r, idx) {
             var distVal = 0;
@@ -352,6 +378,14 @@ export default function PublishScreen() {
     form.handleSelectRoute(idx);
     webviewRef.current?.injectJavaScript(`window.renderRoute && window.renderRoute(${idx}); true;`);
   };
+
+  // Le véhicule choisi (ou chargé après la carte) est redessiné au départ
+  useEffect(() => {
+    if (!form.mapReady) return;
+    webviewRef.current?.injectJavaScript(
+      `window.setVehicule && window.setVehicule(${JSON.stringify(vehiculeChoisi)}); true;`
+    );
+  }, [form.mapReady, vehiculeChoisi]);
 
   // Sync waypoints with maps
   const lastInjectedWaypointsRef = React.useRef<string>('');
@@ -692,6 +726,20 @@ export default function PublishScreen() {
               ? "Lieu d'arrivée"
               : "Ville / Point d'arrêt"
           }
+          mode={
+            form.pickingLocationFor === 'departure'
+              ? 'depart'
+              : form.pickingLocationFor === 'arrival'
+              ? 'arrivee'
+              : 'etape'
+          }
+          depart={form.departureCords && form.departure
+            ? { latitude: form.departureCords.lat, longitude: form.departureCords.lon, name: form.departure }
+            : null}
+          arrivee={form.arrivalCords && form.arrival
+            ? { latitude: form.arrivalCords.lat, longitude: form.arrivalCords.lon, name: form.arrival }
+            : null}
+          vehicule={vehiculeChoisi}
           initialLocation={
             form.pickingLocationFor === 'departure' && form.departureCords && form.departure
               ? { latitude: form.departureCords.lat, longitude: form.departureCords.lon, name: form.departure }

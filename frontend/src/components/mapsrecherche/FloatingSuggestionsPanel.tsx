@@ -30,6 +30,8 @@ interface FloatingSuggestionsPanelProps {
   onSelectCurrentLocation?: () => void;
   /** Position GPS en cours de recherche (peut prendre quelques secondes) */
   isLoadingGPS?: boolean;
+  /** Haut de la liste : juste sous la carte de recherche */
+  haut?: number;
 }
 
 export default function FloatingSuggestionsPanel({
@@ -47,6 +49,7 @@ export default function FloatingSuggestionsPanel({
   userLocationData,
   onSelectCurrentLocation,
   isLoadingGPS = false,
+  haut,
 }: FloatingSuggestionsPanelProps) {
   if (!showSuggestions) return null;
 
@@ -55,7 +58,7 @@ export default function FloatingSuggestionsPanel({
       style={[
         styles.floatingSuggestionsPanel,
         {
-          top: cardTopMargin + 60,
+          top: haut ?? cardTopMargin + 60,
           transform: [
             {
               translateY: panY.interpolate({
@@ -228,19 +231,19 @@ export default function FloatingSuggestionsPanel({
 const styles = StyleSheet.create({
   floatingSuggestionsPanel: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    maxHeight: '78%',
-    backgroundColor: 'rgba(255,255,255,0.97)',
-    borderBottomLeftRadius: 18,
-    borderBottomRightRadius: 18,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
+    left: 12,
+    right: 12,
+    bottom: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 18,
     elevation: 12,
     zIndex: 50,
-    paddingTop: 6,
+    paddingTop: 12,
+    overflow: 'hidden',
   },
   dropdownSection: {
     marginBottom: 10,

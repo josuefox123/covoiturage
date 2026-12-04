@@ -7,11 +7,11 @@ import {
   Platform,
   Keyboard,
   Dimensions,
-  TouchableWithoutFeedback,
   TouchableOpacity,
   PanResponder,
   Animated,
   Alert,
+  DeviceEventEmitter,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
@@ -20,11 +20,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 
 import { fetchApi } from '../../services/api';
-import { LocationData, LocationPickerProps, SearchLocationResult } from './types';
+import { nomLieu, precisionLieu } from '../../utils/lieu';
+import { LocationData, LocationPickerProps, ModeChoixLieu } from './types';
 import { getGoogleMapsHtml } from './GoogleMapsHtml';
 import FloatingSearchCard from './FloatingSearchCard';
 import FloatingSuggestionsPanel from './FloatingSuggestionsPanel';
-import FloatingFooterCard from './FloatingFooterCard';
+import FloatingFooterCard, { InfoTrajet } from './FloatingFooterCard';
+import { MODES } from './modes';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const DEFAULT_LAT = 6.3703;
@@ -45,8 +47,21 @@ export default function LocationPicker({
   onCancel,
   initialLocation,
   title = 'Choisir un lieu',
+  mode,
+  depart,
+  arrivee,
+  vehicule,
 }: LocationPickerProps) {
   const insets = useSafeAreaInsets();
+  // Sans mode explicite (anciens écrans), on le déduit du titre
+  const modeChoix: ModeChoixLieu = mode
+    || (/arriv/i.test(title) ? 'arrivee' : /arr[êe]t|[ée]tape/i.test(title) ? 'etape' : 'depart');
+  const allure = MODES[modeChoix];
+  // L'autre extrémité du trajet, si elle est connue : montrée sur la carte, route tracée
+  const autreLieu = modeChoix === 'arrivee' ? depart : modeChoix === 'depart' ? arrivee : null;
+  const autreConnu = !!autreLieu && Number.isFinite(autreLieu.latitude) && Number.isFinite(autreLieu.longitude);
+  // Lieu déjà choisi (« Calavi|||Carrefour ») : le nom d'un côté, le repère de l'autre
+  const lieuInitial = initialLocation ? { ...initialLocation, name: nomLieu(initialLocation.name) } : null;
   const webviewRef = useRef<WebView>(null);
   const searchInputRef = useRef<any>(null);
   const placeCache = useRef<{ [placeId: string]: any }>({});
@@ -59,28 +74,23 @@ export default function LocationPicker({
   const [recentLocations, setRecentLocations] = useState<LocationData[]>([]);
   const [popularPlaces, setPopularPlaces] = useState<LocationData[]>(DEFAULT_POPULAR_BENIN);
 
-  const [selectedLocation, setSelectedLocation] = useState<LocationData | null>(initialLocation || null);
+  const [selectedLocation, setSelectedLocation] = useState<LocationData | null>(lieuInitial);
   const [userLocation, setUserLocation] = useState<{ lat: number; lon: number } | null>(null);
   const [userLocationData, setUserLocationData] = useState<LocationData | null>(null);
 
   const [mapReady, setMapReady] = useState(false);
   const [isLoadingAddress, setIsLoadingAddress] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-  const [customLocationName, setCustomLocationName] = useState(initialLocation?.name || '');
+  const [customLocationName, setCustomLocationName] = useState(precisionLieu(initialLocation?.name));
+  const [infoTrajet, setInfoTrajet] = useState<InfoTrajet | null>(null);
+  const [hauteurRecherche, setHauteurRecherche] = useState(64);
+  const hauteurRechercheRef = useRef(64);
+  // L'épingle se soulève pendant que le doigt déplace la carte
+  const levePin = useRef(new Animated.Value(0)).current;
 
   const [isLoadingGPS, setIsLoadingGPS] = useState(false);
   const [nearbySuggestions, setNearbySuggestions] = useState<any[]>([]);
   const [isFavorite, setIsFavorite] = useState(false);
-  const gpsRotateAnim = useRef(new Animated.Value(0)).current;
 
-  const [showFilters, setShowFilters] = useState(false);
-  const [filterType, setFilterType] = useState<'all' | 'cities' | 'establishments'>('all');
-  const [filterRadius, setFilterRadius] = useState<number>(50);
-
-  const gpsRotation = gpsRotateAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
 
   const searchTimeoutRef = useRef<any>(null);
   const dragTimeoutRef = useRef<any>(null);
@@ -149,6 +159,29 @@ export default function LocationPicker({
     })
   ).current;
 
+  // La liste des suggestions et le panneau du bas se remplacent et partagent panY. Quand l'un
+  // disparaît, panY n'est plus affiché nulle part et React Native arrête son animation en cours :
+  // celui qui apparaît restait alors figé à mi-course, voire hors de l'écran. On la relance.
+  const premiereBascule = useRef(true);
+  useEffect(() => {
+    if (premiereBascule.current) {
+      premiereBascule.current = false;
+      return;
+    }
+    const cible = !isSearchFocused && currentSnapRef.current === 'lowered' ? SCREEN_HEIGHT * 0.38 : 0;
+    Animated.spring(panY, { toValue: cible, tension: 65, friction: 11, useNativeDriver: true }).start();
+  }, [isSearchFocused, panY]);
+
+  // Écran entier pendant le choix : la barre d'onglets et la bulle d'aide ne cachent pas le panneau du bas
+  useEffect(() => {
+    DeviceEventEmitter.emit('choixLieuOuvert', true);
+    DeviceEventEmitter.emit('toggleSupportBubble', false);
+    return () => {
+      DeviceEventEmitter.emit('choixLieuOuvert', false);
+      DeviceEventEmitter.emit('toggleSupportBubble', true);
+    };
+  }, []);
+
   // Mount logic
   useEffect(() => {
     Animated.spring(panY, {
@@ -213,6 +246,48 @@ export default function LocationPicker({
   const annulerAdresseEnCours = () => {
     abortRef.current?.abort();
     abortRef.current = null;
+  };
+
+  // Route entre le lieu visé et l'autre extrémité du trajet (si elle est connue)
+  const demanderItineraire = (lat: number, lon: number) => {
+    if (!autreConnu) return;
+    setInfoTrajet({ etat: 'calcul' });
+    sendToMap({ type: 'itineraire', lat, lon });
+  };
+
+  const cardTopMargin = Math.max(insets.top + 10, Platform.OS === 'ios' ? 44 : 24);
+
+  // Va sur le lieu choisi : avec l'autre extrémité visible et la route tracée, s'il y en a une
+  const allerAuLieu = (lat: number, lon: number) => {
+    if (autreConnu) {
+      // Parties de la carte cachées : la recherche en haut, le panneau du bas (s'il est levé)
+      sendToMap({
+        type: 'cadrer',
+        lat,
+        lon,
+        haut: cardTopMargin + hauteurRechercheRef.current,
+        bas: currentSnapRef.current === 'lowered' ? 0 : SCREEN_HEIGHT * (0.6 - 0.42),
+      });
+      demanderItineraire(lat, lon);
+    } else {
+      sendToMap({ type: 'setView', lat, lon, zoom: 16 });
+    }
+  };
+
+  const envoyerContexte = () => {
+    const point = (l?: LocationData | null) => (l && Number.isFinite(l.latitude) && Number.isFinite(l.longitude)
+      ? { lat: l.latitude, lon: l.longitude } : null);
+    sendToMap({
+      type: 'contexte',
+      mode: modeChoix,
+      depart: modeChoix === 'arrivee' ? point(depart) : null,
+      arrivee: modeChoix === 'depart' ? point(arrivee) : null,
+      vehicule: vehicule ? { type: vehicule.type, couleur: vehicule.couleur } : null,
+    });
+  };
+
+  const animerPin = (leve: boolean) => {
+    Animated.spring(levePin, { toValue: leve ? 1 : 0, tension: 140, friction: 9, useNativeDriver: true }).start();
   };
 
   const loadRecentLocations = async () => {
@@ -339,10 +414,10 @@ export default function LocationPicker({
   };
 
   const initializeLocation = async () => {
-    if (initialLocation) {
-      setSelectedLocation(initialLocation);
-      setCustomLocationName(initialLocation.name);
-      setSearchQuery(initialLocation.name);
+    if (lieuInitial) {
+      setSelectedLocation(lieuInitial);
+      setCustomLocationName(precisionLieu(initialLocation?.name));
+      setSearchQuery(lieuInitial.name);
       return;
     }
     try {
@@ -363,21 +438,17 @@ export default function LocationPicker({
 
   const goToMyLocation = async () => {
     setIsLoadingGPS(true);
-    Animated.loop(
-      Animated.timing(gpsRotateAnim, { toValue: 1, duration: 1000, useNativeDriver: true })
-    ).start();
 
     try {
       const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const coords = { lat: loc.coords.latitude, lon: loc.coords.longitude };
       setUserLocation(coords);
-      sendToMap({ type: 'setView', ...coords, zoom: 16 });
+      allerAuLieu(coords.lat, coords.lon);
       sendToMap({ type: 'setUserMarker', ...coords });
       reverseGeocode(coords.lat, coords.lon);
     } catch (e) {
       Alert.alert('Erreur GPS', 'Impossible de récupérer votre position actuelle.');
     } finally {
-      gpsRotateAnim.setValue(0);
       setIsLoadingGPS(false);
     }
   };
@@ -515,7 +586,7 @@ export default function LocationPicker({
     setSelectedLocation(loc);
     setSearchQuery(loc.name);
     setCustomLocationName('');
-    sendToMap({ type: 'setView', lat: loc.latitude, lon: loc.longitude, zoom: 16 });
+    allerAuLieu(loc.latitude, loc.longitude);
     setIsSearchFocused(false);
   };
 
@@ -571,7 +642,7 @@ export default function LocationPicker({
     };
     setSelectedLocation(loc);
     setCustomLocationName('');
-    sendToMap({ type: 'setView', lat, lon, zoom: 16 });
+    allerAuLieu(lat, lon);
   };
 
   const handleConfirmLocation = () => {
@@ -596,7 +667,7 @@ export default function LocationPicker({
         const loc = JSON.parse(saved);
         setSelectedLocation(loc);
         setCustomLocationName('');
-        sendToMap({ type: 'setView', lat: loc.latitude, lon: loc.longitude, zoom: 16 });
+        allerAuLieu(loc.latitude, loc.longitude);
       } else if (selectedLocation) {
         await AsyncStorage.setItem(key, JSON.stringify(selectedLocation));
         Alert.alert('Raccourci enregistré', `Votre position actuelle a été enregistrée pour "${type}".`);
@@ -611,18 +682,28 @@ export default function LocationPicker({
       const data = JSON.parse(e.nativeEvent.data);
       if (data.type === 'ready') {
         setMapReady(true);
+        envoyerContexte();
         if (selectedLocation) {
-          sendToMap({ type: 'setView', lat: selectedLocation.latitude, lon: selectedLocation.longitude, zoom: 16 });
+          allerAuLieu(selectedLocation.latitude, selectedLocation.longitude);
         } else if (userLocation) {
           sendToMap({ type: 'setView', lat: userLocation.lat, lon: userLocation.lon, zoom: 14 });
+        } else if (autreConnu && autreLieu) {
+          // Rien de choisi encore : on part de l'autre extrémité du trajet
+          sendToMap({ type: 'setView', lat: autreLieu.latitude, lon: autreLieu.longitude, zoom: 14 });
         }
+      } else if (data.type === 'debutGlisse') {
+        animerPin(true);
       } else if (data.type === 'centerChanged') {
+        animerPin(false);
         // Seul un geste sur la carte change le lieu. Un déplacement commandé
         // (lieu choisi, « Ma position ») ou un redimensionnement de la carte
         // (ouverture du clavier) ne remplace pas le lieu et n'efface pas le repère.
         if (data.parUtilisateur && !isSearchFocused) {
           reverseGeocode(data.lat, data.lon);
+          demanderItineraire(data.lat, data.lon);
         }
+      } else if (data.type === 'itineraire') {
+        setInfoTrajet(data.echec ? { etat: 'echec' } : { etat: 'ok', distance: data.distance, duree: data.duree });
       }
     } catch (err) {}
   };
@@ -630,7 +711,6 @@ export default function LocationPicker({
   const googleMapsHtml = useMemo(() => getGoogleMapsHtml(DEFAULT_LAT, DEFAULT_LON), []);
   const showSuggestions = isSearchFocused;
   const isQueryEmpty = searchQuery.trim().length === 0;
-  const cardTopMargin = Math.max(insets.top + 10, Platform.OS === 'ios' ? 44 : 24);
 
   return (
     <View style={styles.overlayContainer}>
@@ -655,33 +735,39 @@ export default function LocationPicker({
           </View>
         )}
 
-        {/* Center pin marker */}
-        <View style={styles.centerPinContainer} pointerEvents="none">
-          <View style={styles.pinWrapper}>
-            <View style={styles.pinBubble}>
-              <Ionicons name="location" size={20} color="#FFFFFF" />
+        {/* Épingle du lieu visé (toujours au centre de la carte), aux couleurs du choix */}
+        <View style={styles.epingle} pointerEvents="none">
+          <Animated.View style={[styles.ombreEpingle, { opacity: levePin.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.15] }), transform: [{ scale: levePin.interpolate({ inputRange: [0, 1], outputRange: [1, 0.6] }) }] }]} />
+          <Animated.View style={[styles.corpsEpingle, { transform: [{ translateY: levePin.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }] }]}>
+            <View style={[styles.teteEpingle, { backgroundColor: allure.couleur }]}>
+              {modeChoix === 'arrivee' ? (
+                <Ionicons name="flag" size={18} color="#FFFFFF" />
+              ) : (
+                <View style={styles.pointEpingle} />
+              )}
             </View>
-            <View style={styles.pinPoint} />
-          </View>
-          <View style={styles.markerShadow} />
+            <View style={styles.tigeEpingle} />
+          </Animated.View>
         </View>
       </View>
 
-      {/* Floating GPS Button */}
+      {/* Bouton « Ma position » */}
       {!isSearchFocused && (
         <TouchableOpacity
-          style={[styles.myLocationFloatingBtn, { bottom: snapState === 'lowered' ? insets.bottom + 200 : insets.bottom + 480 }]}
+          style={[styles.myLocationFloatingBtn, { bottom: SCREEN_HEIGHT * (snapState === 'lowered' ? 0.22 : 0.6) + 14 }]}
           onPress={goToMyLocation}
           activeOpacity={0.85}
+          aria-label="Ma position"
         >
-          <Animated.View style={[{ flexDirection: 'row', alignItems: 'center' }, isLoadingGPS ? { transform: [{ rotate: gpsRotation }] } : null]}>
-            <Ionicons name="navigate-circle" size={22} color="#2563EB" style={{ marginRight: 6 }} />
-            <Text style={styles.gpsBtnText}>Ma position</Text>
-          </Animated.View>
+          {isLoadingGPS ? (
+            <ActivityIndicator size="small" color="#2563EB" />
+          ) : (
+            <Ionicons name="locate" size={22} color="#2563EB" />
+          )}
         </TouchableOpacity>
       )}
 
-      {/* Floating Search overlay */}
+      {/* Le trajet en haut : le lieu à choisir (recherche) et l'autre extrémité */}
       <FloatingSearchCard
         cardTopMargin={cardTopMargin}
         isSearchFocused={isSearchFocused}
@@ -690,12 +776,14 @@ export default function LocationPicker({
         handleSearchChange={handleSearchChange}
         handleFocusSearch={handleFocusSearch}
         isSearching={isSearching}
-        setShowFilters={setShowFilters}
         searchInputRef={searchInputRef}
         snapTo={snapTo}
+        mode={modeChoix}
+        autreLieu={autreConnu ? autreLieu?.name : null}
+        onHauteur={(h) => { hauteurRechercheRef.current = h; setHauteurRecherche(h); }}
       />
 
-      {/* Floating Dropdown Suggestions */}
+      {/* Suggestions sous la recherche */}
       <FloatingSuggestionsPanel
         showSuggestions={showSuggestions}
         isQueryEmpty={isQueryEmpty}
@@ -705,6 +793,7 @@ export default function LocationPicker({
         isSearching={isSearching}
         panY={panY}
         cardTopMargin={cardTopMargin}
+        haut={cardTopMargin + hauteurRecherche + 8}
         clearRecentLocations={clearRecentLocations}
         handleSelectSuggestion={handleSelectSuggestion}
         handleSelectSearchResult={handleSelectSearchResult}
@@ -725,11 +814,11 @@ export default function LocationPicker({
           customLocationName={customLocationName}
           setCustomLocationName={setCustomLocationName}
           handleConfirmLocation={handleConfirmLocation}
-          selectShortcut={selectShortcut}
           nearbySuggestions={nearbySuggestions}
-          setSelectedLocation={setSelectedLocation}
-          sendToMap={sendToMap}
-          handleFocusSearch={handleFocusSearch}
+          onSelectNearby={handleSelectSuggestion}
+          mode={modeChoix}
+          infoTrajet={autreConnu ? infoTrajet : null}
+          typeVehicule={vehicule?.type}
         />
       )}
     </View>
@@ -760,62 +849,65 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 5,
   },
-  centerPinContainer: {
+  // Pointe de l'épingle exactement au centre de la carte
+  epingle: {
     position: 'absolute',
     top: '50%',
     left: '50%',
-    marginLeft: -20,
-    marginTop: -44,
-    width: 40,
-    height: 48,
+    width: 60,
+    height: 60,
+    marginLeft: -30,
+    marginTop: -58,
     alignItems: 'center',
-    justifyContent: 'flex-end',
     zIndex: 10,
   },
-  pinWrapper: {
+  corpsEpingle: {
     alignItems: 'center',
   },
-  pinBubble: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#2563EB',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2.5,
+  teteEpingle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 3,
     borderColor: '#FFFFFF',
-    shadowColor: '#2563EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.45,
+    shadowOpacity: 0.3,
     shadowRadius: 6,
     elevation: 8,
   },
-  pinPoint: {
-    width: 0,
-    height: 0,
-    borderLeftWidth: 6,
-    borderRightWidth: 6,
-    borderTopWidth: 8,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderTopColor: '#2563EB',
-    marginTop: -2,
+  pointEpingle: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#FFFFFF',
   },
-  markerShadow: {
-    width: 16,
-    height: 4,
-    borderRadius: 8,
-    backgroundColor: 'rgba(0, 0, 0, 0.25)',
-    marginTop: 2,
+  tigeEpingle: {
+    width: 3,
+    height: 16,
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
+    backgroundColor: '#0F172A',
+  },
+  ombreEpingle: {
+    position: 'absolute',
+    top: 55,
+    left: 24,
+    width: 12,
+    height: 5,
+    borderRadius: 6,
+    backgroundColor: '#0F172A',
   },
   myLocationFloatingBtn: {
     position: 'absolute',
     right: 16,
-    flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    height: 44,
-    borderRadius: 22,
+    justifyContent: 'center',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -825,10 +917,5 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 6,
     zIndex: 90,
-  },
-  gpsBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1F2937',
   },
 });

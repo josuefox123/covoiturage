@@ -1,4 +1,8 @@
-import React, { useRef, useEffect } from 'react';
+/**
+ * Carte du bas de l'écran de choix d'un lieu : le lieu visé, la route jusqu'à
+ * l'autre extrémité du trajet, le repère précis et la confirmation.
+ */
+import React from 'react';
 import {
   View,
   Text,
@@ -11,11 +15,22 @@ import {
   Dimensions,
   Keyboard,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LocationData } from './types';
+import { LocationData, ModeChoixLieu } from './types';
+import { MODES } from './modes';
+import type { TypeVehicule } from '../carte/vehiculeCarte';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+/** Route entre les deux extrémités : en calcul, trouvée, ou pas de route */
+export type InfoTrajet = { etat: 'calcul' } | { etat: 'ok'; distance: string; duree: string } | { etat: 'echec' };
+
+const ICONE_VEHICULE: Record<TypeVehicule, React.ComponentProps<typeof MaterialCommunityIcons>['name']> = {
+  voiture: 'car',
+  moto: 'motorbike',
+  tricycle: 'rickshaw',
+};
 
 interface FloatingFooterCardProps {
   panY: Animated.Value;
@@ -27,11 +42,11 @@ interface FloatingFooterCardProps {
   customLocationName: string;
   setCustomLocationName: (text: string) => void;
   handleConfirmLocation: () => void;
-  selectShortcut: (type: string) => void;
   nearbySuggestions: LocationData[];
-  setSelectedLocation: (loc: LocationData) => void;
-  sendToMap: (msg: any) => void;
-  handleFocusSearch?: () => void;
+  onSelectNearby: (loc: LocationData) => void;
+  mode: ModeChoixLieu;
+  infoTrajet: InfoTrajet | null;
+  typeVehicule?: TypeVehicule | null;
 }
 
 export default function FloatingFooterCard({
@@ -44,58 +59,21 @@ export default function FloatingFooterCard({
   customLocationName,
   setCustomLocationName,
   handleConfirmLocation,
-  selectShortcut,
   nearbySuggestions,
-  setSelectedLocation,
-  sendToMap,
-  handleFocusSearch,
+  onSelectNearby,
+  mode,
+  infoTrajet,
+  typeVehicule,
 }: FloatingFooterCardProps) {
   const insets = useSafeAreaInsets();
-
-  const borderPulseAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    let anim: Animated.CompositeAnimation | null = null;
-    if (customLocationName.trim().length === 0) {
-      anim = Animated.loop(
-        Animated.sequence([
-          Animated.timing(borderPulseAnim, {
-            toValue: 1,
-            duration: 900,
-            useNativeDriver: false,
-          }),
-          Animated.timing(borderPulseAnim, {
-            toValue: 0,
-            duration: 900,
-            useNativeDriver: false,
-          }),
-        ])
-      );
-      anim.start();
-    } else {
-      borderPulseAnim.setValue(0);
-    }
-
-    return () => {
-      if (anim) anim.stop();
-    };
-  }, [customLocationName]);
-
-  const animatedBorderColor = borderPulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['#E2E8F0', '#2563EB'],
-  });
-
-  const animatedBorderWidth = borderPulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.8],
-  });
-
+  const allure = MODES[mode];
+  const repereVide = customLocationName.trim().length === 0;
+  const peutConfirmer = !!selectedLocation && !isLoadingAddress;
 
   return (
     <Animated.View
       style={[
-        styles.floatingFooterCard,
+        styles.carte,
         {
           bottom: 0,
           transform: [
@@ -110,61 +88,99 @@ export default function FloatingFooterCard({
         },
       ]}
     >
-      {/* Header area acts as the PanResponder drag zone */}
-      <View {...panResponder.panHandlers} style={styles.dragZone}>
-        {/* Top Grab Handle */}
-        <View style={styles.sheetHandle} />
+      {/* En-tête : zone qui se glisse pour abaisser la carte */}
+      <View {...panResponder.panHandlers} style={styles.zoneGlisse}>
+        <View style={styles.poignee} />
 
-        {/* Location Title Header with Favorite Star */}
-        <View style={styles.bottomSheetHeader}>
-          <View style={styles.locationIconCircle}>
-            <Ionicons name="location" size={20} color="#2563EB" />
+        <View style={styles.entete}>
+          <View style={[styles.pastilleMode, { backgroundColor: allure.teinte }]}>
+            <View style={[mode === 'arrivee' ? styles.pointCarre : styles.pointRond, { backgroundColor: allure.couleur }]} />
+            <Text style={[styles.texteMode, { color: allure.fonce }]}>{allure.libelle}</Text>
           </View>
-          <View style={{ flex: 1, marginLeft: 12 }}>
-            {isLoadingAddress ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <ActivityIndicator size="small" color="#2563EB" style={{ marginRight: 6 }} />
-                <Text style={styles.loadingAddrText}>Recherche du lieu...</Text>
-              </View>
-            ) : (
-              <>
-                <Text style={styles.sheetLocationTitle} numberOfLines={1}>
-                  {selectedLocation?.name || 'Déplacez la carte pour choisir'}
-                </Text>
-                {/* Note personnalisée — affichée en temps réel */}
-                {customLocationName.trim().length > 0 ? (
-                  <Text style={styles.sheetLocationNote} numberOfLines={1}>
-                    {customLocationName.trim()}
-                  </Text>
-                ) : selectedLocation?.address ? (
-                  <Text style={styles.sheetLocationSubtitle} numberOfLines={1}>
-                    {selectedLocation.address}
-                  </Text>
-                ) : null}
-              </>
-            )}
-          </View>
-          <TouchableOpacity style={styles.starBtn} onPress={() => setIsFavorite(!isFavorite)} activeOpacity={0.7}>
-            <Ionicons name={isFavorite ? 'star' : 'star-outline'} size={22} color={isFavorite ? '#F59E0B' : '#9CA3AF'} />
+          <TouchableOpacity
+            style={styles.etoile}
+            onPress={() => setIsFavorite(!isFavorite)}
+            activeOpacity={0.7}
+            aria-label={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+          >
+            <Ionicons name={isFavorite ? 'star' : 'star-outline'} size={20} color={isFavorite ? '#F59E0B' : '#94A3B8'} />
           </TouchableOpacity>
         </View>
+
+        {isLoadingAddress ? (
+          <View style={styles.chargement}>
+            <ActivityIndicator size="small" color={allure.couleur} />
+            <Text style={styles.texteChargement}>Recherche du lieu...</Text>
+          </View>
+        ) : (
+          <>
+            <Text style={styles.titre} numberOfLines={1}>
+              {selectedLocation?.name || 'Déplacez la carte pour choisir'}
+            </Text>
+            <Text style={styles.adresse} numberOfLines={1}>
+              {selectedLocation?.address || "L'épingle marque le lieu exact"}
+            </Text>
+          </>
+        )}
       </View>
 
-      {/* Saisie précision — sous le titre, toujours visible */}
-      <Animated.View style={[styles.customNoteInputRow, { borderColor: animatedBorderColor, borderWidth: animatedBorderWidth }]}>
-        <Ionicons name="pencil" size={14} color="#6B7280" />
+      {/* Route jusqu'à l'autre extrémité du trajet */}
+      {infoTrajet && (
+        <View style={styles.trajet}>
+          <View style={styles.iconeTrajet}>
+            <MaterialCommunityIcons name={ICONE_VEHICULE[typeVehicule || 'voiture']} size={17} color="#1D4ED8" />
+          </View>
+          {infoTrajet.etat === 'calcul' ? (
+            <>
+              <Text style={styles.texteTrajet}>Calcul de l'itinéraire...</Text>
+              <ActivityIndicator size="small" color="#2563EB" />
+            </>
+          ) : infoTrajet.etat === 'ok' ? (
+            <Text style={styles.texteTrajet} numberOfLines={1}>
+              <Text style={styles.texteTrajetFort}>{infoTrajet.distance}</Text>
+              {'  ·  '}
+              {infoTrajet.duree} de route
+            </Text>
+          ) : (
+            <Text style={styles.texteTrajet} numberOfLines={1}>Itinéraire routier indisponible</Text>
+          )}
+        </View>
+      )}
+
+      {/* Repère précis */}
+      <Text style={styles.libelleRepere}>Repère pour vous trouver facilement</Text>
+      <View
+        style={[
+          styles.champRepere,
+          repereVide
+            ? { borderColor: allure.couleur, borderStyle: 'dashed', backgroundColor: allure.teinte }
+            : { borderColor: '#CBD5E1', backgroundColor: '#FFFFFF' },
+        ]}
+      >
+        <Ionicons name="pencil" size={15} color={repereVide ? allure.fonce : '#475569'} />
         <TextInput
-          style={styles.customNoteInput}
-          placeholder="Ajouter un repère précis (ex: Pharmacie, Porte bleue...)"
-          placeholderTextColor="#9CA3AF"
+          style={styles.saisieRepere}
+          placeholder="Ex. : pharmacie, portail bleu, carrefour..."
+          placeholderTextColor="#94A3B8"
           value={customLocationName}
           onChangeText={setCustomLocationName}
           returnKeyType="done"
+          aria-label="Repère précis"
         />
-      </Animated.View>
+        {repereVide ? (
+          <Text style={[styles.facultatif, { color: allure.fonce }]}>Facultatif</Text>
+        ) : (
+          <TouchableOpacity
+            onPress={() => setCustomLocationName('')}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            aria-label="Effacer le repère"
+          >
+            <Ionicons name="close-circle" size={18} color="#94A3B8" />
+          </TouchableOpacity>
+        )}
+      </View>
 
-      {/* Scrollable sheet body content.
-          « handled » : clavier ouvert (repère en saisie), le premier appui sur un bouton
+      {/* « handled » : clavier ouvert (repère en saisie), le premier appui sur un bouton
           agit tout de suite au lieu de seulement fermer le clavier. */}
       <ScrollView
         keyboardShouldPersistTaps="handled"
@@ -172,46 +188,40 @@ export default function FloatingFooterCard({
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
       >
-
-        {/* Bouton de confirmation principal */}
         <TouchableOpacity
-          style={[styles.confirmLocationBtn, isLoadingAddress && styles.confirmBtnDisabled]}
+          style={[styles.bouton, !peutConfirmer && styles.boutonInactif]}
           onPress={handleConfirmLocation}
-          disabled={isLoadingAddress}
+          disabled={!peutConfirmer}
           activeOpacity={0.85}
+          accessibilityRole="button"
         >
-          <Text style={styles.confirmBtnText}>Confirmer cet emplacement</Text>
-          <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 6 }} />
+          <Text style={styles.texteBouton}>{allure.confirmer}</Text>
+          <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" style={{ marginLeft: 8 }} />
         </TouchableOpacity>
 
-
-
-        {/* Suggestions proches */}
         {nearbySuggestions.length > 0 && (
           <>
-            <Text style={styles.suggestionsSectionTitle}>Suggestions proches</Text>
-            <View style={styles.nearbyList}>
-              {nearbySuggestions.map((item, idx) => (
-                <TouchableOpacity
-                  key={`nearby-${idx}`}
-                  style={styles.nearbyItem}
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    setSelectedLocation(item);
-                    setCustomLocationName(item.name);
-                    sendToMap({ type: 'setView', lat: item.latitude, lon: item.longitude, zoom: 16 });
-                  }}
-                  activeOpacity={0.75}
-                >
-                  <Ionicons name="location-outline" size={16} color="#9CA3AF" style={{ marginRight: 10 }} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.nearbyName}>{item.name}</Text>
-                    <Text style={styles.nearbySub}>{item.city ? `${item.city}, Bénin` : 'Bénin'}</Text>
-                  </View>
-                  <Text style={styles.nearbyDistance}>{item.distanceText}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            <Text style={styles.titreSuggestions}>À proximité</Text>
+            {nearbySuggestions.map((item, idx) => (
+              <TouchableOpacity
+                key={`nearby-${idx}`}
+                style={[styles.suggestion, idx === nearbySuggestions.length - 1 && styles.suggestionDerniere]}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  onSelectNearby(item);
+                }}
+                activeOpacity={0.7}
+              >
+                <View style={styles.iconeSuggestion}>
+                  <Ionicons name="location-outline" size={16} color="#475569" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.nomSuggestion} numberOfLines={1}>{item.name}</Text>
+                  <Text style={styles.villeSuggestion} numberOfLines={1}>{item.city ? `${item.city}, Bénin` : 'Bénin'}</Text>
+                </View>
+                <Text style={styles.distanceSuggestion}>{item.distanceText}</Text>
+              </TouchableOpacity>
+            ))}
           </>
         )}
       </ScrollView>
@@ -220,162 +230,201 @@ export default function FloatingFooterCard({
 }
 
 const styles = StyleSheet.create({
-  floatingFooterCard: {
+  carte: {
     position: 'absolute',
     left: 0,
     right: 0,
-    height: SCREEN_HEIGHT * 0.60,
+    height: SCREEN_HEIGHT * 0.6,
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
-    paddingTop: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
+    paddingTop: 10,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
     elevation: 16,
     zIndex: 10,
   },
-  dragZone: {
+  zoneGlisse: {
     width: '100%',
+    paddingBottom: 12,
   },
-  sheetHandle: {
-    width: 36,
+  poignee: {
+    width: 40,
     height: 4,
     borderRadius: 2,
     backgroundColor: '#E2E8F0',
     alignSelf: 'center',
-    marginBottom: 16,
+    marginBottom: 14,
   },
-  bottomSheetHeader: {
+  entete: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 8,
   },
-  locationIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#EFF6FF',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sheetLocationTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#1F2937',
-  },
-  sheetLocationSubtitle: {
-    fontSize: 12,
-    color: '#6B7280',
-    marginTop: 2,
-  },
-  sheetLocationNote: {
-    fontSize: 12,
-    color: '#2563EB',
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  loadingAddrText: {
-    fontSize: 12,
-    color: '#2563EB',
-    marginTop: 2,
-  },
-  starBtn: {
-    padding: 6,
-  },
-  customNoteInputRow: {
+  pastilleMode: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 40,
-    marginBottom: 14,
+    gap: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  pointRond: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  pointCarre: {
+    width: 8,
+    height: 8,
+    borderRadius: 2,
+  },
+  texteMode: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  etoile: {
+    padding: 6,
+  },
+  chargement: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
+    height: 46,
   },
-  customNoteInput: {
-    flex: 1,
+  texteChargement: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  titre: {
+    fontSize: 21,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.3,
+  },
+  adresse: {
     fontSize: 13,
-    color: '#1E293B',
-    fontWeight: '500',
+    color: '#64748B',
+    marginTop: 3,
   },
-  confirmLocationBtn: {
-    backgroundColor: '#2563EB',
-    height: 52,
+  trajet: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#EFF6FF',
     borderRadius: 14,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    marginBottom: 14,
+  },
+  iconeTrajet: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  texteTrajet: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#1E3A8A',
+  },
+  texteTrajetFort: {
+    fontWeight: '800',
+  },
+  libelleRepere: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#334155',
+    marginBottom: 6,
+  },
+  champRepere: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 46,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    paddingHorizontal: 12,
+    marginBottom: 14,
+  },
+  saisieRepere: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#0F172A',
+  },
+  facultatif: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  bouton: {
+    backgroundColor: '#2563EB',
+    height: 54,
+    borderRadius: 16,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 4,
-    marginBottom: 16,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    elevation: 5,
+    marginBottom: 18,
   },
-  confirmBtnDisabled: {
-    opacity: 0.6,
+  boutonInactif: {
+    opacity: 0.5,
   },
-  confirmBtnText: {
-    fontSize: 15,
+  texteBouton: {
+    fontSize: 16,
     fontWeight: '800',
     color: '#FFFFFF',
   },
-  shortcutsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-    marginBottom: 20,
+  titreSuggestions: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#64748B',
+    marginBottom: 4,
   },
-  shortcutBadge: {
+  suggestion: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    flex: 1,
+    gap: 12,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  suggestionDerniere: {
+    borderBottomWidth: 0,
+  },
+  iconeSuggestion: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  shortcutText: {
+  nomSuggestion: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  villeSuggestion: {
     fontSize: 12,
-    fontWeight: '700',
-    color: '#374151',
-  },
-  suggestionsSectionTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#1F2937',
-    marginBottom: 12,
-  },
-  nearbyList: {
-    gap: 12,
-    marginBottom: 10,
-  },
-  nearbyItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 4,
-  },
-  nearbyName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#1F2937',
-  },
-  nearbySub: {
-    fontSize: 11,
-    color: '#9CA3AF',
+    color: '#94A3B8',
     marginTop: 1,
   },
-  nearbyDistance: {
-    fontSize: 12,
+  distanceSuggestion: {
+    fontSize: 12.5,
     fontWeight: '700',
-    color: '#6B7280',
+    color: '#64748B',
   },
 });

@@ -566,6 +566,17 @@ export default function HomeScreen() {
               ? 'Lieu de départ'
               : "Lieu d'arrivée"
           }
+          mode={pickingFor === 'departure' ? 'depart' : 'arrivee'}
+          depart={
+            searchParams.departure && coords.departure_lat !== undefined && coords.departure_lon !== undefined
+              ? { latitude: coords.departure_lat, longitude: coords.departure_lon, name: searchParams.departure }
+              : null
+          }
+          arrivee={
+            searchParams.destination && coords.arrival_lat !== undefined && coords.arrival_lon !== undefined
+              ? { latitude: coords.arrival_lat, longitude: coords.arrival_lon, name: searchParams.destination }
+              : null
+          }
 
           initialLocation={
             pickingFor === 'departure' &&

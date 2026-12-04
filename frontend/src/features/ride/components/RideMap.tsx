@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Animated, Dimensions } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { Ride } from '../../../../src/types';
+import { SCRIPT_VEHICULE, vehiculeCarte } from '../../../components/carte/vehiculeCarte';
 
 const { width: SW } = Dimensions.get('window');
 
@@ -36,6 +37,8 @@ export function RideMap({
   }, []);
 
   const stopoversJson = JSON.stringify(ride.stopovers || []);
+  // Véhicule du conducteur (type et couleur), dessiné au départ
+  const vehiculeJson = JSON.stringify(vehiculeCarte(ride.vehicle_details));
 
   const hasCoords = ride.departure_latitude && ride.departure_longitude &&
     ride.arrival_latitude && ride.arrival_longitude;
@@ -142,6 +145,16 @@ export function RideMap({
   </div>
 
   <script>
+${SCRIPT_VEHICULE}
+    const vehicule = ${vehiculeJson};
+    var marqueurVehicule = null;
+    // Le véhicule regarde dans le sens de la route au départ
+    function orienterVehicule(cap) {
+      if (!vehicule) return;
+      var icone = zemyIconeVehicule(vehicule.type, zemyCouleurVehicule(vehicule.couleur), cap, 46);
+      if (marqueurVehicule) { marqueurVehicule.setIcon(icone); return; }
+      marqueurVehicule = new google.maps.Marker({ position: { lat: depLat, lng: depLon }, map: map, icon: icone, zIndex: 20, clickable: false });
+    }
     const depLat = ${ride.departure_latitude};
     const depLon = ${ride.departure_longitude};
     const arrLat = ${ride.arrival_latitude};
@@ -221,6 +234,9 @@ export function RideMap({
         icon: createSvgMarker('#22C55E', 44, 'rgba(34,197,94,0.25)', true, ''),
         zIndex: 10,
       });
+
+      // Le conducteur et son véhicule, sur le point de départ
+      orienterVehicule(zemyCap({ lat: depLat, lng: depLon }, { lat: arrLat, lng: arrLon }));
 
       // Arrival marker — elegant red dot
       new google.maps.Marker({
@@ -320,6 +336,7 @@ export function RideMap({
           glowRenderer.setDirections(response);
           borderRenderer.setDirections(response);
           mainRenderer.setDirections(response);
+          orienterVehicule(zemyCapDebut(response.routes[0].overview_path));
 
           // Fit bounds with elegant padding
           var bounds = new google.maps.LatLngBounds();
@@ -350,6 +367,7 @@ export function RideMap({
         }
       }
       points.push({ lat: arrLat, lng: arrLon });
+      orienterVehicule(zemyCap(points[0], points[1]));
 
       // Glow
       new google.maps.Polyline({ path: points, strokeColor: '#2F80ED', strokeOpacity: 0.12, strokeWeight: 20, map: map, zIndex: 1 });

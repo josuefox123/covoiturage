@@ -10,11 +10,11 @@
  * Zemy
  * ==============================================================
  */
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Tabs, useRouter } from 'expo-router';
 import { theme } from '../../src/styles/theme';
 import { Ionicons } from '@expo/vector-icons';
-import { Platform, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Platform, View, Text, TouchableOpacity, StyleSheet, DeviceEventEmitter } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import SupportBubble from '../../src/components/SupportBubble';
 import { useAuth } from '../../src/context/AuthContext';
@@ -58,6 +58,13 @@ export default function TabsLayout() {
   const policesPretes = usePolicesPretes();
   const { notifCount, tripCount, messageCount } = useBadges();
 
+  // Choix d'un lieu sur la carte (accueil, publication) : écran entier, sans la barre d'onglets
+  const [choixLieuOuvert, setChoixLieuOuvert] = useState(false);
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('choixLieuOuvert', (ouvert: boolean) => setChoixLieuOuvert(ouvert));
+    return () => sub.remove();
+  }, []);
+
   useEffect(() => {
     if (isLoading) return;
     if (!user) {
@@ -78,7 +85,7 @@ export default function TabsLayout() {
           headerShown: false,
           tabBarActiveTintColor: theme.colors.primary,
           tabBarInactiveTintColor: theme.colors.textMuted,
-          tabBarStyle: {
+          tabBarStyle: choixLieuOuvert ? { display: 'none' } : {
             backgroundColor: theme.colors.card,
             borderTopWidth: 1,
             borderTopColor: theme.colors.border,

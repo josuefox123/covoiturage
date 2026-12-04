@@ -19,6 +19,7 @@ export default function SelectLocationScreen() {
   return (
     <LocationPicker
       title={title}
+      mode={params.type === 'arrival' || params.type === 'destination' ? 'arrivee' : 'depart'}
       onLocationSelected={handleLocationSelected}
       onCancel={() => router.back()}
     />

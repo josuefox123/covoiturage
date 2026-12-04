@@ -32,6 +32,7 @@ import { usePathname, useSegments, useRouter } from 'expo-router';
 import { useSuiviDirect, Participant, distanceMetres } from '../features/suivi-direct/useSuiviDirect';
 import PanneauQuiEstOu from '../features/suivi-direct/PanneauQuiEstOu';
 import { nomLieu } from '@/src/utils/lieu';
+import { SCRIPT_VEHICULE, vehiculeCarte } from './carte/vehiculeCarte';
 
 // ============================================================
 // CONSTANTS & CONFIGURATION
@@ -948,6 +949,17 @@ export default function LiveRideModal() {
     }
   }, [mapReady, isDriver, sendToMap]);
 
+  // Véhicule du trajet : le conducteur est dessiné avec (type et couleur)
+  const vehiculeType = activeRide?.vehicle_details?.vehicle_type;
+  const vehiculeCouleur = activeRide?.vehicle_details?.color;
+  useEffect(() => {
+    if (!mapReady) return;
+    sendToMap({
+      type: 'vehicule',
+      vehicule: vehiculeCarte(vehiculeType || vehiculeCouleur ? { vehicle_type: vehiculeType, color: vehiculeCouleur } : null),
+    });
+  }, [mapReady, vehiculeType, vehiculeCouleur, sendToMap]);
+
   // Sync departure marker
   useEffect(() => {
     if (!mapReady || !departCoords) return;
@@ -1195,6 +1207,11 @@ export default function LiveRideModal() {
     .pm-pointe { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 9px solid #fff; margin-top: -1px; filter: drop-shadow(0 2px 1px rgba(0,0,0,.2)); }
     .pm-nom { margin-top: 3px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #fff; color: #0F172A; font: 700 11px -apple-system, Roboto, sans-serif; padding: 2px 7px; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
     .pm.ancien .pm-bulle { filter: grayscale(1); opacity: .65; }
+    /* Conducteur : son véhicule vu du dessus, centré sur sa position, tourné dans son sens de marche */
+    .pm.pm-vehicule { transform: translate(-50%, -23px); }
+    .pm-engin { width: 46px; height: 46px; transition: transform .8s ease-out; filter: drop-shadow(0 2px 3px rgba(15,23,42,.3)); }
+    .pm-engin svg { display: block; }
+    .pm.ancien .pm-engin { filter: grayscale(1); opacity: .65; }
     .pm.ancien .pm-halo { display: none; }
     .montee { position: absolute; transform: translate(-50%, -100%); display: flex; align-items: center; gap: 3px; background: #fff; border: 2px solid #64748B; border-radius: 10px; padding: 2px 6px; font: 800 11px -apple-system, Roboto, sans-serif; color: #0F172A; box-shadow: 0 2px 6px rgba(0,0,0,.25); pointer-events: none; white-space: nowrap; }
     .montee::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -5px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; }
@@ -1218,6 +1235,9 @@ export default function LiveRideModal() {
 <body>
   <div id="map"></div>
   <script>
+${SCRIPT_VEHICULE}
+    // Véhicule du trajet (type et couleur) : le conducteur est dessiné avec lui
+    var vehiculeTrajet = null;
     var map;
     var userMarker = null;
     var driverMarker = null;
@@ -1259,13 +1279,23 @@ export default function LiveRideModal() {
 
       var svgCont = document.createElement('div');
       svgCont.className = 'chevron-svg-container';
-      
-      var fillColor = type === 'driver' ? '#10B981' : '#2563EB';
-      svgCont.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' +
-        '<path d="M12 2L4.5 20.29L5.21 21L12 18L18.79 21L19.5 20.29L12 2Z" fill="' + fillColor + '" stroke="white" stroke-width="2" stroke-linejoin="round"/>' +
-        '</svg>';
-      
       wrapper.appendChild(svgCont);
+
+      // Le conducteur (vu par un passager, ou lui-même) : son véhicule ; sinon une flèche
+      function habillerNav() {
+        var estVehicule = !!vehiculeTrajet && (type === 'driver' || (type === 'user' && isDriverRole));
+        if (estVehicule) {
+          svgCont.innerHTML = zemySvgVehicule(vehiculeTrajet.type, zemyCouleurVehicule(vehiculeTrajet.couleur), 0, 46);
+          beam.style.display = 'none';
+        } else {
+          var fillColor = type === 'driver' ? '#10B981' : '#2563EB';
+          svgCont.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+            '<path d="M12 2L4.5 20.29L5.21 21L12 18L18.79 21L19.5 20.29L12 2Z" fill="' + fillColor + '" stroke="white" stroke-width="2" stroke-linejoin="round"/>' +
+            '</svg>';
+          beam.style.display = 'block';
+        }
+      }
+      habillerNav();
 
       var overlay = new google.maps.OverlayView();
       overlay.onAdd = function() {
@@ -1290,6 +1320,7 @@ export default function LiveRideModal() {
         svgCont.style.transform = 'rotate(' + heading + 'deg)';
         beam.style.transform = 'rotate(' + heading + 'deg)';
       };
+      overlay.habiller = habillerNav;
       overlay.setMap(map);
       return overlay;
     }
@@ -1447,8 +1478,30 @@ export default function LiveRideModal() {
       return o;
     }
 
-    function habillerPersonne(o, p) {
-      o.div.className = 'pm' + (p.ancien ? ' ancien' : '');
+    function habillerPersonne(o, p, cap) {
+      o.dernier = p;
+      if (cap !== undefined) o.cap = cap;
+      var enVehicule = p.role === 'conducteur' && !!vehiculeTrajet;
+      o.div.className = 'pm' + (enVehicule ? ' pm-vehicule' : '') + (p.ancien ? ' ancien' : '');
+      o.bulle.style.display = enVehicule ? 'none' : '';
+      o.pointe.style.display = enVehicule ? 'none' : '';
+      if (o.voiture) o.voiture.style.display = enVehicule ? 'none' : '';
+      if (enVehicule) {
+        if (!o.engin) {
+          o.engin = document.createElement('div');
+          o.engin.className = 'pm-engin';
+          o.div.insertBefore(o.engin, o.nom);
+        }
+        var cle = vehiculeTrajet.type + '|' + vehiculeTrajet.couleur;
+        if (o.cleEngin !== cle) {
+          o.cleEngin = cle;
+          o.engin.innerHTML = zemySvgVehicule(vehiculeTrajet.type, zemyCouleurVehicule(vehiculeTrajet.couleur), 0, 46);
+        }
+        o.engin.style.display = '';
+        o.engin.style.transform = 'rotate(' + (o.cap || 0) + 'deg)';
+      } else if (o.engin) {
+        o.engin.style.display = 'none';
+      }
       o.bulle.style.background = p.couleur;
       o.halo.style.background = p.couleur;
       if (o.cleContenu !== (p.avatar || '') + '|' + p.initiales) {
@@ -1504,13 +1557,21 @@ export default function LiveRideModal() {
         (msg.liste || []).forEach(function(p) {
           vus[p.id] = true;
           var o = personnes[p.id] || (personnes[p.id] = creerPersonne());
-          habillerPersonne(o, p);
-          o.cible = { lat: p.lat, lng: p.lng };
+          var cible = { lat: p.lat, lng: p.lng };
+          var cap;
+          if (p.role === 'conducteur') {
+            // Sens de marche : celui du téléphone, sinon celui du dernier déplacement (gardé à l'arrêt)
+            if (p.cap !== null && p.cap !== undefined && p.cap >= 0) cap = p.cap;
+            else if (lastDriverPos && (Math.abs(lastDriverPos.lat - cible.lat) > 0.00003 || Math.abs(lastDriverPos.lng - cible.lng) > 0.00003)) cap = zemyCap(lastDriverPos, cible);
+            else cap = lastDriverHeading || 0;
+          }
+          habillerPersonne(o, p, cap);
+          o.cible = cible;
           o.allerA(o.cible);
           if (p.role === 'conducteur') {
-            // Le conducteur est affiché par sa bulle : on retire l'ancien marqueur
+            // Le conducteur est affiché par sa bulle (ou son véhicule) : on retire l'ancien marqueur
             if (driverMarker) { driverMarker.setMap(null); driverMarker = null; }
-            lastDriverHeading = (p.cap !== null && p.cap !== undefined) ? p.cap : (lastDriverPos ? calculateHeading(lastDriverPos, o.cible) : 0);
+            lastDriverHeading = cap;
             lastDriverPos = o.cible;
           }
         });
@@ -1557,6 +1618,15 @@ export default function LiveRideModal() {
 
       } else if (msg.type === 'initRole') {
         isDriverRole = msg.isDriver;
+        if (userMarker) userMarker.habiller();
+
+      } else if (msg.type === 'vehicule') {
+        vehiculeTrajet = msg.vehicule || null;
+        if (userMarker) userMarker.habiller();
+        if (driverMarker) driverMarker.habiller();
+        Object.keys(personnes).forEach(function(id) {
+          if (personnes[id].dernier) habillerPersonne(personnes[id], personnes[id].dernier);
+        });
 
       } else if (msg.type === 'setView') {
         map.setCenter({ lat: msg.lat, lng: msg.lon });
@@ -1618,9 +1688,10 @@ export default function LiveRideModal() {
 
       } else if (msg.type === 'updateDriverPosition') {
         var pos = { lat: msg.lat, lng: msg.lon };
-        var heading = 0;
-        if (lastDriverPos) {
-          heading = calculateHeading(lastDriverPos, pos);
+        // Sens du dernier déplacement (positions en { lat, lng }) ; à l'arrêt, on garde le précédent
+        var heading = lastDriverHeading || 0;
+        if (lastDriverPos && (Math.abs(lastDriverPos.lat - pos.lat) > 0.00003 || Math.abs(lastDriverPos.lng - pos.lng) > 0.00003)) {
+          heading = zemyCap(lastDriverPos, pos);
         }
         
         lastDriverPos = pos;
