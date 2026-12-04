@@ -12,6 +12,7 @@ import {
   Animated,
   Alert,
   DeviceEventEmitter,
+  LayoutAnimation,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
@@ -158,6 +159,51 @@ export default function LocationPicker({
       },
     })
   ).current;
+
+  // Le clavier passe par-dessus l'écran sans le réduire (Android bord à bord, iOS) : il cachait le
+  // bouton « Confirmer » sous le repère. On lève le panneau du bas et la liste des suggestions de la
+  // partie que le clavier recouvre vraiment (bas de cet écran - haut du clavier), ce qui reste juste
+  // si le système a déjà réduit la fenêtre.
+  const conteneurRef = useRef<React.ComponentRef<typeof View>>(null);
+  const [leveeClavier, setLeveeClavier] = useState(0);
+  const [hauteurConteneur, setHauteurConteneur] = useState(SCREEN_HEIGHT);
+  const snapToRef = useRef(snapTo);
+  snapToRef.current = snapTo;
+  useEffect(() => {
+    const animer = (duree?: number) => {
+      if (Platform.OS === 'ios' && duree) {
+        LayoutAnimation.configureNext({ duration: duree, update: { type: LayoutAnimation.Types.keyboard } });
+      }
+    };
+    const montrer = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      const hautClavier = e.endCoordinates?.screenY;
+      const hauteurClavier = e.endCoordinates?.height || 0;
+      const appliquer = (levee: number, hauteur?: number) => {
+        animer(e.duration);
+        if (hauteur) setHauteurConteneur(hauteur);
+        setLeveeClavier(Math.max(0, Math.round(levee)));
+        // Panneau abaissé : on le remonte pour que le repère et le bouton restent visibles
+        if (currentSnapRef.current === 'lowered') snapToRef.current('expanded');
+      };
+      const vue = conteneurRef.current;
+      if (vue && typeof hautClavier === 'number' && hautClavier > 0) {
+        vue.measureInWindow((_x, y, _largeur, hauteur) => {
+          if (Number.isFinite(y) && Number.isFinite(hauteur) && hauteur > 0) appliquer(y + hauteur - hautClavier, hauteur);
+          else appliquer(hauteurClavier);
+        });
+      } else {
+        appliquer(hauteurClavier);
+      }
+    });
+    const cacher = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', (e) => {
+      animer(e?.duration);
+      setLeveeClavier(0);
+    });
+    return () => {
+      montrer.remove();
+      cacher.remove();
+    };
+  }, []);
 
   // La liste des suggestions et le panneau du bas se remplacent et partagent panY. Quand l'un
   // disparaît, panY n'est plus affiché nulle part et React Native arrête son animation en cours :
@@ -710,10 +756,18 @@ export default function LocationPicker({
 
   const googleMapsHtml = useMemo(() => getGoogleMapsHtml(DEFAULT_LAT, DEFAULT_LON), []);
   const showSuggestions = isSearchFocused;
+  // Clavier ouvert : le panneau s'arrête sous la recherche s'il y a la place pour le repère et
+  // le bouton (environ 300 px), sinon (petit écran) il monte jusqu'en haut, sous la recherche.
+  const placeSousRecherche = hauteurConteneur - leveeClavier - (cardTopMargin + hauteurRecherche + 8);
+  const hauteurPanneauClavier = leveeClavier > 0
+    ? Math.min(SCREEN_HEIGHT * 0.6, placeSousRecherche >= 300
+      ? placeSousRecherche
+      : Math.max(240, hauteurConteneur - leveeClavier - cardTopMargin))
+    : undefined;
   const isQueryEmpty = searchQuery.trim().length === 0;
 
   return (
-    <View style={styles.overlayContainer}>
+    <View ref={conteneurRef} style={styles.overlayContainer}>
       {/* Map WebView */}
       <View style={styles.mapFullContainer}>
         <WebView
@@ -751,8 +805,8 @@ export default function LocationPicker({
         </View>
       </View>
 
-      {/* Bouton « Ma position » */}
-      {!isSearchFocused && (
+      {/* Bouton « Ma position » (masqué pendant la saisie : le panneau levé le recouvrirait) */}
+      {!isSearchFocused && leveeClavier === 0 && (
         <TouchableOpacity
           style={[styles.myLocationFloatingBtn, { bottom: SCREEN_HEIGHT * (snapState === 'lowered' ? 0.22 : 0.6) + 14 }]}
           onPress={goToMyLocation}
@@ -794,6 +848,7 @@ export default function LocationPicker({
         panY={panY}
         cardTopMargin={cardTopMargin}
         haut={cardTopMargin + hauteurRecherche + 8}
+        basClavier={leveeClavier}
         clearRecentLocations={clearRecentLocations}
         handleSelectSuggestion={handleSelectSuggestion}
         handleSelectSearchResult={handleSelectSearchResult}
@@ -819,6 +874,8 @@ export default function LocationPicker({
           mode={modeChoix}
           infoTrajet={autreConnu ? infoTrajet : null}
           typeVehicule={vehicule?.type}
+          leveeClavier={leveeClavier}
+          hauteurAvecClavier={hauteurPanneauClavier}
         />
       )}
     </View>

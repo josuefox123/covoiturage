@@ -47,6 +47,10 @@ interface FloatingFooterCardProps {
   mode: ModeChoixLieu;
   infoTrajet: InfoTrajet | null;
   typeVehicule?: TypeVehicule | null;
+  /** Partie de l'écran couverte par le clavier : le panneau se pose juste au-dessus */
+  leveeClavier?: number;
+  /** Hauteur du panneau tant que le clavier est ouvert (pour ne pas sortir de l'écran) */
+  hauteurAvecClavier?: number;
 }
 
 export default function FloatingFooterCard({
@@ -64,18 +68,22 @@ export default function FloatingFooterCard({
   mode,
   infoTrajet,
   typeVehicule,
+  leveeClavier = 0,
+  hauteurAvecClavier,
 }: FloatingFooterCardProps) {
   const insets = useSafeAreaInsets();
   const allure = MODES[mode];
   const repereVide = customLocationName.trim().length === 0;
   const peutConfirmer = !!selectedLocation && !isLoadingAddress;
+  const clavierOuvert = leveeClavier > 0;
 
   return (
     <Animated.View
       style={[
         styles.carte,
         {
-          bottom: 0,
+          bottom: leveeClavier,
+          ...(hauteurAvecClavier ? { height: hauteurAvecClavier } : null),
           transform: [
             {
               translateY: panY.interpolate({
@@ -124,8 +132,9 @@ export default function FloatingFooterCard({
         )}
       </View>
 
-      {/* Route jusqu'à l'autre extrémité du trajet */}
-      {infoTrajet && (
+      {/* Route jusqu'à l'autre extrémité du trajet (masquée pendant la saisie du repère :
+          la place va au bouton « Confirmer », juste au-dessus du clavier) */}
+      {infoTrajet && !clavierOuvert && (
         <View style={styles.trajet}>
           <View style={styles.iconeTrajet}>
             <MaterialCommunityIcons name={ICONE_VEHICULE[typeVehicule || 'voiture']} size={17} color="#1D4ED8" />
@@ -186,7 +195,7 @@ export default function FloatingFooterCard({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
+        contentContainerStyle={{ paddingBottom: clavierOuvert ? 12 : insets.bottom + 20 }}
       >
         <TouchableOpacity
           style={[styles.bouton, !peutConfirmer && styles.boutonInactif]}

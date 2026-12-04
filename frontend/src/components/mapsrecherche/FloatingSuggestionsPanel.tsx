@@ -32,6 +32,8 @@ interface FloatingSuggestionsPanelProps {
   isLoadingGPS?: boolean;
   /** Haut de la liste : juste sous la carte de recherche */
   haut?: number;
+  /** Partie de l'écran couverte par le clavier */
+  basClavier?: number;
 }
 
 export default function FloatingSuggestionsPanel({
@@ -50,6 +52,7 @@ export default function FloatingSuggestionsPanel({
   onSelectCurrentLocation,
   isLoadingGPS = false,
   haut,
+  basClavier = 0,
 }: FloatingSuggestionsPanelProps) {
   if (!showSuggestions) return null;
 
@@ -59,6 +62,8 @@ export default function FloatingSuggestionsPanel({
         styles.floatingSuggestionsPanel,
         {
           top: haut ?? cardTopMargin + 60,
+          // Clavier ouvert : la liste s'arrête au-dessus, ses derniers lieux restent accessibles
+          bottom: 16 + basClavier,
           transform: [
             {
               translateY: panY.interpolate({
