@@ -388,6 +388,20 @@ class BookingSerializer(serializers.ModelSerializer):
                 if arr_order is not None and 0 <= arr_order < len(wps):
                     if not ret.get('arrival_location') or (arr_order < len(wps) - 1 and ret.get('arrival_location') == ride.arrival_location):
                         ret['arrival_location'] = wps[arr_order].name or ride.arrival_location
+
+                # Heures de passage du passager (montée, descente) et durée de son tronçon,
+                # calculées comme dans la recherche : « Mes trajets » affiche les mêmes heures.
+                try:
+                    from .matching.temps import TimingCalculator
+                    dep_wp = wps[dep_order] if dep_order is not None and 0 <= dep_order < len(wps) else wps[0]
+                    arr_wp = wps[arr_order] if arr_order is not None and 0 <= arr_order < len(wps) else wps[-1]
+                    montee, descente, duree = TimingCalculator.estimate_passage_times(ride, dep_wp, arr_wp, wps)
+                    ret['passenger_departure_time'] = montee.strftime('%H:%M:%S')
+                    if duree and duree > 0:
+                        ret['passenger_arrival_time'] = descente.strftime('%H:%M:%S')
+                        ret['passenger_duration_min'] = duree
+                except Exception:
+                    pass
             else:
                 if not ret.get('departure_location'):
                     ret['departure_location'] = ride.departure_location

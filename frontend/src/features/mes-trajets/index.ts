@@ -21,16 +21,16 @@ export type {
 export { ResolveurMission } from './resolution/resolveur-mission';
 export { ResolveurPassager } from './resolution/resolveur-passager';
 export { ResolveurConducteur } from './resolution/resolveur-conducteur';
+export { etatReservation, etatTrajetPublie } from './resolution/etat-carte';
+export type { EtatTrajet, ActionTrajet, RoleTrajet } from './resolution/etat-carte';
 
 // Composants
 export { CarteTrajet } from './composants/CarteTrajet';
+export { CarteMonTrajet } from './composants/CarteMonTrajet';
+export { NoterConducteur } from './composants/NoterConducteur';
 export { BadgeStatut } from './composants/BadgeStatut';
 export { BoutonsAction } from './composants/BoutonsAction';
 export { BarreProgression } from './composants/BarreProgression';
-export { EnteteTrajet } from './composants/EnteteTrajet';
-export { SwitcherRole } from './composants/SwitcherRole';
-export { FiltresStatut } from './composants/FiltresStatut';
-export { EtatVide } from './composants/EtatVide';
 
 // Actions
 export { GestionnaireActions } from './actions/gestionnaire-actions';
